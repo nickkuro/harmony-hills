@@ -103,7 +103,7 @@ export const JobList: FC<{
   csrf: string;
   /** Single-use, because applying this twice by refresh is a real change. */
   bulkToken: string;
-  /** Changing several live jobs at once: founders and Config, as on the records. */
+  /** Changing several live jobs at once: owners and Config, as on the records. */
   pick?: { csrf: string; draft?: Draft | null } | null;
   /** Whether they may change jobs, or only read them. */
   canManage?: boolean;

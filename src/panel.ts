@@ -102,7 +102,7 @@ export function buildPanel(config: GuildConfig): ContainerBuilder {
   // Listed whether open or shut, the same as the other two — a closed track
   // still reads as closed, so nobody wastes an application on it.
   //
-  // Unless hidden outright. Exempt covers the founders, and a server that
+  // Unless hidden outright. Exempt covers the owners, and a server that
   // appoints them privately has no reason to advertise the track at all. The
   // separator goes with it, or the panel ends on a rule with nothing under it.
   if (config.exemptHidden !== 1) {

@@ -395,7 +395,7 @@ async function setSecondJob(
  * Moves someone between tracks.
  *
  * Not the same as a promotion: the track decides whether they are on the
- * payroll at all, so this is the difference between a founder appearing in a
+ * payroll at all, so this is the difference between an owner appearing in a
  * payment run and never being seen by one. The position usually needs changing
  * with it, since the two tracks offer different lists.
  */

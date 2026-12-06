@@ -78,7 +78,7 @@ export const SITE_STYLESHEET = `
  */
 :root.fall {
   --brand-barn: #e98c45; --brand-barn-bright: #f7c691;
-  --bg: #0b1a17; --bg-tint: #10261f; --panel-2: #1f3f38; --panel-3: #2a4f46;
+  --bg: #191a12; --bg-tint: #20221a; --panel-2: #33372a; --panel-3: #3f4434;
   --accent: #e98c45; --accent-ink: #2a1406; --accent-tint: rgba(233,140,69,.15); --accent-edge: rgba(233,140,69,.45);
   --link: #f2a468;
   --leaf-1: #b5532a; --leaf-2: #d98a2f; --leaf-3: #c9a13b; --leaf-4: #9c3b25;
@@ -339,7 +339,9 @@ time .own-time { color: var(--muted); font-size: .92em; white-space: nowrap; }
 
 /* Footer */
 footer.site { padding: 48px 0 36px; border-top: 1px solid var(--line); margin-top: 24px; }
-footer .cols { display: grid; grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr)); gap: 28px; }
+footer .cols { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); gap: 28px; }
+/* A longer name wraps under its mark rather than running into the next column. */
+footer .cols a.brand { white-space: normal; align-items: flex-start; line-height: 1.25; }
 footer h4 { margin: 0 0 10px; color: var(--heading); font-size: 14px; }
 footer .cols a:not(.brand) { display: block; color: var(--muted); font-size: 14px; padding: 3px 0; }
 footer .ooc { text-align: center; color: var(--muted); font-size: 13px; margin-top: 34px; }

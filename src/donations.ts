@@ -193,7 +193,7 @@ export async function sweepDonations(client: Client): Promise<void> {
  * Posts one summary when watching starts.
  *
  * The alternative — announcing nothing at all — is indistinguishable from the
- * feature being broken, and anyone who donated just before switching this on
+ * feature being broken, and anyone who paid just before switching this on
  * would be left wondering why their money vanished into silence.
  */
 async function announceFirstSync(

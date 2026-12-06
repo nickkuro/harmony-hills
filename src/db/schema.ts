@@ -715,7 +715,7 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: "disciplinary_actions", column: "channel_id", definition: "TEXT" },
   { table: "disciplinary_actions", column: "message_id", definition: "TEXT" },
   // The phone number in the website's footer. Empty for none.
-  { table: "guild_config", column: "hotline", definition: "TEXT NOT NULL DEFAULT '19002670'" },
+  { table: "guild_config", column: "hotline", definition: "TEXT NOT NULL DEFAULT ''" },
   // In-character mail: the domain after staff addresses (empty: from the
   // organisation's website), and the one after everybody else's.
   { table: "guild_config", column: "mail_domain", definition: "TEXT NOT NULL DEFAULT ''" },
@@ -818,7 +818,7 @@ function migrate(database: DB): void {
       web_applications_open          INTEGER NOT NULL DEFAULT 1,
       discord_invite_url             TEXT,
       facebrowser_url                TEXT    NOT NULL DEFAULT '',
-      hotline                        TEXT    NOT NULL DEFAULT '19002670',
+      hotline                        TEXT    NOT NULL DEFAULT '',
       mail_domain                    TEXT    NOT NULL DEFAULT '',
       mail_guest_domain              TEXT    NOT NULL DEFAULT 'mail.sa',
       site_season                    TEXT NOT NULL DEFAULT 'autumn',

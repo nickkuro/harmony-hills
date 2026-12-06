@@ -201,7 +201,7 @@ export function defaultConfig(guildId: string): GuildConfig {
     webApplicationsOpen: 1,
     discordInviteUrl: null,
     facebrowserUrl: "",
-    hotline: "19002670",
+    hotline: "",
     mailDomain: "",
     mailGuestDomain: "mail.sa",
     siteSeason: "autumn",

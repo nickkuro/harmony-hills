@@ -224,9 +224,9 @@ export interface Viewer {
   isManagement: () => boolean;
   /** Whether they may set somebody's probation terms: HR, or management. */
   mayOverrideProbation: () => boolean;
-  /** Whether they may change many records at once: founders, or Config. */
+  /** Whether they may change many records at once: owners, or Config. */
   mayMassEdit: () => boolean;
-  /** Whether they may edit the public website: Website, founders, or Config. */
+  /** Whether they may edit the public website: Website, owners, or Config. */
   mayEditSite: () => boolean;
   /** Whether they may write news for the website: Write news, or editing the site. */
   mayWriteNews: () => boolean;

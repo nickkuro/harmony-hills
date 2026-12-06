@@ -423,7 +423,7 @@ export const BoardOnly: FC<{ what: string }> = ({ what }) => (
   <>
     <h1>Not for you</h1>
     <p class="sub">
-      {what} is the board's to do — Founder, Co-Founder and Board of Directors.
+      {what} is the board's to do — Owner and Co-Owner.
       It isn't granted by a role, so there's nothing to ask for here; ask one of
       them.
     </p>

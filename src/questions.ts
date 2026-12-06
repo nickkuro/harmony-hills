@@ -148,8 +148,8 @@ export const QUESTIONS: Question[] = [
     help: "Let us know which role you'd like to be considered for and we'll pass your application to the right department.",
     kind: "select",
     tracks: ["paid", "exempt"],
-    // Each track offers its own list: the founders are not applying to be a
-    // Farmhand, and nobody is applying to be a founder.
+    // Each track offers its own list: the owners are not applying to be a
+    // Farmhand, and nobody is applying to be an owner.
     // A filled posting isn't offered.
     optionsFor: (ctx) =>
       (ctx.track === "exempt" ? exemptPositions(ctx.config) : openPaidPositions(ctx.config)).map(

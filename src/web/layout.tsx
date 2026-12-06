@@ -27,7 +27,7 @@ interface NavItem {
   feature?: Feature;
   /**
    * For an entry a rank opens as well as a feature — the website, which the
-   * founders and Config holders can edit whether or not they hold Website.
+   * owners and Config holders can edit whether or not they hold Website.
    */
   allow?: (viewer: Viewer) => boolean;
   /**

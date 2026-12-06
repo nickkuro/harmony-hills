@@ -159,7 +159,7 @@ export const Roster: FC<{
   /** How many have left, for the way through to them. */
   archived: number;
   /**
-   * Changing many at once, for the Founder, the Co-Founder and anybody with
+   * Changing many at once, for the Owner, the Co-Owner and anybody with
    * Config. Null for everybody else, and the page is exactly as it was.
    */
   bulk?: { csrf: string; draft?: Draft | null; positions: string[] } | null;

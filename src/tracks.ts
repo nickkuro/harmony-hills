@@ -97,7 +97,7 @@ export function trackPicksPosition(track: Track): boolean {
 /**
  * Whether a track draws a salary.
  *
- * Exempt covers the founders, who hold a position and a record but are not on
+ * Exempt covers the owners, who hold a position and a record but are not on
  * the payroll, so a run must never sweep them up.
  */
 export function trackIsPaid(track: Track): boolean {

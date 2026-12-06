@@ -92,8 +92,11 @@ export function publicPositions(guildId: string): PublicPosition[] {
     summary: summaryFor(guildId, "volunteer"),
   };
 
+  // Volunteering is left off while its track is hidden from the panel, which
+  // it is by default: the market hires paid staff.
+  const all = config.volunteerHidden === 1 ? paid : [...paid, volunteer];
   // Open ones first, so the list leads with something that can be acted on.
-  return [...paid, volunteer].sort((a, b) => Number(b.open) - Number(a.open));
+  return all.sort((a, b) => Number(b.open) - Number(a.open));
 }
 
 export function publicPosition(guildId: string, slug: string): PublicPosition | null {

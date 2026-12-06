@@ -399,7 +399,8 @@ const PositionCard: FC<{ position: PublicPosition }> = ({ position }) => (
 
 const Positions: FC<{ ctx: RenderContext; block: Block; filter: string | null }> = ({ ctx, block, filter }) => {
   const limit = num(block.limit);
-  let positions = publicPositions(ctx.guildId);
+  const all = publicPositions(ctx.guildId);
+  let positions = all;
   if (block.filters === true && (filter === "paid" || filter === "volunteer")) {
     positions = positions.filter((position) => position.track === filter);
   }
@@ -419,7 +420,7 @@ const Positions: FC<{ ctx: RenderContext; block: Block; filter: string | null }>
           </a>
         ) : null}
       </div>
-      {block.filters === true ? (
+      {block.filters === true && all.some((position) => position.track === "volunteer") ? (
         <nav class="filters" aria-label="Filter positions">
           {[
             ["", "Everything"],

@@ -64,7 +64,7 @@ import { sendDetailsPrompt } from "../detailsPrompt.js";
  *
  * Access comes from positions alone, so handing out a position is handing
  * out access. Without a guard, anybody with Personnel could promote themselves
- * to Founder. The owner and anybody with Configuration (who can make positions
+ * to Owner. The owner and anybody with Configuration (who can make positions
  * anyway) may do anything. Everybody else:
  *
  *   - can't change their own position;

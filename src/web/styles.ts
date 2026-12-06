@@ -1935,7 +1935,7 @@ fieldset.readonly button, fieldset.readonly input[type="submit"] { display: none
   margin-bottom: 18px;
   padding: 26px 28px 28px;
   border-radius: var(--radius);
-  background: linear-gradient(122deg, #1d3b39 0%, #17514a 52%, #1b6b56 100%);
+  background: linear-gradient(122deg, #3f4433 0%, #55574a 52%, #6b7447 100%);
   color: #fff;
   box-shadow: var(--shadow);
 }

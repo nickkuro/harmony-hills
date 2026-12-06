@@ -272,7 +272,7 @@ export async function applyBulk(
   const guild = await client.guilds.fetch(guildId).catch(() => null);
   const actor = guild ? await guild.members.fetch(actorId).catch(() => null) : null;
   if (!actor || !mayMassEdit(actor, store.getConfig(guildId))) {
-    return fail("Changing records in bulk is for the Founder, the Co-Founder, and anybody with the Config permission.");
+    return fail("Changing records in bulk is for the Owner, the Co-Owner, and anybody with the Config permission.");
   }
 
   const preview = previewBulk(guildId, recordIds, action, scope);

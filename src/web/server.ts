@@ -3440,7 +3440,7 @@ export function createWebServer(
     if (!viewer.mayMassEdit()) {
       setFlash(c, web, {
         tone: "bad",
-        lines: ["Changing records in bulk is for the Founder, the Co-Founder, and anybody with the Config permission."],
+        lines: ["Changing records in bulk is for the Owner, the Co-Owner, and anybody with the Config permission."],
       });
       return c.redirect(back);
     }
@@ -6430,7 +6430,7 @@ export function createWebServer(
     if (!viewer.mayMassEdit()) {
       setFlash(c, web, {
         tone: "bad",
-        lines: ["Changing jobs in bulk is for the Founder, the Co-Founder, and anybody with the Config permission."],
+        lines: ["Changing jobs in bulk is for the Owner, the Co-Owner, and anybody with the Config permission."],
       });
       return c.redirect("/farm");
     }

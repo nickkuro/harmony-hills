@@ -376,8 +376,8 @@ function decide(
  * place" rather than "whoever holds the HR role this month".
  *
  * Read from the position on the record of the character they are acting as, so
- * it follows the same rules as everything else: a Founder's Farmhand alt is a
- * Farmhand. The owner is always in, and Manage Server is in unless strict
+ * it follows the same rules as everything else: an Owner's clerk alt is a
+ * clerk. The owner is always in, and Manage Server is in unless strict
  * permissions have been turned on — the same escape hatch the features use,
  * for the same reason. A permission nobody can climb out of is one bad config
  * away from a server nobody can fix.
@@ -422,7 +422,7 @@ export function isManagement(member: GuildMember, config: GuildConfig): boolean 
  * Whether this member may edit the public website.
  *
  * The Website feature, handed out like any other — and any position with the
- * mass-editing power (the Founder and Co-Founder to start with) and anybody
+ * mass-editing power (the Owner and Co-Owner to start with) and anybody
  * with Config on top, whether or not they hold it. A site nobody can edit
  * because the feature was never given to anyone is a site stuck saying
  * "Placeholder".
@@ -443,7 +443,7 @@ export function mayWriteNews(member: GuildMember, config: GuildConfig): boolean 
 /**
  * Whether this member may change many records at once.
  *
- * Positions with the mass-editing power (the Founder and Co-Founder to start
+ * Positions with the mass-editing power (the Owner and Co-Owner to start
  * with), and anybody trusted with the server's configuration by feature. Narrower than the board on purpose: one form that
  * can mark forty people Terminated is a bigger lever than anything on a single
  * record, and it belongs with the people who own the place or already hold

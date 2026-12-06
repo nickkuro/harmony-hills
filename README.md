@@ -1,12 +1,19 @@
-# Sustainable Horizons — Application System
+# Harmony Hills Farmers Market — Staff & Application System
 
-A ticket-style Discord application bot for GTA:W. Applicants press a button on a
-public panel, answer the questions one at a time in their own private thread, and
-the finished application lands in a staff forum channel where it can be replied
-to, tracked through a status pipeline, and turned into a filled-in LSPD
-criminal history request with one click.
+**Local · Organic · Fresh.** The Discord bot, staff dashboard and public website
+for Harmony Hills Farmers Market (GTA:W), open every weekend in Harmony on Bay
+Tree Canyon Road.
 
-Built with discord.js v14 (Components V2), TypeScript and SQLite.
+Applicants press a button on a public panel, answer the questions one at a time
+in their own private thread, and the finished application lands in a staff
+forum channel where it can be replied to, tracked through a status pipeline, and
+turned into a filled-in LSPD criminal history request with one click. Around
+that sit personnel files, shifts and payroll, market events, farm jobs, sales
+and wholesale orders, in-character mail and the market's website.
+
+Built with discord.js v14 (Components V2), TypeScript and SQLite. Adapted from
+the Sustainable Horizons application system, with the charity's donations, food
+pantry and sponsorship features taken out.
 
 ---
 
@@ -62,7 +69,7 @@ Built with discord.js v14 (Components V2), TypeScript and SQLite.
 - **Farm jobs** get called out to the crew as things come up — by chance, at a
   set time, or on a cycle — with a button to take one on. Roleplay prompts, not
   orders.
-- **The budget** puts the month on one page: donations in, wages and receipts
+- **The budget** puts the month on one page: sales in, wages and receipts
   out, and a bar per category against what it was planned to cost.
 
 ---
@@ -126,12 +133,12 @@ running `npm run deploy` — awkward in a container. Registration is an idempote
 overwrite, so leaving it on is harmless; if it fails, the error is logged and the
 bot still starts on the previously registered command set.
 
-The database lives on the named volume `sustainable-horizons-applications-data`
+The database lives on the named volume `harmony-hills-market-data`
 at `/app/data`. Don't move `DATABASE_PATH` outside that directory or the data
 won't survive a rebuild. To back it up:
 
 ```bash
-docker run --rm -v sustainable-horizons-applications-data:/data -v "$PWD":/backup alpine \
+docker run --rm -v harmony-hills-market-data:/data -v "$PWD":/backup alpine \
   tar czf /backup/applications-backup.tar.gz -C /data .
 ```
 
@@ -155,11 +162,19 @@ everything still works, just without tags.
 
 | Track | Positions | Payroll | Open by default |
 |-------|-----------|---------|-----------------|
-| **Volunteer** | none, set afterwards | never | yes |
-| **Paid** | Human Resources, Nursery Manager, Nursery Foreman, Farmhand/Worker, Volunteer Coordinator | paid per shift, event, meeting or application | yes |
-| **Exempt** | Founder, Co-Founder | **never** | no |
+| **Paid** | General Manager, Human Resources, Store Clerk, Part Time Clerk | paid per shift, event, meeting or application | yes |
+| **Exempt** | Owner, Co-Owner | **never** | no |
+| **Volunteer** | none, set afterwards | never | no, and hidden |
 
-**Exempt** covers the founders. They hold a position, a personnel record and a
+**Volunteer** ships **closed and hidden** from the panel: the market hires paid
+staff. A server that wants volunteers too can bring it back:
+
+```
+/appconfig rules hide-volunteer:False
+/application open track:Volunteer
+```
+
+**Exempt** covers the owners. They hold a position, a personnel record and a
 background check like anyone else, but draw no salary, so `/treasury generate`
 never sees them: a payroll run only considers the Paid track.
 
@@ -170,7 +185,7 @@ have just come **on** or **off** the payroll. Pass `position:` at the same time,
 since the two tracks offer different lists.
 
 It ships **closed**, and appears on the panel as a closed track, the same way
-Volunteer and Paid do when they're shut. A server that appoints its founders
+Volunteer and Paid do when they're shut. A server that appoints its owners
 privately can leave it off the panel altogether:
 
 ```
@@ -206,7 +221,7 @@ they're 16 questions to Paid's and Exempt's 17.
 
 | # | Question | Type | Notes |
 |---|----------|------|-------|
-| 1 | Position applied for | dropdown | **Paid and Exempt only.** Paid: Human Resources, Nursery Manager, Nursery Foreman, Farmhand/Worker. Exempt: Founder, Co-Founder |
+| 1 | Position applied for | dropdown | **Paid and Exempt only.** Paid: General Manager, Human Resources, Store Clerk, Part Time Clerk. Exempt: Owner, Co-Owner |
 | 2 | Your Title | dropdown + typed | Mr. Ms. Mrs. Miss Mx. Dr. Prof. Rev., or type your own |
 | 3 | First name | text | |
 | 4 | Surname | text | |
@@ -245,7 +260,7 @@ carries its own prompt, help text, input type and validator.
 ### Voice
 
 Everything the applicant reads is written **in character**, as their Human
-Resources contact at the charity would say it — including validation errors:
+Resources contact at the market would say it — including validation errors:
 
 > We're only able to take on applicants aged 18 or over for our paid positions,
 > and that date puts you at 14. (( If you mistyped, just send the correct date.
@@ -257,7 +272,7 @@ The felony question is marked OOC in full, as it asks about the character's
 backstory rather than the character.
 
 Both the consent question and the felony question state plainly that **a
-criminal record does not disqualify an applicant**, and point at the charity's
+criminal record does not disqualify an applicant**, and point at the market's
 expungement work — a felon reading either one should not come away thinking
 they're wasting their time.
 
@@ -284,7 +299,7 @@ it on a phone. A choice is named as the portal words it, to pick from its list.
 
 | Portal field | What goes in |
 |---|---|
-| You are asking as | *A company without an authorisation contract*: the charity asks with the applicant's signed consent, having no contract with the division yet |
+| You are asking as | *A company without an authorisation contract*: the market asks with the applicant's signed consent, having no contract with the division yet |
 | Company or firm | The organisation name |
 | Link to the signed authorisation | The consent link, to the applicant's signed consent record. The portal rejects the request without it, and refuses Imgur links, so one is flagged |
 | Your name | **Yours**, as the employee filing it |
@@ -297,7 +312,7 @@ it on a phone. A choice is named as the portal words it, to pick from its list.
 | Signature | **Yours** again |
 | Record overview | Left blank, for the records desk |
 
-**Once the charity is authorised.** With an authorisation contract the charity
+**Once the market is authorised.** With an authorisation contract the market
 is on the division's authorised list, and the portal stops needing a signed
 authorisation with each request. Setting `AUTHORISED_COMPANY` in
 [`src/backgroundCheck.ts`](src/backgroundCheck.ts) switches it over: the request
@@ -305,7 +320,7 @@ says *An authorised company*, and the consent link becomes optional on the
 dashboard and in the modal.
 
 **Your name, not the applicant's.** The portal asks who is filing the request
-and has them sign the declaration, and that is you, on the charity's behalf.
+and has them sign the declaration, and that is you, on the market's behalf.
 The applicant's own signature is on the consent record the link points at.
 
 Your name is pre-filled from **your own personnel file**, so it is the character
@@ -637,7 +652,7 @@ and the table above.
 
 | Command | Purpose |
 |---------|---------|
-| `/help [topic:] [public:]` | How to use the system. Topics: Applying, Your employment, Shifts, Farm jobs, Incident reports, Donating, Discipline, Meetings, Events, Reviewing applications, Personnel records, Payroll, Setting it up |
+| `/help [topic:] [public:]` | How to use the system. Topics: Applying, Your employment, Shifts, Farm jobs, Incident reports, Discipline, Meetings, Events, Reviewing applications, Personnel records, Payroll, Setting it up |
 | `/about` | Version, uptime and credits |
 | `/time [now:] [time:] [from:] [timezone:]` | The time in UTC and where you are, or a time converted either way. See [Converting a time](#converting-a-time) |
 | `/dashboard [public:]` | The link to the staff dashboard |
@@ -680,7 +695,7 @@ staff-only and are refused for everyone else.
 | `/appconfig tokens` | List the naming-template tokens |
 | `/appconfig role-add` / `role-remove` | Staff roles (who see applicants' channels) and per-track ping roles |
 | `/appconfig acceptance` | Nickname renaming on acceptance and its template, routing numbers, and how long probation is |
-| `/appconfig donations` | Payment alert channel, flag threshold, post-all, watcher on/off |
+| `/appconfig sales` | Payment alert channel, flag threshold, post-all, watcher on/off |
 | `/appconfig rules` | Age enforcement, minimum ages, multiple/repeat applications, cooldown |
 | `/appconfig organisation` | Name, non-profit URL, signature title, default consent URL |
 | `/appconfig text section:` | Edit panel wording via a modal (multi-line copy) |
@@ -821,7 +836,7 @@ role comes off, the new one goes on — while general roles like `@Employee` are
 left alone. `lateral:True` records the move as a transfer rather than a promotion.
 
 **A second job.** Somebody moved into one role can keep doing another: a
-Farmhand promoted to Human Resources who still works the farm. Tick **They'll
+Store Clerk promoted to Human Resources who still works the farm. Tick **They'll
 still work as … too** when changing their position on the dashboard (or
 `keep_previous:True`), or set it any time under **Second job** on their file
 (`/personnel second-job`). With one:
@@ -830,11 +845,11 @@ still work as … too** when changing their position on the dashboard (or
   access;
 - they're **called for both positions' farm jobs**;
 - they're **paid at whichever rate is higher of the two** for each kind of
-  work — Human Resources pays nothing a shift and Farmhand nothing an
-  application, so they're paid Farmhand rates for shifts and HR rates for
+  work — Human Resources pays nothing a shift and Store Clerk nothing an
+  application, so they're paid Store Clerk rates for shifts and HR rates for
   applications. The ceilings are the higher of the two, not added together;
 - their file, the roster and the records list read **Human Resources (also
-  Farmhand/Worker)**, and filtering by Farmhand/Worker finds them;
+  Store Clerk)**, and filtering by Store Clerk finds them;
 - **rank still comes from their position alone**: a second job never makes
   anybody board or management.
 
@@ -844,8 +859,8 @@ the audit log.
 
 **The forum thread is renamed to match.** If `personnel-title-template` contains
 `{position}` or `{positionortrack}`, promoting or demoting someone re-titles
-their personnel thread — `Dirt McGee — Farmhand/Worker` becomes
-`Dirt McGee — Nursery Manager`. Correcting a name does the same where the title
+their personnel thread — `Dirt McGee — Store Clerk` becomes
+`Dirt McGee — General Manager`. Correcting a name does the same where the title
 uses `{fullname}`.
 
 Rather than scanning for a token, the template is simply re-rendered and
@@ -861,9 +876,9 @@ Roles they hold for other reasons aren't touched.
 The service history reads back as a career:
 
 ```
-13/AUG · Taken on as Farmhand/Worker by @HR
-14/AUG · Promoted Farmhand/Worker → Nursery Foreman by @HR — Strong first quarter
-20/AUG · Promoted Nursery Foreman → Nursery Manager by @HR
+13/AUG · Taken on as Store Clerk by @HR
+14/AUG · Promoted Store Clerk → Store Clerk by @HR — Strong first quarter
+20/AUG · Promoted Store Clerk → General Manager by @HR
 02/SEP · Terminated (was Active) by @HR — Repeated no-shows
 ```
 
@@ -872,7 +887,7 @@ outgrows what Discord will display.
 
 ### Changing several records at once
 
-**The Founder, the Co-Founder, and anybody with the Config permission** get
+**The Owner, the Co-Owner, and anybody with the Config permission** get
 tick boxes down the side of **Personnel → Records**, and a folded **Change
 several at once** panel under the list. Tick people — or tick the box in the
 heading, or **Everybody listed**, which respects the standing filter you're on
@@ -900,13 +915,13 @@ Somebody who fails (a role above the bot, say) is listed with the reason and
 doesn't stop the rest. At most 200 at a time, the length of the list.
 
 The rank check is in the op, not only the page: a hand-built request from
-anybody else is refused. The Board of Directors and management don't get it by
+anybody else is refused. The Owner and management don't get it by
 rank — one form that can mark forty people Terminated belongs with the people
 who own the place or already hold its configuration.
 
 ### The Records Desk
 
-**Charity Ops → Records Desk** is the official record of changes across the
+**Market Ops → Records Desk** is the official record of changes across the
 workforce: one dated, numbered notice for every confirmation, promotion,
 demotion, transfer, suspension, reinstatement, separation, termination and
 retirement. Filters split it into Appointments, Promotions & Demotions,
@@ -954,7 +969,7 @@ deleted, or when it's leave or an ordinary appointment, as above.
 
 ### Mail
 
-**Charity Ops → Mail** is in-character email, laid out like Outlook: folders
+**Market Ops → Mail** is in-character email, laid out like Outlook: folders
 down the left, the folder's messages in the middle, and the open message on
 the right. Nothing in it is real email; it never leaves the site.
 
@@ -999,7 +1014,7 @@ character, **Mail** in the account menu opens the same three panes at
   pointing at the website.
 
 **Setup** also sets the domains: staff and teams are on the organisation's
-name as a domain (`sustainablehorizons.org`) unless another is given, and
+name as a domain (`harmonyhills.com`) unless another is given, and
 everybody else on `mail.sa`. Changing one moves every address across, keeping
 what's before the @; a reply to mail from before still finds them by name.
 
@@ -1076,7 +1091,7 @@ by the first sweep after the update.
 ### Staff who predate the bot
 
 ```
-/personnel add user:@member position:Nursery Foreman track:Paid
+/personnel add user:@member position:Store Clerk track:Paid
 ```
 
 Opens a record without an application. A short form takes their character name,
@@ -1135,11 +1150,11 @@ anyway if it's sent by hand.
 | Applications | **See applications** (the queue, each application, its review post) · **Work on applications** (claim, reply, interviews, holds, background checks, interview logs, and Pending, Under Review or Interview) · **Accept and deny** · **Open and close hiring** (open and close tracks, mark positions filled, the panel) |
 | Personnel | **See records** (files and the activity page) · **Edit records** (notes, corrections, OOC details, routing numbers, probation terms) · **Change positions** (promote, demote, track, second jobs, adding by hand) · **Change standing** (suspend, terminate, leave, bringing back) |
 | Shifts, Meetings, Events | **See** · **Schedule** (post, edit, announce, cancel) · **Record attendance** (close sign-ups, record who came; for meetings, the minutes too) |
-| Payroll | **See payroll** (runs, rates, the budget, donation forms) · **Rates, budget and donations** (pay rates and salaries, budget lines, donation forms and links, reviewing donations) · **Run payroll and send money** |
+| Payroll | **See payroll** (runs, rates, the budget, sales) · **Rates, budget and sales** (pay rates and salaries, budget lines, payment links, reviewing payments) · **Run payroll and send money** |
 | Discipline | **See conduct records** · **File conduct records** (file and withdraw marks, run activity checks) · **Delete conduct records** (current or archived) |
 | Incidents | **See incident reports** · **Handle incident reports** (anyone may file one) · **Delete incident reports** (with their Discord post) |
 | Farm jobs | **See farm jobs** · **Manage farm jobs** (the catalogue, calling one out by hand) |
-| Partner orders | **See partner orders** · **Handle orders** · **Order payment links** · **Partners and the catalogue** |
+| Wholesale orders | **See partner orders** · **Handle orders** · **Order payment links** · **Partners and the catalogue** |
 | Policies | **Write policies**. Everybody can read what is in force |
 | Website | **Edit the website**. Positions with the mass-editing power and anybody with Configuration always hold it |
 | Audit log | **Read the audit log** |
@@ -1202,9 +1217,9 @@ Each position has:
 **Make** one at the bottom of the page (it starts last, opening nothing), use
 **↑/↓** to move it up or down the order, and **Delete** one nobody currently
 holds. Every change is in the audit log. A server that never opens the page
-keeps the positions it always had: Founder, Co-Founder, Board of Directors,
-Nursery Manager, Volunteer Coordinator, Nursery Foreman, Human Resources,
-Farmhand/Worker and Volunteer, with the standing below.
+keeps the positions it always had: Owner, Co-Owner, Owner,
+General Manager, General Manager, Store Clerk, Human Resources,
+Store Clerk and Volunteer, with the standing below.
 
 **Volunteers hold a position too.** An accepted volunteer is taken on as the
 first volunteer position in the order (**Volunteer** to start with), and so is
@@ -1238,16 +1253,16 @@ else is as above: Human Resources still accept and move everybody else.
 
 A feature is a **job**, handed out by role or position. These are **standing**,
 read only from the position on the personnel record of the character somebody is
-acting as (their main position, not a second job), so a Founder's Farmhand alt
-is a Farmhand. The server owner always has them, and Manage Server does unless
+acting as (their main position, not a second job), so an Owner's Store Clerk alt
+is a Store Clerk. The server owner always has them, and Manage Server does unless
 `/permissions strict` is on.
 
 | Power | Starts on | What it unlocks |
 |------|-----------|-----------------|
-| **Board** | Founder, Co-Founder, Board of Directors | The board's own decisions: deleting an application or record, paying outside the cap. Board positions count as management too |
-| **Management** | The board, Nursery Manager, Volunteer Coordinator | Putting somebody else's name on an application, taking an expense back off the budget |
+| **Board** | Owner, Co-Owner, Owner | The board's own decisions: deleting an application or record, paying outside the cap. Board positions count as management too |
+| **Management** | The board, General Manager, General Manager | Putting somebody else's name on an application, taking an expense back off the budget |
 | **Probation terms** | Management and Human Resources | Setting, extending and ending somebody's probation |
-| **Mass editing and the website** | Founder, Co-Founder | Changing many records or farm jobs at once, and always editing the website |
+| **Mass editing and the website** | Owner, Co-Owner | Changing many records or farm jobs at once, and always editing the website |
 
 ### Rules
 
@@ -1266,7 +1281,7 @@ is a Farmhand. The server owner always has them, and Manage Server does unless
 ### Filled positions
 
 A position can be marked **filled** on its own, without closing its track:
-`/application filled position:Nursery Manager`, or tick it under **Settings →
+`/application filled position:General Manager`, or tick it under **Settings →
 Who can apply → Positions filled**. `filled:False` (or unticking it) takes
 applications for it again. A filled position:
 
@@ -1329,7 +1344,7 @@ applicant just carries on from the question they were on.
 ```
 /appconfig shifts channel:#shifts reminders:60,15,0
 /appconfig role-add target:Ping for shifts role:@Volunteers
-/shift create title:Nursery Working Party starts:19:00 duration:2h location:The Greenhouse
+/shift create title:Saturday Market starts:09:00 duration:4h location:The Stalls
 ```
 
 The post carries **Coming / Maybe / Can't make it** buttons and keeps a live
@@ -1852,7 +1867,7 @@ one place, rather than three answers in three Discord threads of different ages.
 ```
 /appconfig meetings channel:#board-room minutes-channel:#minutes
 /appconfig role-add target:Ping for meetings role:@Management
-/meeting schedule title:Board of Directors — Q3 starts:19:00 duration:1h
+/meeting schedule title:Owner — Q3 starts:19:00 duration:1h
 ```
 
 Meetings ride the same engine as shifts — identical sign-up buttons, reminders
@@ -1893,7 +1908,7 @@ Scheduling and running meetings needs a position that opens **Meetings**
 
 ## Events
 
-Charity events — a fundraiser, an open day, a stall. The third kind on the shift
+Market events — a fundraiser, an open day, a stall. The third kind on the shift
 engine: identical sign-ups, reminders and attendance, its own channel and ping
 roles, and its own permission.
 
@@ -1998,7 +2013,7 @@ the same thing.
 it to record who turned up** — a message in the channel, pinging them, with a
 **Record attendance** button on it:
 
-> @poster, **Nursery Working Party** is done.
+> @poster, **Saturday Market** is done.
 > Record who turned up and it'll be credited towards their hours.
 
 Credited attendance is what payroll reads, so a concluded shift with nobody
@@ -2125,7 +2140,7 @@ February) wraps the year end, which is the case a naive comparison reads as
 
 ### Partner agencies
 
-SanFire assist with the nursery, the seed work and tree health. They can be
+A partner farm's hands might help out on market day. They can be
 called on for a job the same way a position can:
 
 ```
@@ -2142,7 +2157,7 @@ the tab.) Somebody with Config but not personnel goes straight to Setup.
 agency never reaches a payroll run and never earns credited hours.
 
 **Alt characters are the reason this isn't a role check.** One account can play
-a Farmhand here *and* a SanFire hand, and both roles sit on it at once, so no
+a Store Clerk here *and* a SanFire hand, and both roles sit on it at once, so no
 amount of looking at roles can say which one turned up today. Instead the
 sign-up carries the answer: anybody holding more than one hat is asked which
 character is coming, and the choice is stored beside their RSVP.
@@ -2188,7 +2203,7 @@ taking them off needs **Change positions**, as adding to the roster does.
 
 ### Areas
 
-`area:` files a job under a part of the farm — Apple Field, Seed Nursery, the
+`area:` files a job under a part of the farm — Apple Field, the Produce Stand, the
 Lab, whatever suits — and the list groups by it. Nothing else depends on it.
 It exists because a catalogue of fifty jobs in one flat table is unreadable,
 and the areas are yours to invent rather than ours to hardcode.
@@ -2212,7 +2227,7 @@ without making it noisier. Which one wins is weighted.
 ### Who gets called
 
 A job names **positions**, resolved to roles through the same `positionRoleIds`
-mapping that grants those roles on acceptance — so "Nursery Foreman" means the
+mapping that grants those roles on acceptance — so "Store Clerk" means the
 same people here as everywhere else. Naming nothing falls back to the default
 ping roles.
 
@@ -2291,7 +2306,7 @@ one shift's rate.
 
 ```
 /treasury settings period:Weekly
-/treasury salary position:Nursery Manager per-shift:15000 per-event:15000 cap:45000
+/treasury salary position:General Manager per-shift:15000 per-event:15000 cap:45000
 /treasury generate
 ```
 
@@ -2301,13 +2316,15 @@ app's bulk transfer.
 
 ### The scale, as shipped
 
+A starting point: set the market's real figures on the dashboard's Positions
+page or with `/treasury salary`.
+
 | Position | Per shift | Per event | Per meeting | Per application | Ceiling |
 |----------|-----------|-----------|-------------|-----------------|---------|
-| Nursery Manager | $15,000 | $15,000 | $15,000 | — | $45,000 on shifts and events |
-| Nursery Foreman | $14,000 | $14,000 | $14,000 | — | $42,000 on shifts and events |
-| Farmhand/Worker | $11,000 | $11,000 | $11,000 | — | $33,000 on shifts and events |
-| Volunteer Coordinator | $10,000 | $10,000 | $10,000 | — | $30,000 on shifts and events |
+| General Manager | $15,000 | $15,000 | $15,000 | — | $45,000 on shifts and events |
 | Human Resources | — | $10,000 | — | $5,000 | $30,000 on events |
+| Store Clerk | $11,000 | $11,000 | $11,000 | — | $33,000 on shifts and events |
+| Part Time Clerk | $8,000 | $8,000 | $8,000 | — | $16,000 on shifts and events |
 
 **Shifts and events share one ceiling**, because the agreed weekly maximum
 covers them together: three shifts, or two shifts and an event, both come to the
@@ -2337,9 +2354,8 @@ Everything here is editable, per position, from
 | `/treasury send amount: [user:] [routing:] [reason:]` | Pay one person outside payroll |
 | `/treasury expense amount: category: for: [paid-to:] [receipt:] [date:]` | Write down money spent, for [the budget](#the-budget) |
 | `/treasury runs` | Past and pending runs |
-| `/treasury donations [flagged:] [days:]` | Money that has come in |
-| `/treasury donation-link amount: [description:] [sandbox:]` | Create a link to give a donor. Live unless you ask for sandbox |
-| `/treasury donation-panel [channel:]` | Post the self-service donation panel |
+| `/treasury sales [flagged:] [days:]` | Money that has come in |
+| `/treasury payment-link amount: [description:] [sandbox:]` | Create a link to give a customer. Live unless you ask for sandbox |
 | `/treasury balance` | Merchant account balance (needs an API key) |
 | `/treasury salary position: [per-shift:] [per-event:] [per-meeting:] [per-application:] [cap:] [meeting-cap:] [application-cap:] [clear:]` | Set a position's rates. Only what you pass changes |
 | `/treasury override user: amount:` | A personal figure that **replaces** the calculation |
@@ -2364,7 +2380,7 @@ $42,000 ceiling still come to $42,000, and an exempt fifth adds its $14,000 on
 top. It gets its own line on the payslip — *Shifts (outside the cap)* — so the
 working still adds up on the page.
 
-**Only the board may grant one** — Founder, Co-Founder, Board of Directors. The
+**Only the board may grant one** — Owner, Co-Owner, Owner. The
 tick box isn't shown to anybody else, and `cap-exempt:` from anybody else is
 refused with a note to schedule it as normal and ask them. That check lives in
 the scheduling code rather than only on the form, because this is the one switch
@@ -2574,10 +2590,10 @@ is marked and the CSV route still works.
 Getting a key, from the docs:
 
 1. Open the [Merchant Center](https://banking.gta.world/merchant-center) and
-   create a merchant against your charity's settlement account.
+   create a merchant against your business's settlement account.
 2. Generate an API key. A redirect URL and callback URL are required by the
    form. Set the **redirect URL** to `<WEB_PUBLIC_URL>/fleeca/redirect` (for
-   example `https://sustainable.awucard.me/fleeca/redirect`): it's where a
+   example `https://harmonyhills.example.com/fleeca/redirect`): it's where a
    payer's browser lands after paying, and the bot shows them a **Thank you**
    page there, with a button back to the website. Point it at any other host and
    they get that host's 404 instead. The callback URL is covered below.
@@ -2601,9 +2617,9 @@ while there is still something to be done about it) and shows four figures:
 
 | Tile | Where it comes from |
 |------|---------------------|
-| **Came in** | Donations marked successful in the window |
+| **Came in** | Payments marked successful in the window |
 | **Went out** | Payroll runs *settled* in the window, plus the receipts |
-| **Up / down on the period** | The difference. Down is normal for a charity |
+| **Up / down on the period** | The difference. Down means more went out than came in |
 | **In the account** | Fleeca, live, where a key is set |
 
 Wages are dated by **when the run was settled**, not by the period it covered:
@@ -2614,7 +2630,7 @@ September left in September.
 
 There is no feed merchant with an API, so everything that isn't wages is typed
 in: an amount, a category, what it was for, who was paid, the day it went, and
-a link to the receipt. Anyone with **Rates, budget and donations** can record
+a link to the receipt. Anyone with **Rates, budget and sales** can record
 one, on the page or in Discord with
 `/treasury expense amount: category: for: [paid-to:] [receipt:] [date:]`; the
 date decides which period it lands in, and the page follows it there rather
@@ -2652,7 +2668,7 @@ Setting a plan to `0` drops it again.
 ## Reimbursements
 
 For money staff spent for us out of their own pockets, like canned goods for a
-pantry run or fuel for a delivery, and want back.
+supplies for the stalls or fuel for a delivery, and want back.
 
 **Asking.** Anyone with a current personnel file asks, with
 `/employment reimburse amount: for: [category:] [receipt:] [date:]` or the
@@ -2662,7 +2678,7 @@ day they spent it. Their requests and where each stands are listed on the same
 page.
 
 **Deciding.** Requests wait under **Treasury → Reimbursements**, badged on the
-rail. Somebody with **Rates, budget and donations** approves or denies each
+rail. Somebody with **Rates, budget and sales** approves or denies each
 one; a denial needs a reason, and they're sent it.
 
 **Paying.** Somebody with **Run payroll and send money** pays an approved one:
@@ -2675,22 +2691,22 @@ can only be paid once.
 |---|---|
 | Ask | Anyone with a current personnel file |
 | See the list | Any payroll permission |
-| Approve or deny | Rates, budget and donations |
+| Approve or deny | Rates, budget and sales |
 | Pay | Run payroll and send money |
 
 Nobody handles their own request, except the server owner. They're told by DM
 when it's approved, denied and paid, and every step is in the audit log.
 
-## Donations
+## Sales
 
 ```
-/appconfig donations channel:#donations threshold:10000 watch:true
-/appconfig role-add target:Ping for flagged donations role:@Board
+/appconfig sales channel:#sales threshold:10000 watch:true
+/appconfig role-add target:Ping for flagged payments role:@Management
 ```
 
 Every minute the bot reads the merchant account's payments. Anything at or above
 the threshold is posted with a ping and a **Mark reviewed** button, so a large or
-unexpected donation gets looked at rather than sitting in the account unnoticed.
+unexpected payment gets looked at rather than sitting in the account unnoticed.
 A forum channel opens a thread per payment; a text channel just posts the alert.
 
 | Option | Effect |
@@ -2700,180 +2716,25 @@ A forum channel opens a thread per payment; a text channel just posts the alert.
 | `post-all:` | Post every payment, not only flagged ones |
 | `watch:` | Turn the checking on or off without losing history |
 
-`/treasury donations [flagged:] [days:]` lists what has come in, with the total.
+`/treasury sales [flagged:] [days:]` lists what has come in, with the total. On
+the dashboard it's **Treasury → Sales**.
 
 ### What the API can and can't see
 
-**Only payments made through a payment link are visible.** Money wired straight
-to the charity's routing number appears nowhere in the API — `/api/v2/transfers`
-is outbound-only and there is no endpoint listing incoming transfers, so nothing
-can be flagged for it.
+The bank only reports payments made through a **payment link**. Money wired
+straight to the market's routing number is invisible: there's no endpoint that
+lists incoming transfers. So for a sale to be tracked, take it with a link:
+`/treasury payment-link amount: [description:] [sandbox:]`. Links are live unless
+you ask for `sandbox:true`, which completes instantly, moves no money, and is
+never announced, flagged or counted.
 
-So for a donation to be tracked, it has to be taken with a link:
+Wholesale orders, the website's pay links and event entries make links of their
+own. The same watcher settles them on their own pages, and leaves them off the
+Sales list so nothing is counted twice, unless a pay link is set to **Record it
+under Sales**.
 
-```
-/treasury donation-link amount:25000 description:Gala pledge
-```
-
-**Links are live unless you ask otherwise.** Nearly every one is made for a real
-donor standing in front of you, so that is the default; `sandbox:true` produces
-a **sandbox** link instead, which completes instantly and moves no money — the
-safe way to test the whole path end to end. Sandbox payments are recorded but
-never announced, flagged or counted in the total.
-
-### The donation panel
-
-Making every link by hand means a donor waits for a member of staff to be awake.
-The panel removes that: a post anyone can see, with a **Donate** button that asks
-how much and hands back a live payment link for exactly that amount, visible only
-to the person who pressed it.
-
-```
-/treasury donation-panel channel:#donate
-```
-
-Posting it again moves it rather than leaving two live, the same as
-`/application panel`. Set the channel once in the dashboard settings under
-**Channels → Donations — the panel** and the command needs no argument after
-that. It is a different channel from **Donations — incoming**, which is where
-payments are *announced to staff* as they land.
-
-The wording on it — how it works, what you need, what to watch for — is the same
-text as `/help topic:Donating`, out of `donationInfo.ts`, so the two cannot drift
-apart. The panel carries the short half and points at the help topic for the
-rest, including the $50,000-a-year reporting form.
-
-**Links from the panel are always live**, and so is the command's own default. A
-sandbox link completes without moving money, which is the one thing a real donor
-must never be handed; testing is the one thing `sandbox:true` is for.
-
-**The memo carries the character name, not the Discord one.** Fleeca reports the
-paying *account*, which for a joint or business account is not the donor at all,
-so the reference is what lets staff match a payment to a person. It reads
-`Donation to <organisation> — <name>`, and the name comes from `signingName`:
-their personnel file first — which, since files are keyed per character, means
-whichever one they are currently acting as — falling back to the name the server
-knows them by. A donor with no record still gets their nickname, which on GTA:W
-is the character name. `awucard_47` matches nothing anybody here would recognise,
-so it never appears. The ephemeral reply tells the donor which name the payment
-will land under, so a wrong character can be caught before the money moves.
-
-Two limits sit in front of the button, both there to protect the shared Fleeca
-budget of ten requests a minute — one of which the donation poller needs every
-minute to notice money arriving. One person waits **20 seconds** between links,
-and the whole server may make **8 in a minute**. Both are in memory, so a restart
-clears them.
-
-Without `FLEECA_API_KEY` the panel still posts and still reads correctly, but the
-button says so plainly rather than failing; `/treasury donation-panel` warns about
-it when you post.
-
-**Polling is the floor, and a callback makes it faster.** Polling alone was the
-original design, because a Discord bot had no public HTTP endpoint for Fleeca to
-call back to. The dashboard is now exactly such an endpoint, so there is one:
-
-```
-FLEECA_CALLBACK_ENABLED=true
-```
-
-That serves `<WEB_PUBLIC_URL>/fleeca/payments`, which is the URL to give GTA:W
-when asking for banking API access. It needs `WEB_ENABLED`, since it is a route
-on the dashboard: turning the web server off turns callbacks off with it, and
-polling quietly carries the load again.
-
-**The same address answers two very different callers**, and both matter:
-
-| Caller | What it gets |
-|--------|--------------|
-| Fleeca's server, POSTing its notification | `ok`, and a nudge to sweep |
-| A donor's browser, sent back after paying | A **Thank you** page |
-
-The second half was missing at first, and the symptom was ugly: Fleeca returns
-the payer to the merchant callback URL when they are done, the address answered
-`POST` only, so a donor who had *just paid successfully* was handed the 404 page.
-The money had moved and the watcher had recorded it — the only casualty was the
-donor's confidence. Whether the return arrives as a `GET` redirect or a form
-`POST`, they now get a page instead.
-
-That page deliberately **does not claim the payment succeeded**. Fleeca returns
-the payer whether they confirmed or changed their mind, and the query string is
-whatever anyone cares to type, so it says what is true of both outcomes and
-points at the bank statement as the record. The donor's arrival also nudges the
-sweep, so it is usually the fastest signal that money has landed.
-
-**The request body is never read.** The endpoint is public and unauthenticated,
-and what it leads to is donations being marked received, so believing anything it
-is handed would make forging a donation a single POST. It is treated as a nudge
-instead: it triggers the same sweep the timer runs, which asks Fleeca directly. A
-forged call costs one wasted API call and achieves nothing.
-
-That buys three things. There is no signature scheme to implement or get wrong,
-and none to be broken by. Polling stays as the fallback, so if callbacks silently
-stop, donations still arrive within the minute. And the first-sync mark and
-sandbox filtering below keep working, because none of that logic is touched.
-
-Callbacks are collapsed to at most one sweep every ten seconds. Fleeca allows ten
-requests a minute and a sweep spends one, so a burst must not spend the budget the
-sweeps themselves need. The callback is answered before the sweep runs, so a slow
-reconcile cannot trigger retries.
-
-**The first check after switching this on records everything already in the
-account without announcing each one.** Otherwise turning it on would fire an
-alert for every historical payment at once and teach everyone to ignore the
-channel. It posts a single summary instead — how many were already there and
-what they came to — so it's obvious the watching has started rather than looking
-identical to nothing working. Individual alerts begin with the next payment in.
-
-That "first sync done" mark is stored against the guild rather than inferred
-from whether any payments have been recorded. An account with no payments yet
-would otherwise look like a first sync forever and swallow its first real
-donation. `/appconfig purge` clears the mark along with the records, so a purged
-server backfills again instead of re-announcing everything.
-
-### Telling donors how it works
-
-`/help topic:Donating` is written for the donor, not for staff — what the link
-is, what they need to be signed in to, that nothing is taken until they confirm,
-and that nobody from the charity will ever ask them for a banking password. It's
-the one money topic anybody can read; the rest are staff-only.
-
-It also carries the **donation form requirement**: past $50,000 of giving in a
-calendar year the charity has to verify the funds and have the donor complete
-and sign a donation form. The topic says how that works and lists what the donor
-needs to hand before they start.
-
-### The donation form
-
-The form is a **link**: a random address on the website only the donor is
-given. They open it, fill it in — title, name, routing, address, forum name,
-the year's total and the reason — and send it. Nobody signs in for it; the
-address is the key, so it goes to them alone.
-
-**Reaching out is automatic.** Every payment link remembers who it was made
-for — the character on the website, or the member on the Discord panel — so the
-bot adds up each donor's calendar year as payments land. Money sent without one
-of our links counts to the name on the paying account. When a donor reaches
-**$40,000**, the bot:
-
-- makes their form;
-- DMs them the link, where their Discord account is known;
-- posts in the donations channel (pinging the donation ping roles), with a link
-  to the form on the dashboard — so a donor it couldn't DM can be sent it by hand.
-
-Passing **$50,000** without a signed form posts again, flagged. Each happens
-once per donor per year. Both amounts are in **Settings → Payroll and
-donations**; zero switches either off.
-
-**On the dashboard**, **Donations → Donation forms** lists everybody near the
-line this year with their form's state, and every form. A form's page has the
-donor's link, what they filled in, and:
-
-- **Mark signed and filed**, once you've met them and the form is signed;
-- **Close this form**, which stops the link taking answers.
-
-**Make the link** makes a form for anybody by hand. Filling a form in posts in
-the donations channel, and changing it before it's signed posts again. Every
-step is in the audit log.
+The first check after switching the watcher on records everything already in
+the account **without announcing each one**: one summary instead of a wall.
 
 ## Audit logging
 
@@ -2965,17 +2826,17 @@ The website goes by the character you're acting as, and remembers it. Signing
 in again (which the dashboard does quietly whenever its own, shorter session
 has lapsed) picks the same character back up, and a new browser starts on the
 one you last chose, as long as GTA:World still lists it. What the header offers
-follows that character: **Partner orders** only for a partner's character, and
+follows that character: **Wholesale orders** only for a partner's character, and
 **Go to dashboard** only for a character with a current personnel record. The
 board (a position with the Board power, on any of the account's characters) and
 the server owner see **Go to dashboard** whoever they're acting as.
 
-## Partner portal
+## Wholesale portal
 
-Long-term partners and regular locals place bulk orders on the website, at
+The market's business customers and regular locals place bulk orders on the website, at
 **`/portal`**, signed in with GTA:World as a character staff have set up.
 
-**On the dashboard: Partners → Partner orders** (the **Partner orders**
+**On the dashboard: Partners → Wholesale orders** (the **Wholesale orders**
 permission, ticked per position).
 
 - **Partners:** add one (a long-term *partner* or a regular *local*), then the
@@ -2999,18 +2860,18 @@ permission, ticked per position).
   its total (set a total first if anything on it is quoted). It's shown on the
   order to send yourself and on their portal as **Pay now**. When the payment
   clears, the order is marked **Paid** (checked once a minute, whether or not
-  donations are being watched). Every link made for an order is kept, so an older
-  one paid late still counts, and **an order's payment is never recorded as a
-  donation**.
+  sales are being watched). Every link made for an order is kept, so an older
+  one paid late still counts, and **an order's payment is never counted under
+  Sales twice**.
 
-**On the website:** partners find **Partner orders** in their account menu
+**On the website:** partners find **Wholesale orders** in their account menu
 while acting as the character that orders for the partner, and only then: the
 website follows the character you've chosen, not the account.
 They order from the catalogue, see an estimate at list prices until you quote
 a total, follow every order the partner has placed, and can cancel one until
 you've started on it. Anybody else who opens `/portal` is told what it's for.
 
-**In Discord:** set **Settings → Channels → Partner orders** and every order is
+**In Discord:** set **Settings → Channels → Wholesale orders** and every order is
 posted there, and the post is kept up to date as it moves along. Nothing pings.
 
 ## Payment links
@@ -3031,63 +2892,61 @@ event's page, which lists that event's links. Each has:
 - an optional **description**, which is what the payer sees on the bank's page
   (the event's name, or the link's, when left blank);
 - an optional **event** it belongs to;
-- **Counts as a donation**. Off (the default), what's paid is a sale and is kept
-  out of the donations and anybody's giving for the year, the same way a partner
-  order's payment is. On, it's recorded as a donation like any other payment;
+- **Record it under Sales**. Off (the default), what's paid is counted on the
+  link alone and kept off the Sales list, the same way a wholesale order's
+  payment is. On, it's recorded under Sales like any other payment;
 - an on/off switch. A link that's off, or a name that doesn't exist, shows a
   page in the site's look saying so instead.
 
 Each link counts how many times it has been opened and how many of those have
-paid, and how much, from the same once-a-minute read of Fleeca the donation
+paid, and how much, from the same once-a-minute read of Fleeca the payment
 watcher uses (it keeps reading while a link made in the last week is unpaid,
-even with donation watching off).
+even with sales watching off).
 
 Opening links is rate-limited, so a crawler or a refresh loop can't eat the
 bank's ten requests a minute: five a minute from one address, and pay links share
-the donation panel's ceiling of eight a minute across everybody. The visitor's
+one ceiling of eight a minute across everybody. The visitor's
 address is read from `X-Forwarded-For` when the request comes from the reverse
 proxy, so behind Cloudflare's orange cloud everybody would look like Cloudflare.
 Link previews (Discord's, and other chat apps') are shown a plain page rather
 than spending a payment link.
 
 Seeing them needs any payroll permission; making, changing, switching and
-deleting them needs **Rates, budget and donations**. Every change is in the audit
+deleting them needs **Rates, budget and sales**. Every change is in the audit
 log.
 
 ## Registrations
 
-A registration is a paid sign-up on the public website, like a 5K run: an entry
+A registration is a paid sign-up on the public website, like a market event or a
+workshop: an entry
 fee, paid online, with a list of everybody who's entered. Unlike a payment link
 it knows who paid. Somebody signs in with GTA:World, enters as one of their
 characters (with a phone number and a note, both optional), and is sent straight
 to a Fleeca link made for **their entry alone**. The same once-a-minute read of
-Fleeca the donation watcher uses marks the entry paid when that link has been,
-and gives it the next number, like a runner's bib. Back on the page they see
+Fleeca the payment watcher uses marks the entry paid when that link has been,
+and gives it the next number. Back on the page they see
 where they stand: saved and waiting for the bank, with a **Pay** button, or in,
 with their number. Nobody's word is taken for it.
 
 Make them on the dashboard under **Scheduling → Registrations**. Each has a
-title, a **short name** (like `5k`), an entry fee in whole dollars, an optional
+title, a **short name** (like `harvest-fair`), an entry fee in whole dollars, an optional
 number of **places** (it shows as full and takes no more once that many have
 paid), an optional **event** (its time and place show beside the form, and
 entries close when it starts), and an open/closed switch.
 
 Places go to whoever pays first. Somebody who entered while there was room but
 hadn't paid when it filled isn't sent to pay; a link paid after it filled anyway
-is still an entry, flagged in the audit log to make room or refund. A runner
+is still an entry, flagged in the audit log to make room or refund. Somebody
 cancelled after paying, and refunded, pays again to come back.
 
 To put one on the website, add a **Registration form** section to a page in the
-site editor and put its short name under *Which registration*. The first one,
-the **5K Run** at $1,000 an entry, was made with its own page, `/5k`, in the
-menu; it's made once, so taking it off the list or deleting the page never
-brings it back.
+site editor and put its short name under *Which registration*.
 
 - Going back to pay within half an hour hands out the same link; after that a
   fresh one. Every link is kept, so whichever they pay counts.
 - They can cancel before paying. Paying an old link after cancelling brings the
   entry back.
-- Entry fees are sales: kept out of the donations and anybody's giving.
+- Entry fees are settled with their registration, and kept off the Sales list.
 - A second payment for an entry already paid is recorded and flagged in the audit
   log, as somebody is owed a refund.
 - Staff can **mark an entry paid by hand** for money taken in person, and cancel
@@ -3098,94 +2957,6 @@ brings it back.
   dashboard page of the event it's for.
 - Taking a registration off the list keeps its entries and money on record, and
   a link paid late still counts.
-
-### Sponsors
-
-A registration can take **sponsors**: businesses that give money and get a booth
-at the event. They apply on a page with a **Sponsor form** section naming the
-registration, signed in as the character who speaks for the business: its name,
-what it'd give, what it'd do at its booth, a phone number and anything else.
-Nothing is paid yet.
-
-Staff answer them in the **Sponsors** section of the registration's dashboard
-page, approving or declining with a note they're shown (on the page, and by DM
-where their GTA:World account is linked to Discord). The menu counts those
-waiting. An approved sponsor then pays on the website, through a Fleeca link of
-its own, and once the bank says it's paid it's a sponsor: its booth is confirmed,
-and the section thanks it by name. Staff can mark one paid by hand for money
-taken in person.
-
-- Each registration says whether it **takes sponsors**, the **least a sponsor
-  gives** (or any amount), and how many **booths** there are. A booth is held
-  for a sponsor once approved; when they're all held, it takes no more
-  applications and won't approve more.
-- Declined or withdrawn, a business can apply again.
-- Only an approved sponsor becomes one by paying. An old link paid after being
-  declined, withdrawing or applying afresh is flagged in the audit log instead:
-  approving them takes that money, or it's refunded by hand.
-- What a sponsor pays through the bank is a gift, so it's recorded with the
-  donations too, unlike an entry fee.
-- The 5K page gets a **Sponsor the 5K** section under its sign-up, unless
-  somebody has already published over the page, in which case add the section in
-  the editor.
-
-Seeing them needs **See events**; making, changing and handling entries needs
-**Schedule events**. Every change is in the audit log.
-
-## Pantry partners
-
-Businesses can offer to host a food pantry: **we deliver the food**, and their
-manager or staff are on hand when we do. They register interest one of two ways,
-and both land in the same place.
-
-- **On the website**, on the **Pantry partners** page (in the navigation). The
-  page is edited in the site editor like any other; its **Pantry partners form**
-  section asks a signed-in character for their **Name**, **Business name**,
-  **Foot traffic** and **Manager/Staff contacts** ("Staff or Managers assigned
-  to help us when we deliver food"). Once they've sent it, the section shows them
-  where it's got to, and any note you've left them, instead of the form.
-- **On Discord**, with **Become a pantry partner** on the application panel. Like
-  a staff application, it opens a private thread and asks the same four
-  questions one at a time, answered as ordinary messages. The thread stays
-  open afterwards for talking it through.
-
-Each one is posted to the pantry channel (**Settings → Channels → Pantry
-partners**) and listed on the dashboard under **Partners → Pantry partners**,
-where it's moved from **New** to **In talks**, **Partner** or **Not going ahead**
-(or **Removed** altogether, after which they can register again),
-with an optional note to them. They're told in their thread and by DM where they
-came from Discord, and on the website's page either way.
-
-**Adding one by hand.** A business agreed in person that never filled the form
-in can be added on the dashboard, with **Add a pantry partner by hand** on the
-Pantry partners page. Only its name is needed; the rest of the questions, its
-status (**Partner** to start with) and where to find it are whatever staff know.
-It's posted to the pantry channel like the others and marked *Added by hand*.
-Nobody is told, as there's nobody on the other end.
-
-Seeing them and handling them are the **See pantry partners** and **Handle
-pantry partners** permissions on the Positions page; adding one needs Handle. Turn registering off with
-**Settings → The public website → Take pantry partner interest**, which closes
-the page's form and the panel's button together.
-
-### Pantry providers
-
-The pantries open to the public are on the website's **Pantry providers** page,
-`/pantry-providers`. It isn't in the navigation: people reach it from the
-**Need food?** section under the home page's hero, whose **Find a food pantry**
-button shows how many are open.
-
-Both keep themselves up to date. Every pantry partner marked **Partner** is
-listed as **Active**, by name, and one moved on to anything else is taken off.
-The registration form doesn't ask where a business is, so staff add **where to
-find it** and, optionally, **when it's open** under **On the website** on its
-dashboard page; marking one a partner says so if that's still empty.
-
-The page and the home page's section are edited in the site editor like any
-other: the **Pantry providers** section is the live list, with its own words for
-when there are none yet, and the **Pantry providers button** is the counting
-button, which can go on any page. A site seeded before this got the button
-under its home page's hero once; moved or deleted, it stays that way.
 
 ## News
 
@@ -3213,7 +2984,7 @@ News articles for the public website are written on the dashboard, under
 
 ## Facebrowser
 
-The charity's Facebrowser page (face.gta.world, GTA:World's social network) is
+The market's Facebrowser page (face.gta.world, GTA:World's social network) is
 worked from the dashboard, through Facebrowser's **Page API**: **Administration
 → Facebrowser** (`/social`), and the **On Facebrowser** part of a published
 news article.
@@ -3278,7 +3049,7 @@ and a Discord channel of your choosing.
 
 Optional, and off unless you turn it on. It serves everything the bot holds —
 applications, the roster, discipline, incidents, shifts, meetings, events, payroll,
-donations and the audit log — at your own domain, so a record can be looked up
+sales and the audit log — at your own domain, so a record can be looked up
 without scrolling a forum thread, and most of it can be managed from there too.
 
 It runs **inside the bot process** rather than as a second container. Every
@@ -3299,7 +3070,7 @@ ready, which is what makes the container healthcheck meaningful.
 
 ```
 WEB_ENABLED=true
-WEB_PUBLIC_URL=https://sustainable.example.com
+WEB_PUBLIC_URL=https://harmonyhills.example.com
 WEB_GUILD_ID=<your server id>
 DISCORD_CLIENT_SECRET=<from the portal>
 ```
@@ -3323,7 +3094,7 @@ belongs to is decided by the handshake cookie the browser carries, not by the
 path. `GTAW_ENABLED` without `WEB_ENABLED` fails at start-up rather than sitting
 there doing nothing.
 
-Compose publishes the container on **`127.0.0.1:1137` only**, so nothing but a
+Compose publishes the container on **`127.0.0.1:1138` only**, so nothing but a
 reverse proxy on the same host can reach it.
 
 ### 3. DNS
@@ -3345,11 +3116,11 @@ worse than none: Apache falls back to whichever SSL vhost loaded first and
 serves that site's certificate instead, which the browser reports as
 `ERR_CERT_COMMON_NAME_INVALID` naming some unrelated domain.
 
-`/etc/apache2/sites-available/sustainable.conf`:
+`/etc/apache2/sites-available/harmonyhills.conf`:
 
 ```apache
 <VirtualHost *:80>
-  ServerName sustainable.example.com
+  ServerName harmonyhills.example.com
 
   ProxyPreserveHost On
   ProxyRequests Off
@@ -3373,8 +3144,8 @@ serves that site's certificate instead, which the browser reports as
     LimitRequestBody 26279936
   </Location>
 
-  ProxyPass        / http://127.0.0.1:1137/
-  ProxyPassReverse / http://127.0.0.1:1137/
+  ProxyPass        / http://127.0.0.1:1138/
+  ProxyPassReverse / http://127.0.0.1:1138/
 
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "same-origin"
@@ -3385,8 +3156,8 @@ serves that site's certificate instead, which the browser reports as
   # %U logs the path only. With %r the query string lands in a plaintext log,
   # and these pages are about people.
   LogFormat "%a %t \"%m %U %H\" %>s %b" noquery
-  CustomLog /var/log/apache2/sustainable-access.log noquery
-  ErrorLog  /var/log/apache2/sustainable-error.log
+  CustomLog /var/log/apache2/harmonyhills-access.log noquery
+  ErrorLog  /var/log/apache2/harmonyhills-error.log
 </VirtualHost>
 ```
 
@@ -3394,8 +3165,8 @@ No redirect to HTTPS yet — that comes later, and adding it now only gets in th
 way of the certificate challenge.
 
 ```bash
-sudo a2ensite sustainable && sudo systemctl reload apache2
-curl -H "Host: sustainable.example.com" http://127.0.0.1/healthz
+sudo a2ensite harmonyhills && sudo systemctl reload apache2
+curl -H "Host: harmonyhills.example.com" http://127.0.0.1/healthz
 ```
 
 That must print `ok`. It proves Apache reaches the container while TLS is still
@@ -3403,7 +3174,7 @@ out of the picture, so a failure now is a proxy problem rather than a
 certificate one.
 
 ```bash
-sudo certbot --apache -d sustainable.example.com
+sudo certbot --apache -d harmonyhills.example.com
 ```
 
 Certbot clones the vhost to `*:443`, adds `SSLEngine on` with the certificate
@@ -3544,11 +3315,11 @@ Under that is **the menu**: **Overview**, then a section each:
 
 | Section | Holds |
 |---------|-------|
-| **Charity Ops** | Your employment (anybody with a file), Records Desk, Mail |
+| **Market Ops** | Your employment (anybody with a file), Records Desk, Mail |
 | **Personnel** | Applications, Records, Roster, Activity, Discipline, Incidents, Blacklist |
 | **Scheduling** | Shifts, Meetings, Events, Registrations, Farm jobs |
-| **Treasury** | Payroll, Budget, Donations, Reimbursements, Payment links |
-| **Partners** | Partner orders, Pantry partners, Agencies |
+| **Treasury** | Payroll, Budget, Sales, Reimbursements, Payment links |
+| **Partners** | Wholesale orders, Agencies |
 | **Administration** | Policies, Website, News, Facebrowser, Audit log, Changelog, Positions, Settings |
 
 A section opens as a panel of its pages, two to a row, each with its icon. With
@@ -3577,9 +3348,8 @@ side** from 1280px wide and stack them below that:
 - **Shifts, Meetings, Events**: what's on beside the form to schedule another.
 - **Payroll**, **Farm jobs**, **Payment links**, **Positions**: the list beside
   the form or the history that goes with it.
-- **Reimbursements**, **Pantry partners**: the two kinds of work side by side,
-  with what's settled across the bottom.
-- **News**, **Partner orders**, **Blacklist**: drafts and published, open and
+- **Reimbursements**: what's waiting beside what's settled.
+- **News**, **Wholesale orders**, **Blacklist**: drafts and published, open and
   done, the employment blacklist and the OOC ban list, each pair side by side.
 
 The **Time** page sets its two clocks side by side and larger, with the
@@ -3600,9 +3370,8 @@ shutting on a click elsewhere or Escape.
 
 ### The look, and light or dark
 
-The dashboard is themed from the logo: the deep teal of its circle, the gold of
-its sun and ridges, the cream of its wordmark, and the near-black of its
-treeline.
+The dashboard is themed from the logo: the barn orange, the olive of its leaves
+and ridge, the dark green-grey of its hill, and the cream it is drawn on.
 
 The mark itself lives in [`src/web/logo.ts`](src/web/logo.ts) as an **SVG
 string**, served from `/assets/logo.svg`. Same reasoning as the stylesheet and
@@ -3611,13 +3380,14 @@ the script: `tsc` only emits JavaScript, so a file in `src` would never reach
 PNG because it is text, it stays sharp at any size, and the top bar draws it at
 40px where the full artwork's detail would turn to mud.
 
-**It is a simplified mark, not the original artwork** — the circle, sun, three
-ridges, path and two firs. At that size that is all that reads. To use the
+**It is a simplified mark, not the original artwork** — the barn with its
+arched door, the hill sweeping across its foot, and a sprig of leaves either
+side, on a cream circle. At that size that is all that reads. To use the
 real PNG instead, base64 it into a module beside `logo.ts` and serve it the same
 way; do not add a file to `src` and expect the build to carry it.
 
-**The masthead stays teal in both themes**, the menu's panels and the account
-menu with it. The mark was drawn against that colour, so keeping it teal means
+**The masthead stays hill green in both themes**, the menu's panels and the
+account menu with it. Keeping it the same colour in both means
 the brand doesn't change character when
 somebody switches to light, and the logo never sits on a background it wasn't
 designed for.
@@ -3625,8 +3395,8 @@ designed for.
 | Choice | What happens |
 |--------|--------------|
 | **Auto** | Follows the reader's operating system, dark where it has no preference |
-| **Light** | Cream surfaces, teal ink |
-| **Dark** | Deep teal surfaces, cream ink |
+| **Light** | Cream surfaces, olive ink |
+| **Dark** | Deep olive surfaces, cream ink |
 
 The switch is in the account menu, under your name. It is **a form, not a script**,
 and the choice is stored in a year-long `sh_theme` cookie that the server reads
@@ -3718,7 +3488,7 @@ one genuinely hard-to-reverse step in the whole migration.
 One player can work the farm as two characters, so **a personnel file belongs to
 a character rather than to a Discord account**. Without that, the second file
 silently shadowed the first: `getPersonnelRecord` returned whichever was newest,
-so a Foreman who took on a Farmhand alt stopped being a Foreman as far as the
+so a Foreman who took on a Store Clerk alt stopped being a Foreman as far as the
 bot was concerned.
 
 Characters come from the GTA:W link, which is why this needs `GTAW_ENABLED`.
@@ -3748,7 +3518,7 @@ no, since that would describe a setting rather than the people.
 
 **Only a character with a personnel file may be acted as.** The records are
 what say somebody works here, so they are what say which of their characters may
-stand in front of the dashboard. A character GTA:W knows about but the charity
+stand in front of the dashboard. A character GTA:W knows about but the market
 has never taken on is not listed at all, rather than listed and refused, and a
 posted form naming one is turned down as well: the page filters, and the handler
 enforces. Somebody with no file for any character sees no character section.
@@ -3777,8 +3547,8 @@ where the server renames on acceptance in the first place.
 ### Granting a feature to a position
 
 Permissions come from a **position**, never a role. A position follows the
-personnel file of the character you currently are, so a Founder's Farmhand alt
-can do what a Farmhand can do. Positions are given features on the dashboard's
+personnel file of the character you currently are, so an Owner's Store Clerk alt
+can do what a Store Clerk can do. Positions are given features on the dashboard's
 **[Positions](#positions)** page, under **Opens**.
 
 A file whose holder has left grants nothing, whatever its position says.
@@ -3786,7 +3556,7 @@ A file whose holder has left grants nothing, whatever its position says.
 ### Position roles are reconciled, not swapped
 
 `syncPositionRoles` used to move roles from the old position to the new one.
-That was wrong once an account could hold two files: accepting a Farmhand alt
+That was wrong once an account could hold two files: accepting a Store Clerk alt
 took the Foreman roles off the character who had earned them.
 
 It now works out what the member **should** hold across every job they still
@@ -4041,7 +3811,7 @@ page says so, and they can fill the details in under **Your account** instead.
 Not a second copy of the records page. That one is a filing cabinet — every
 record, every standing, filters and a way in to each file. The roster is the
 board on the wall: current staff as cards, grouped by rank, most senior first,
-so "who runs the nursery" is answered by looking rather than by searching.
+so "who runs the market" is answered by looking rather than by searching.
 
 Four numbers across the top — on the books, working now, away, how many ranks —
 then a search that matches a name **or a job title**, and four views: everyone,
@@ -4175,7 +3945,7 @@ on the farm is exactly the kind of thing nobody notices. By chance and only-when
 back on later restores what they were.
 
 **Changing several at once** is the finer tool, under the catalogue, for the
-Founder, the Co-Founder and anybody with Config — the same readers as on the
+Owner, the Co-Owner and anybody with Config — the same readers as on the
 records. Tick jobs, or the box in any table's heading, then change how urgent
 they are, how they come up (only when called, or by chance at a chance you
 give), their area, their cooldown, their weight, whether they carry the button
@@ -4189,7 +3959,7 @@ once.
 
 Everything `/appconfig` holds, grouped into a page each: organisation, channels,
 applications, who can apply, acceptance, pings, shifts and meetings, payroll and
-donations, the audit log, and the application panel.
+sales, the audit log, and the application panel.
 
 **Every section is in a menu down the left of the page**, under its group, with
 Positions first; the section you're on is marked, and its settings are on the
@@ -4239,14 +4009,14 @@ A URL is a much more leakable thing than an ephemeral Discord message, so:
 ### Verifying it works
 
 ```bash
-curl -I https://sustainable.example.com/healthz
+curl -I https://harmonyhills.example.com/healthz
 ```
 
 Should be `200` with the HSTS header. Then check the loopback binding held, from
 a different machine:
 
 ```bash
-curl --connect-timeout 5 http://<host-ip>:1137/
+curl --connect-timeout 5 http://<host-ip>:1138/
 ```
 
 That must fail. If it succeeds, the port is exposed and the `ports:` line in
@@ -4255,7 +4025,7 @@ That must fail. If it succeeds, the port is exposed and the `ports:` line in
 ## The public website
 
 The same server, on the same address, also serves a public website:
-`https://sustainable.example.com/` is its home page, and the staff dashboard
+`https://harmonyhills.example.com/` is its home page, and the staff dashboard
 sits beside it at `/dashboard`. Nothing extra to host, no second domain, and no
 change to the GTA:W app's redirect address.
 
@@ -4263,18 +4033,21 @@ change to the GTA:W app's redirect address.
 |------|---------|
 | Home | `/` |
 | About | `/about` |
-| Positions, and one per position | `/positions`, `/positions/farmhand-worker` … |
+| Positions, and one per position | `/positions`, `/positions/store-clerk` … |
+| Our produce | `/produce` |
+| Visit us | `/visit` |
 | What's on | `/whats-on` (the dashboard keeps `/events`) |
-| Donate | `/donate` |
 | FAQ | `/faq` |
+| News | `/news` |
 
 Anybody can read it without signing in, and it carries the OOC line GTA:World
 asks affiliated sites for.
 
-**The look**, in the logo's teal and gold and with thanks to ThePlod, whose work
-inspired it: a dark teal night with a faint scatter of stars, sections as panels of frosted glass with a
-fine bright edge, numbers set large, a header whose current page is underlined,
-and main buttons that glow from gold into mint. Dark is the site's own look, so
+**The look**, in the logo's barn orange, olive and cream, and with thanks to
+ThePlod, whose work inspired it: an olive dusk with a faint scatter of stars,
+sections as panels of frosted glass with a fine bright edge, numbers set large,
+a header whose current page is underlined, and main buttons that glow from
+orange into sage. Dark is the site's own look, so
 **Auto** in the footer's switch means dark; **Light** keeps the same shapes on
 cream, with no stars. The stars and glass are drawn in CSS, nothing fetched,
 so the site's content-security policy is unchanged.
@@ -4289,8 +4062,6 @@ is shown, so they can't go out of date:
 - **Leadership**: whoever currently holds the board positions;
 - **Figures**: a figure can be `{staff}`, `{shifts}` or `{events}` for the live
   count.
-- **Donate**: an amount box that goes straight to the bank's payment page
-  (see "Events and giving" below).
 
 ### Signing in, and who you are
 
@@ -4369,19 +4140,11 @@ Signed-in visitors see every application their chosen character has made, with:
   it exactly as a message in Discord would;
 - **Withdraw**, which asks first.
 
-### Events and giving
+### Events
 
 - **What's on** gives a signed-in visitor with Discord linked an **I'm
   interested** button: the same mark as the Interested button on the Discord
   post, so the same reminder by DM.
-- The **Donate** section (on the Donate page, and addable anywhere) takes an
-  amount and sends the visitor straight to the bank's payment page, marked with
-  their character's name. The two boxes of wording under it start with the
-  same text as the Discord donation panel, and are written in the editor like
-  anything else: change them, or empty one to leave it out. `{organisation}`
-  becomes the charity's name. Editing them changes the website only; the
-  Discord panel and `/help topic:Donating` keep their own wording. It shares the Discord panel's limits on how often the
-  bank is asked. It needs `FLEECA_API_KEY`, like the panel.
 
 ### Settings
 
@@ -4393,7 +4156,7 @@ Signed-in visitors see every application their chosen character has made, with:
   **(( Join our Discord ))** button in the footer of every page. Left empty,
   there's no button.
 - **Facebrowser page**, linked from a camera button beside it — Facebrowser's
-  own camera, in its orange. Set to the charity's page to start with; emptied,
+  own camera, in its orange. Set to the market's page to start with; emptied,
   there's no button.
 - **Hotline**, the in-game phone number shown under the name in the footer of
   every page: **19002670** to start with. It's plain text rather than a phone
@@ -4411,7 +4174,7 @@ Every page is written on the site itself. Nothing is in the code, so the words
 and photos can change as often as you like without a release.
 
 **Who may edit:** anybody whose position opens the **Website** feature, plus
-positions with mass editing (the Founder and Co-Founder to start) and anybody
+positions with mass editing (the Owner and Co-Owner to start) and anybody
 with Configuration.
 In the dashboard, it's **Administration → Website**.
 
@@ -4487,7 +4250,8 @@ browser will refuse to show the photos:
 Header always set Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; img-src 'self' data: https://cdn.discordapp.com https://cdn.example.com"
 ```
 
-**Pages:** Home, About, Positions, What's on, Donate and FAQ, and a page per
+**Pages:** Home, About, Our produce, Visit us, Positions, What's on, FAQ and
+News, and a page per
 position, exist from the start with placeholder text. **New page** adds your
 own, like `/partners` or `/history`: it starts unpublished, so only editors see
 it until it is published, and **Page settings** decides whether it shows in the

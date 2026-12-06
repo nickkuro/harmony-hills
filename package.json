@@ -1,7 +1,7 @@
 {
-  "name": "sustainable-horizons-applications",
+  "name": "harmony-hills-market",
   "version": "1.0.0",
-  "description": "Discord application system for Sustainable Horizons (GTA:W) - ticket-style private thread interviews with staff forum review.",
+  "description": "Discord application and staff system for Harmony Hills Farmers Market (GTA:W) - ticket-style private thread interviews, staff dashboard and market website.",
   "type": "module",
   "main": "dist/index.js",
   "engines": {

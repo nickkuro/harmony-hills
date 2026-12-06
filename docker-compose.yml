@@ -1,4 +1,4 @@
-# Sustainable Horizons application bot.
+# Harmony Hills Farmers Market application bot.
 #
 # Portainer: Stacks -> Add stack -> Repository, point it at this repo, and set
 # the variables below under "Environment variables". DISCORD_TOKEN and CLIENT_ID
@@ -10,8 +10,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: sustainable-horizons-applications:latest
-    container_name: sustainable-horizons-applications
+    image: harmony-hills-market:latest
+    container_name: harmony-hills-market
     restart: unless-stopped
 
     environment:
@@ -43,7 +43,7 @@ services:
       # Leave blank to settle payroll by CSV upload instead.
       FLEECA_API_KEY: ${FLEECA_API_KEY:-}
 
-      # Optional: Facebrowser Page API key, for posting to the charity's page
+      # Optional: Facebrowser Page API key, for posting to the market's page
       # from the dashboard. Made at https://face.gta.world/api-keys by an owner
       # or admin of the page. Leave blank and the dashboard says how to set it up.
       FACEBROWSER_API_KEY: ${FACEBROWSER_API_KEY:-}
@@ -87,10 +87,11 @@ services:
     # reach it. No firewall rule needed, and the origin is not exposed even
     # though the DNS record is not proxied.
     #
-    # Host side is 1137 to match the Apache vhost; the container keeps 8080, so
+    # Host side is 1138, leaving 1137 for Sustainable Horizons on the same
+    # machine; point the Apache vhost at it. The container keeps 8080, so
     # WEB_PORT and the healthcheck below are unaffected by the host choice.
     ports:
-      - "127.0.0.1:1137:8080"
+      - "127.0.0.1:1138:8080"
 
     volumes:
       - applications-data:/app/data
@@ -121,4 +122,4 @@ services:
 
 volumes:
   applications-data:
-    name: sustainable-horizons-applications-data
+    name: harmony-hills-market-data

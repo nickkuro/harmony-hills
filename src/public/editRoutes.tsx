@@ -57,7 +57,7 @@ export function registerEditor(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
         <div class="wrap page-head">
           <h1>That's for the website's editors</h1>
           <p class="muted">
-            Editing the site is for the Founder, the Co-Founder, anybody with Config, and anybody
+            Editing the site is for the Owner, the Co-Owner, anybody with Config, and anybody
             given the Website permission in the dashboard's settings.
           </p>
         </div>,

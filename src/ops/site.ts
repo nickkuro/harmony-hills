@@ -22,7 +22,7 @@ import { fail, ok, type OpResult } from "./types.js";
  */
 
 const NOT_ALLOWED =
-  "Editing the website is for the Founder, the Co-Founder, anybody with Config, and anybody given the Website permission.";
+  "Editing the website is for the Owner, the Co-Owner, anybody with Config, and anybody given the Website permission.";
 
 const STALE =
   "Somebody else has changed this page since you opened it. Reload to see their changes, then make yours again.";
