@@ -13,19 +13,19 @@ import { FRAME_RULES } from "../photoFrame.js";
  * and no dollar-brace anywhere inside it. And no inline style attributes on
  * the pages, which the recommended style-src would drop.
  *
- * Dark by default: a teal night with a few stars in it, glass panels and
- * glowing buttons, in the logo's teal and gold. With thanks to ThePlod,
+ * Dark by default: an olive dusk with a few stars in it, glass panels and
+ * glowing buttons, in the logo's barn orange and olive. With thanks to ThePlod,
  * whose work inspired it.
  * Light is a choice, set by the same `sh_theme` cookie the dashboard's switch
  * writes; "Auto" is the site's own dark.
  */
 export const SITE_STYLESHEET = `
 :root {
-  --brand-teal-deep: #17403d;
-  --brand-teal: #235450;
-  --brand-gold: #e8a33d;
-  --brand-gold-bright: #f8d79b;
-  --brand-bark: #2e2419;
+  --brand-hill-deep: #3f4433;
+  --brand-hill: #55574a;
+  --brand-barn: #c84e06;
+  --brand-barn-bright: #ef9a5c;
+  --brand-bark: #2f2a20;
   --radius: 14px;
   --radius-sm: 8px;
   --wrap: 1120px;
@@ -33,41 +33,41 @@ export const SITE_STYLESHEET = `
 
   /* Dark is the site's own look; Light is a choice. */
   color-scheme: dark;
-  --bg: #08191a; --bg-tint: #0d2422; --panel: #12302c; --panel-2: #183b36; --panel-3: #224c45;
-  --line: #2a5750; --line-soft: rgba(143,211,195,.12);
-  --text: #e4ddd2; --heading: #fbf5ec; --muted: #94aca6;
-  --accent: var(--brand-gold); --accent-ink: #2a1d06; --accent-tint: rgba(232,163,61,.14); --accent-edge: rgba(232,163,61,.45);
-  --link: #f0b660; --ok-text: #7fe0a8; --ok-bg: rgba(34,197,94,.13); --ok-border: rgba(34,197,94,.34);
+  --bg: #17180f; --bg-tint: #1d1f15; --panel: #232519; --panel-2: #2b2e22; --panel-3: #373b2c;
+  --line: #42473a; --line-soft: rgba(179,189,134,.12);
+  --text: #e9e2d3; --heading: #fbf5ec; --muted: #aeb09a;
+  --accent: var(--brand-barn); --accent-ink: #fffaf2; --accent-tint: rgba(226,110,40,.14); --accent-edge: rgba(226,110,40,.45);
+  --link: #f09a5e; --ok-text: #7fe0a8; --ok-bg: rgba(34,197,94,.13); --ok-border: rgba(34,197,94,.34);
   --warn-text: #fbc356; --warn-bg: rgba(245,158,11,.13); --warn-border: rgba(245,158,11,.34);
   --bad-text: #fca5a5; --bad-bg: rgba(239,68,68,.13); --bad-border: rgba(239,68,68,.34);
   --shadow: 0 1px 2px rgba(0,0,0,.4); --shadow-lift: 0 18px 40px rgba(0,0,0,.5);
   /* The glass: a card is a pane over the starfield rather than a slab on it. */
   --glass: linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
-  --glass-line: rgba(143,211,195,.2);
-  --glass-hi: rgba(143,211,195,.42);
-  --mint: #8fd3c3;
-  /* The buttons' glow: the logo's gold running into the teal's mint. */
-  --cta: linear-gradient(100deg, var(--brand-gold-bright), var(--brand-gold) 45%, #c9cf8a 75%, var(--mint));
-  --cta-glow: 0 6px 22px rgba(232,163,61,.28);
+  --glass-line: rgba(179,189,134,.2);
+  --glass-hi: rgba(179,189,134,.42);
+  --mint: #b3bd86;
+  /* The buttons' glow: the logo's barn orange running into sage. */
+  --cta: linear-gradient(100deg, var(--brand-barn-bright), var(--brand-barn) 45%, #c9cf8a 75%, var(--mint));
+  --cta-glow: 0 6px 22px rgba(226,110,40,.28);
   --stars: .55;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f2e9dc; --bg-tint: #f8f1e7; --panel: #fffdf8; --panel-2: #f6ecdd; --panel-3: #ebdcc7;
+  --bg: #f6e9d2; --bg-tint: #fcf0dc; --panel: #fffdf8; --panel-2: #f6ecdd; --panel-3: #ebdcc7;
   --line: #dccbb2; --line-soft: #e8dac6;
-  --text: #2a4442; --heading: #16403c; --muted: #6d827d;
-  --accent: #d9922e; --accent-ink: #2e2008; --accent-tint: rgba(216,146,46,.15); --accent-edge: rgba(216,146,46,.5);
-  --link: #96601c; --ok-text: #14602f; --ok-bg: rgba(22,128,61,.1); --ok-border: rgba(22,128,61,.3);
+  --text: #3a3d30; --heading: #2f3324; --muted: #74776a;
+  --accent: #c84e06; --accent-ink: #fffaf2; --accent-tint: rgba(200,78,6,.15); --accent-edge: rgba(200,78,6,.5);
+  --link: #a3410a; --ok-text: #14602f; --ok-bg: rgba(22,128,61,.1); --ok-border: rgba(22,128,61,.3);
   --warn-text: #85570a; --warn-bg: rgba(180,120,10,.12); --warn-border: rgba(180,120,10,.32);
   --bad-text: #9c2626; --bad-bg: rgba(190,40,40,.1); --bad-border: rgba(190,40,40,.3);
   --shadow: 0 1px 2px rgba(46,36,25,.08); --shadow-lift: 0 14px 34px rgba(46,36,25,.16);
   --glass: linear-gradient(160deg, #fffdf8, #fbf5ec);
   --glass-line: #dccbb2;
-  --glass-hi: rgba(216,146,46,.55);
-  --mint: #5fae9c;
-  --cta: linear-gradient(100deg, var(--brand-gold-bright), var(--brand-gold));
-  --cta-glow: 0 6px 18px rgba(216,146,46,.25);
+  --glass-hi: rgba(200,78,6,.55);
+  --mint: #6b7447;
+  --cta: linear-gradient(100deg, var(--brand-barn-bright), var(--brand-barn));
+  --cta-glow: 0 6px 18px rgba(200,78,6,.25);
   --stars: 0;
 }
 
@@ -77,7 +77,7 @@ export const SITE_STYLESHEET = `
  * leaves drift across the top of the home page.
  */
 :root.fall {
-  --brand-gold: #e98c45; --brand-gold-bright: #f7c691;
+  --brand-barn: #e98c45; --brand-barn-bright: #f7c691;
   --bg: #0b1a17; --bg-tint: #10261f; --panel-2: #1f3f38; --panel-3: #2a4f46;
   --accent: #e98c45; --accent-ink: #2a1406; --accent-tint: rgba(233,140,69,.15); --accent-edge: rgba(233,140,69,.45);
   --link: #f2a468;
@@ -85,7 +85,7 @@ export const SITE_STYLESHEET = `
 }
 
 :root.fall[data-theme="light"] {
-  --brand-gold: #e0853a; --brand-gold-bright: #f5c48c;
+  --brand-barn: #e0853a; --brand-barn-bright: #f5c48c;
   --bg: #f3e6d5; --bg-tint: #f9eee1; --panel-2: #f7e6d1; --panel-3: #eed5b9;
   --line: #dfc4a4; --line-soft: #ead5bc;
   --accent: #c7662a; --accent-ink: #2e1606; --accent-tint: rgba(199,102,42,.14); --accent-edge: rgba(199,102,42,.45);
@@ -165,7 +165,7 @@ img { max-width: 100%; height: auto; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
 .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
-.eyebrow.on-hero { color: var(--brand-gold-bright); }
+.eyebrow.on-hero { color: var(--brand-barn-bright); }
 .prose > :first-child { margin-top: 0; }
 .prose p, .prose ul, .prose ol { margin: 0 0 1em; }
 .prose.lead { font-size: 18px; color: var(--muted); max-width: 62ch; }
@@ -199,10 +199,10 @@ img { max-width: 100%; height: auto; }
 .who .chip .long { white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 999px; font: inherit; font-weight: 700; font-size: 15px; border: 1px solid transparent; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .btn:hover { text-decoration: none; filter: brightness(1.04); }
-.btn.primary { background: linear-gradient(180deg, var(--brand-gold-bright), var(--brand-gold)); color: #2a1d06; box-shadow: var(--shadow); }
+.btn.primary { background: linear-gradient(180deg, var(--brand-barn-bright), var(--brand-barn)); color: #fffaf2; box-shadow: var(--shadow); }
 .btn.ghost { border-color: var(--line); color: var(--heading); background: var(--panel); }
-.btn.on-hero { border-color: rgba(248,240,229,.5); color: var(--hero-ink); background: rgba(14,37,35,.25); }
-.btn.gtaw { background: var(--brand-teal-deep); color: #f8f0e5; border-color: #2b5c56; }
+.btn.on-hero { border-color: rgba(248,240,229,.5); color: var(--hero-ink); background: rgba(35,33,24,.25); }
+.btn.gtaw { background: var(--brand-hill-deep); color: #f8f0e5; border-color: #5c5f4f; }
 .btn.small { padding: 7px 14px; font-size: 14px; }
 .btn.danger { background: #b83232; color: #fff; }
 .chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--heading); font-weight: 600; font-size: 14px; }
@@ -237,7 +237,7 @@ time .own-time { color: var(--muted); font-size: .92em; white-space: nowrap; }
 .hero { position: relative; overflow: hidden; color: var(--hero-ink); min-height: 520px; display: flex; align-items: flex-end; }
 .hero .scene { position: absolute; inset: 0; }
 .hero .scene-art, .hero .scene-photo { width: 100%; height: 100%; display: block; object-fit: cover; }
-.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(10,28,26,.82) 0%, rgba(10,28,26,.25) 55%, rgba(10,28,26,0) 100%); pointer-events: none; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(28,26,18,.82) 0%, rgba(28,26,18,.25) 55%, rgba(28,26,18,0) 100%); pointer-events: none; }
 .hero .wrap { position: relative; z-index: 1; padding-bottom: 64px; padding-top: 120px; width: 100%; }
 .hero h1 { color: var(--hero-ink); max-width: 16ch; }
 .hero p { max-width: 52ch; font-size: 18px; color: rgba(248,240,229,.9); }
@@ -329,7 +329,7 @@ time .own-time { color: var(--muted); font-size: .92em; white-space: nowrap; }
 .person h3 { margin-bottom: 2px; }
 
 /* The dark band */
-.cta { background: linear-gradient(120deg, var(--brand-teal-deep), var(--brand-teal)); color: #f8f0e5; border-radius: 20px; padding: 40px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.cta { background: linear-gradient(120deg, var(--brand-hill-deep), var(--brand-hill)); color: #f8f0e5; border-radius: 20px; padding: 40px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .cta h2 { color: #f8f0e5; margin: 0 0 6px; }
 .cta p { color: rgba(248,240,229,.84); margin: 0; }
 /* The Pantry providers button, and the pantries themselves. */
@@ -461,7 +461,7 @@ main input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 /* ---------------------------------------------------------------------------
  * The night-sky look, in the charity's colours.
  *
- * Laid over everything above rather than woven through it: a teal night with
+ * Laid over everything above rather than woven through it: an olive dusk with
  * a scatter of stars behind the page, panels of frosted glass with a fine
  * bright edge, numbers set large, and buttons that glow. The tokens decide
  * the colours, so Light keeps the same shapes on cream with no stars.
@@ -470,7 +470,7 @@ main input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
    through: a body background would paint over anything set behind it. */
 html {
   background:
-    radial-gradient(1200px 600px at 85% -10%, rgba(35,84,80,.55), transparent 60%),
+    radial-gradient(1200px 600px at 85% -10%, rgba(85,87,74,.55), transparent 60%),
     radial-gradient(900px 500px at -10% 30%, rgba(23,64,61,.5), transparent 60%),
     var(--bg);
   background-attachment: fixed;
@@ -517,7 +517,7 @@ h1 { font-weight: 800; }
 .btn { border-radius: 12px; letter-spacing: .005em; transition: transform .14s ease, box-shadow .14s ease, filter .14s ease, border-color .14s ease; }
 .btn:hover { transform: translateY(-1px); }
 .btn.primary { background: var(--cta); color: #1d1606; box-shadow: var(--cta-glow); }
-.btn.primary:hover { filter: brightness(1.06); box-shadow: 0 10px 30px rgba(232,163,61,.38); }
+.btn.primary:hover { filter: brightness(1.06); box-shadow: 0 10px 30px rgba(226,110,40,.38); }
 .btn.ghost { background: var(--glass); border-color: var(--glass-line); color: var(--heading); }
 .btn.ghost:hover { border-color: var(--glass-hi); }
 .btn.on-hero { backdrop-filter: blur(6px); border-radius: 12px; }
@@ -540,13 +540,13 @@ a.card:hover, .news-card:hover { transform: translateY(-2px); text-decoration: n
 .facts-list b, .reg-facts b { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
 
 /* Sections. A tinted band is a lighter strip of night, edged in light. */
-.band.tint { background: linear-gradient(180deg, rgba(143,211,195,.04), rgba(143,211,195,.015)); border-color: var(--line-soft); }
+.band.tint { background: linear-gradient(180deg, rgba(179,189,134,.04), rgba(179,189,134,.015)); border-color: var(--line-soft); }
 :root[data-theme="light"] .band.tint { background: var(--bg-tint); }
 .page-head h1 { font-size: clamp(32px, 5vw, 52px); }
 
 /* The hero fades into the night below it rather than stopping at a line. */
 .hero::after { background: linear-gradient(0deg, var(--bg) 0%, rgba(8,25,26,.55) 30%, rgba(8,25,26,.15) 65%, rgba(8,25,26,0) 100%); }
-:root[data-theme="light"] .hero::after { background: linear-gradient(0deg, rgba(10,28,26,.82) 0%, rgba(10,28,26,.25) 55%, rgba(10,28,26,0) 100%); }
+:root[data-theme="light"] .hero::after { background: linear-gradient(0deg, rgba(28,26,18,.82) 0%, rgba(28,26,18,.25) 55%, rgba(28,26,18,0) 100%); }
 .hero h1 { text-shadow: 0 2px 24px rgba(0,0,0,.35); }
 
 /* Events: the date in a glass tile, its month in the accent. */
@@ -557,8 +557,8 @@ a.card:hover, .news-card:hover { transform: translateY(-2px); text-decoration: n
 .filters a, .steps span, .tag { background: var(--glass); border-color: var(--glass-line); }
 .filters a:hover { border-color: var(--glass-hi); text-decoration: none; }
 
-/* The dark band and the call to action: glass over a teal glow. */
-.cta { background: radial-gradient(600px 240px at 90% 0%, rgba(143,211,195,.22), transparent 70%), linear-gradient(120deg, var(--brand-teal-deep), #0e2a28); border: 1px solid var(--glass-line); border-radius: 24px; box-shadow: var(--shadow-lift); }
+/* The dark band and the call to action: glass over a hill-green glow. */
+.cta { background: radial-gradient(600px 240px at 90% 0%, rgba(179,189,134,.22), transparent 70%), linear-gradient(120deg, var(--brand-hill-deep), #2a2c20); border: 1px solid var(--glass-line); border-radius: 24px; box-shadow: var(--shadow-lift); }
 
 /* Forms: inputs sunk into the glass. */
 main input[type="text"], main textarea, main select { background: rgba(0,0,0,.18); border-color: var(--glass-line); border-radius: 10px; }

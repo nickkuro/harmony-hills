@@ -14,9 +14,9 @@ import { FRAME_RULES } from "../photoFrame.js";
  *
  * ## Theming
  *
- * Colours come from the brand mark in `logo.ts`: the deep teal of its circle,
- * the gold of its sun and ridges, the cream of its wordmark and path, and the
- * near-black of its treeline.
+ * Colours come from the brand mark in `logo.ts`: the barn orange, the olive of
+ * its leaves and ridge, the dark green-grey of its hill, and the cream it is
+ * drawn on.
  *
  * Two themes, and the switch happens **server-side** — `layout.tsx` stamps
  * `data-theme` on the root from a cookie. That is deliberate: setting it from
@@ -33,24 +33,24 @@ import { FRAME_RULES } from "../photoFrame.js";
 export const STYLESHEET = `
 :root {
   /* --- The brand, straight off the mark. Not theme-dependent. ------------ */
-  --brand-teal-deep: #17403d;
-  --brand-teal: #235450;
-  --brand-gold: #e8a33d;
-  --brand-gold-bright: #f8d79b;
-  --brand-clay: #ab6c31;
-  --brand-bark: #2e2419;
-  --brand-cream: #f7ede0;
+  --brand-hill-deep: #3f4433;
+  --brand-hill: #55574a;
+  --brand-barn: #c84e06;
+  --brand-barn-bright: #ef9a5c;
+  --brand-clay: #6b7447;
+  --brand-bark: #2f2a20;
+  --brand-cream: #fcf0dc;
 
   /*
-   * The sidebar keeps the logo's teal in both themes, so the mark always sits
+   * The sidebar keeps the logo's hill green in both themes, so the mark always sits
    * on the colour it was drawn against and the brand doesn't change character
    * when somebody switches to light.
    */
-  --rail-top: #1d4a46;
-  --rail: var(--brand-teal-deep);
-  --rail-line: #2b5c56;
+  --rail-top: #4a4d3e;
+  --rail: var(--brand-hill-deep);
+  --rail-line: #5c5f4f;
   --rail-text: #ebe1d4;
-  --rail-muted: #9db3ad;
+  --rail-muted: #bcbca8;
   --rail-hover: rgba(255, 255, 255, 0.07);
 
   --radius: 10px;
@@ -65,23 +65,23 @@ export const STYLESHEET = `
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0e2523;
-  --bg-tint: #12302c;
-  --panel: #16332f;
-  --panel-2: #1d403b;
-  --panel-3: #275149;
-  --line: #2c5a53;
-  --line-soft: #21453f;
+  --bg: #1c1d16;
+  --bg-tint: #232519;
+  --panel: #282a1f;
+  --panel-2: #303427;
+  --panel-3: #3b4030;
+  --line: #454a37;
+  --line-soft: #34382a;
 
-  --text: #e9dfd2;
+  --text: #ece4d4;
   --heading: #f8f0e5;
-  --muted: #9cb2ac;
+  --muted: #b5b6a1;
 
-  --accent: var(--brand-gold);
-  --accent-ink: #2a1d06;
-  --accent-tint: rgba(232, 163, 61, 0.14);
-  --accent-edge: rgba(232, 163, 61, 0.42);
-  --link: #eeb055;
+  --accent: var(--brand-barn);
+  --accent-ink: #fffaf2;
+  --accent-tint: rgba(226, 110, 40, 0.14);
+  --accent-edge: rgba(226, 110, 40, 0.42);
+  --link: #f09a5e;
 
   --danger: #ef4444;
   --warn: #f59e0b;
@@ -97,34 +97,34 @@ export const STYLESHEET = `
   --bad-bg: rgba(239, 68, 68, 0.13);
   --bad-border: rgba(239, 68, 68, 0.34);
 
-  --glow: rgba(232, 163, 61, 0.07);
+  --glow: rgba(226, 110, 40, 0.07);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-lift: 0 6px 20px rgba(0, 0, 0, 0.45);
   --scroll-thumb: var(--panel-3);
-  --scroll-thumb-hover: #31625a;
+  --scroll-thumb-hover: #4e543f;
 }
 
-/* --- Light: the cream of the wordmark, with teal ink. ------------------- */
+/* --- Light: the cream of the logo, with olive ink. ------------------- */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg: #f2e9dc;
-  --bg-tint: #f8f1e7;
+  --bg: #f6e9d2;
+  --bg-tint: #fcf0dc;
   --panel: #fffdf8;
   --panel-2: #f6ecdd;
   --panel-3: #ebdcc7;
   --line: #dccbb2;
   --line-soft: #e8dac6;
 
-  --text: #2a4442;
-  --heading: #16403c;
-  --muted: #6d827d;
+  --text: #3a3d30;
+  --heading: #2f3324;
+  --muted: #74776a;
 
-  --accent: #d9922e;
-  --accent-ink: #2e2008;
-  --accent-tint: rgba(216, 146, 46, 0.15);
-  --accent-edge: rgba(216, 146, 46, 0.5);
-  --link: #96601c;
+  --accent: #c84e06;
+  --accent-ink: #fffaf2;
+  --accent-tint: rgba(200, 78, 6, 0.15);
+  --accent-edge: rgba(200, 78, 6, 0.5);
+  --link: #a3410a;
 
   --danger: #c53030;
   --warn: #b4780a;
@@ -140,7 +140,7 @@ export const STYLESHEET = `
   --bad-bg: rgba(190, 40, 40, 0.1);
   --bad-border: rgba(190, 40, 40, 0.3);
 
-  --glow: rgba(35, 84, 80, 0.06);
+  --glow: rgba(85, 87, 74, 0.06);
   --shadow: 0 1px 2px rgba(46, 36, 25, 0.08);
   --shadow-lift: 0 6px 20px rgba(46, 36, 25, 0.14);
   --scroll-thumb: #d8c6ac;
@@ -156,23 +156,23 @@ export const STYLESHEET = `
   :root:not([data-theme="dark"]) {
     color-scheme: light;
 
-    --bg: #f2e9dc;
-    --bg-tint: #f8f1e7;
+    --bg: #f6e9d2;
+    --bg-tint: #fcf0dc;
     --panel: #fffdf8;
     --panel-2: #f6ecdd;
     --panel-3: #ebdcc7;
     --line: #dccbb2;
     --line-soft: #e8dac6;
 
-    --text: #2a4442;
-    --heading: #16403c;
-    --muted: #6d827d;
+    --text: #3a3d30;
+    --heading: #2f3324;
+    --muted: #74776a;
 
-    --accent: #d9922e;
-    --accent-ink: #2e2008;
-    --accent-tint: rgba(216, 146, 46, 0.15);
-    --accent-edge: rgba(216, 146, 46, 0.5);
-    --link: #96601c;
+    --accent: #c84e06;
+    --accent-ink: #fffaf2;
+    --accent-tint: rgba(200, 78, 6, 0.15);
+    --accent-edge: rgba(200, 78, 6, 0.5);
+    --link: #a3410a;
 
     --danger: #c53030;
     --warn: #b4780a;
@@ -188,7 +188,7 @@ export const STYLESHEET = `
     --bad-bg: rgba(190, 40, 40, 0.1);
     --bad-border: rgba(190, 40, 40, 0.3);
 
-    --glow: rgba(35, 84, 80, 0.06);
+    --glow: rgba(85, 87, 74, 0.06);
     --shadow: 0 1px 2px rgba(46, 36, 25, 0.08);
     --shadow-lift: 0 6px 20px rgba(46, 36, 25, 0.14);
     --scroll-thumb: #d8c6ac;
@@ -264,7 +264,7 @@ a:hover { text-decoration: underline; }
 }
 
 /*
- * The masthead keeps the logo's deep teal in both themes, as the sidebar did,
+ * The masthead keeps the logo's deep hill green in both themes, as the sidebar did,
  * so the mark always sits on the colour it was drawn against. Everything in
  * it, the account menu and the section panels included, reads off these
  * tokens, so it's set once here rather than for every control in it.
@@ -283,9 +283,9 @@ a:hover { text-decoration: underline; }
   --panel: var(--rail-top);
   --panel-2: rgba(255, 255, 255, 0.07);
   --panel-3: rgba(255, 255, 255, 0.12);
-  --accent-tint: rgba(232, 163, 61, 0.18);
-  --accent-edge: rgba(232, 163, 61, 0.45);
-  --link: var(--brand-gold-bright);
+  --accent-tint: rgba(226, 110, 40, 0.18);
+  --accent-edge: rgba(226, 110, 40, 0.45);
+  --link: var(--brand-barn-bright);
   color: var(--text);
   background: linear-gradient(180deg, var(--rail-top), var(--rail));
   border-bottom: 1px solid var(--rail-line);
@@ -300,7 +300,7 @@ a:hover { text-decoration: underline; }
   min-width: 18px;
   padding: 1px 6px;
   border-radius: 999px;
-  background: var(--brand-gold);
+  background: var(--brand-barn);
   color: #2a1c05;
   font-size: 11px;
   font-weight: 700;
@@ -337,7 +337,7 @@ a:hover { text-decoration: underline; }
 .mainnav .top:hover .ico,
 .mainnav .top[aria-current] .ico { opacity: 1; }
 /* Underlined where you are: the page itself, or the section it sits in. */
-.mainnav .top[aria-current] { color: #fff; border-bottom-color: var(--brand-gold); }
+.mainnav .top[aria-current] { color: #fff; border-bottom-color: var(--brand-barn); }
 .mainnav .caret {
   width: 0;
   height: 0;
@@ -404,9 +404,9 @@ a:hover { text-decoration: underline; }
 .mainnav .navtile:hover .ico { border-color: var(--accent-edge); }
 .mainnav .navtile[aria-current="page"] { color: #fff; font-weight: 600; }
 .mainnav .navtile[aria-current="page"] .ico {
-  background: rgba(232, 163, 61, 0.18);
+  background: rgba(226, 110, 40, 0.18);
   border-color: var(--accent-edge);
-  color: var(--brand-gold-bright);
+  color: var(--brand-barn-bright);
 }
 
 /* --- The section you're in, right under the menu. ----------------------- */
@@ -525,7 +525,7 @@ a:hover { text-decoration: underline; }
   /* Filled where you are, and while a section's panel is open. */
   .mainnav .top[aria-current],
   .mainnav .drop[open] > .top { background: rgba(255, 255, 255, 0.09); }
-  .mainnav .top[aria-current] { box-shadow: inset 0 -2px 0 var(--brand-gold); }
+  .mainnav .top[aria-current] { box-shadow: inset 0 -2px 0 var(--brand-barn); }
   .mainnav .panel,
   .mainnav .drop:nth-last-child(-n+2) .panel {
     top: calc(100% - 8px);
@@ -2600,7 +2600,7 @@ td.act .act-form { display: inline; margin-left: 6px; }
 
 .btn {
   display: inline-block; padding: 10px 18px; border-radius: var(--radius-sm);
-  background: linear-gradient(180deg, var(--brand-gold-bright), var(--accent));
+  background: linear-gradient(180deg, var(--brand-barn-bright), var(--accent));
   color: var(--accent-ink); font-weight: 600; font-size: 14px; border: 0; cursor: pointer;
   box-shadow: var(--shadow);
   transition: transform var(--ease), box-shadow var(--ease), filter var(--ease);

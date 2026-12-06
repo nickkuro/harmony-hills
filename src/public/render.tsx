@@ -136,18 +136,18 @@ const Scene: FC<{ id: string }> = ({ id }) => (
   <svg class="scene-art" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
       <linearGradient id={`sky-${id}`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#1d4a46" />
-        <stop offset=".55" stop-color="#e8a33d" />
-        <stop offset="1" stop-color="#f8d79b" />
+        <stop offset="0" stop-color="#4a4d3e" />
+        <stop offset=".55" stop-color="#c84e06" />
+        <stop offset="1" stop-color="#ef9a5c" />
       </linearGradient>
       <linearGradient id={`field-${id}`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#3f7a4f" />
-        <stop offset="1" stop-color="#17403d" />
+        <stop offset="1" stop-color="#3f4433" />
       </linearGradient>
     </defs>
     <rect width="1440" height="900" fill={`url(#sky-${id})`} />
-    <circle cx="1040" cy="330" r="110" fill="#f8d79b" opacity=".95" />
-    <path d="M0 470 C 240 380 420 430 640 400 C 860 370 1060 430 1440 380 L1440 900 L0 900Z" fill="#235450" opacity=".85" />
+    <circle cx="1040" cy="330" r="110" fill="#ef9a5c" opacity=".95" />
+    <path d="M0 470 C 240 380 420 430 640 400 C 860 370 1060 430 1440 380 L1440 900 L0 900Z" fill="#55574a" opacity=".85" />
     <path d="M0 540 C 300 480 520 520 760 500 C 1000 480 1200 530 1440 500 L1440 900 L0 900Z" fill={`url(#field-${id})`} />
     {Array.from({ length: 14 }, (_, i) => (
       <path class="row" d={`M${-200 + i * 130} 900 L ${520 + i * 32} 540`} stroke="#8fbf6a" stroke-width="6" opacity=".35" />
@@ -156,7 +156,7 @@ const Scene: FC<{ id: string }> = ({ id }) => (
         from the stylesheet; the fill attributes are the everyday greens. */}
     {Array.from({ length: 7 }, (_, i) => (
       <g transform={`translate(${140 + i * 190} ${560 - (i % 2) * 14})`}>
-        <rect x="-4" y="0" width="8" height="46" fill="#2e2419" />
+        <rect x="-4" y="0" width="8" height="46" fill="#2f2a20" />
         <circle class={`crown t${i % 4}`} r="30" cy="-6" fill="#2f6b45" />
         <circle class={`crown-side t${(i + 2) % 4}`} r="20" cx="-14" cy="8" fill="#3f7a4f" />
       </g>

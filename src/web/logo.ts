@@ -5,7 +5,7 @@
  * so a file in `src` would never reach `dist` and the Dockerfile would need a
  * copy step. Keeping it in a module means the build stays exactly `tsc`.
  *
- * SVG rather than the original PNG for three reasons: it is text, so it fits
+ * SVG rather than the original artwork for three reasons: it is text, so it fits
  * that pattern instead of needing a base64 blob; it stays crisp at any size,
  * and the sidebar renders it at 28px where the full artwork's detail would turn
  * to mud; and it costs about a kilobyte.
@@ -18,38 +18,42 @@
  */
 export const LOGO_SVG = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img"
-     aria-label="Sustainable Horizons">
+     aria-label="Harmony Hills Farmers Market">
   <defs>
     <clipPath id="mark-circle">
       <circle cx="32" cy="32" r="32" />
     </clipPath>
-    <linearGradient id="mark-sun" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f8d79b" />
-      <stop offset="1" stop-color="#eaa841" />
-    </linearGradient>
   </defs>
 
   <g clip-path="url(#mark-circle)">
-    <rect width="64" height="64" fill="#235450" />
-    <circle cx="32" cy="28" r="10.5" fill="url(#mark-sun)" />
+    <rect width="64" height="64" fill="#fcf0dc" />
 
-    <!-- Three ridges, back to front: the sunlit tops, the clay middle
-         distance, and the near-black treeline. -->
-    <path d="M-2 41 L9 29 L17 35 L26 25 L34 34 L43 27 L53 37 L66 31 L66 66 L-2 66 Z"
-          fill="#e8a33d" />
-    <path d="M-2 47 L8 39 L17 45 L27 37 L37 46 L47 39 L57 47 L66 42 L66 66 L-2 66 Z"
-          fill="#ab6c31" />
-    <path d="M-2 55 L11 48 L23 54 L33 49 L45 55 L57 50 L66 56 L66 66 L-2 66 Z"
-          fill="#2e2419" />
+    <!-- The barn: a gabled roof a touch wider than its walls. -->
+    <path d="M14 25 L32 13.5 L50 25 L46.5 25 L46.5 48 L17.5 48 L17.5 25 Z" fill="#c84e06" />
 
-    <!-- The path out of the valley, which is the logo's one light shape
-         below the sun and the thing that makes it read as a landscape. -->
-    <path d="M31 49 C 26 55, 39 59, 29 66 L39 66 C 45 58, 34 55, 36 49 Z"
-          fill="#e6dcc8" />
+    <!-- The tall arched door and the short post beside it, cut out in cream. -->
+    <path d="M29 47 V28.5 a3 3 0 0 1 6 0 V47" fill="none" stroke="#fcf0dc" stroke-width="2.2" />
+    <rect x="37.6" y="35" width="2.6" height="13" fill="#fcf0dc" />
 
-    <!-- Two firs for character. Any more is noise at 28px. -->
-    <path d="M14 53 L17 45 L20 53 Z" fill="#241c13" />
-    <path d="M46 54 L49 46 L52 54 Z" fill="#241c13" />
+    <!-- The hill sweeping across the foot of the barn: a cream gap, the olive
+         ridge, and the dark field beneath it. -->
+    <path d="M2 47 C 17 39, 33 40, 49 53" fill="none" stroke="#fcf0dc" stroke-width="7" />
+    <path d="M2 47 C 17 39, 33 40, 49 53" fill="none" stroke="#6b7447" stroke-width="3.2" />
+    <path d="M3 58 C 12 49, 27 48, 38 58 Z" fill="#55574a" />
+    <rect x="0" y="58" width="64" height="6" fill="#fcf0dc" />
+
+    <!-- A sprig of leaves either side. -->
+    <g fill="#6b7447">
+      <ellipse cx="11" cy="24" rx="1.7" ry="3.4" transform="rotate(-35 11 24)" />
+      <ellipse cx="15" cy="26" rx="1.6" ry="3.2" transform="rotate(25 15 26)" />
+      <ellipse cx="10" cy="31" rx="1.7" ry="3.4" transform="rotate(-70 10 31)" />
+      <ellipse cx="14.5" cy="33" rx="1.6" ry="3" transform="rotate(30 14.5 33)" />
+      <ellipse cx="53" cy="31" rx="1.7" ry="3.4" transform="rotate(35 53 31)" />
+      <ellipse cx="49.5" cy="35" rx="1.6" ry="3.2" transform="rotate(-25 49.5 35)" />
+      <ellipse cx="55" cy="38" rx="1.7" ry="3.4" transform="rotate(70 55 38)" />
+      <ellipse cx="50" cy="42" rx="1.7" ry="3.4" transform="rotate(-30 50 42)" />
+      <ellipse cx="54" cy="45" rx="1.6" ry="3" transform="rotate(75 54 45)" />
+    </g>
   </g>
 </svg>
 `.trim();
