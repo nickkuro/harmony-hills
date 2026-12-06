@@ -85,6 +85,7 @@ export const PANEL_KEYS = [
   "paidButtonLabel",
   "exemptOpen",
   "exemptHidden",
+  "volunteerHidden",
   "exemptHeading",
   "exemptBody",
   "exemptRequirements",

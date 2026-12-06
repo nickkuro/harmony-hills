@@ -880,7 +880,7 @@ export const DeleteApplication: FC<{
             </li>
             <li>
               Anything filed against their Discord account rather than this
-              record — shift attendance, incidents they reported, donations.
+              record — shift attendance, incidents they reported.
             </li>
           </ul>
 

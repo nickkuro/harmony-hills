@@ -1,5 +1,5 @@
 /**
- * Shared domain types for the Sustainable Horizons application system.
+ * Shared domain types for the Harmony Hills Farmers Market application system.
  */
 
 /** Which of the two application tracks an applicant is going through. */
@@ -127,15 +127,12 @@ export function isStatus(value: string): value is Status {
  * server that has never touched that page reads exactly this list.
  */
 export const DEFAULT_POSITIONS: PositionDef[] = [
-  { name: "Founder", track: "exempt", powers: ["board", "management", "probation", "massedit"] },
-  { name: "Co-Founder", track: "exempt", powers: ["board", "management", "probation", "massedit"] },
-  { name: "Board of Directors", track: "exempt", powers: ["board", "management", "probation"] },
-  { name: "Nursery Manager", track: "paid", powers: ["management", "probation"] },
-  { name: "Volunteer Coordinator", track: "paid", powers: ["management", "probation"] },
-  { name: "Nursery Foreman", track: "paid", powers: [] },
+  { name: "Owner", track: "exempt", powers: ["board", "management", "probation", "massedit"] },
+  { name: "Co-Owner", track: "exempt", powers: ["board", "management", "probation", "massedit"] },
+  { name: "General Manager", track: "paid", powers: ["management", "probation"] },
   { name: "Human Resources", track: "paid", powers: ["probation"] },
-  { name: "Farmhand/Worker", track: "paid", powers: [] },
-  { name: "Volunteer", track: "volunteer", powers: [] },
+  { name: "Store Clerk", track: "paid", powers: [] },
+  { name: "Part Time Clerk", track: "paid", powers: [] },
 ];
 
 /**
@@ -957,7 +954,7 @@ export interface BudgetTargetRow {
 /**
  * Categories offered before the organisation has invented its own.
  *
- * Suggestions in a datalist, never a fixed list: a nursery that starts hiring
+ * Suggestions in a datalist, never a fixed list: a market that starts hiring
  * out its polytunnel should not have to ask anybody to add a category for it.
  */
 export const EXPENSE_CATEGORIES = [
@@ -1050,7 +1047,7 @@ export const SHIFT_KIND_META: Record<ShiftKind, ShiftKindMeta> = {
     label: "Shift",
     plural: "Shifts",
     emoji: "📋",
-    color: 0x1abc9c,
+    color: 0xc84e06,
     path: "shifts",
     command: "shift",
   },
@@ -1676,7 +1673,7 @@ export interface GuildConfig {
   meetingMinutesChannelId: string | null;
 
   // --- Events --------------------------------------------------------------
-  /** Channel charity event posts and reminders go to. */
+  /** Channel market event posts and reminders go to. */
   eventChannelId: string | null;
   eventPingRoleIds: string[];
   defaultEventMinutes: number;
@@ -1792,6 +1789,12 @@ export interface GuildConfig {
    * books and `/personnel track` are unaffected either way.
    */
   exemptHidden: number;
+  /**
+   * Leave the volunteer track off the panel entirely. On by default: the
+   * market hires paid staff, and volunteering is there for a server that
+   * wants it. Presentational, like `exemptHidden`.
+   */
+  volunteerHidden: number;
   /** Shown to applicants when a closed track's button is pressed. */
   closedMessage: string;
 
@@ -1832,9 +1835,9 @@ export interface GuildConfig {
   // --- Background check ----------------------------------------------------
   /** Default consent URL pre-filled into the background-check modal. */
   defaultConsentUrl: string | null;
-  /** Charity name: signs its letters, and is the company on the LSPD request. */
+  /** Business name: signs its letters, and is the company on the LSPD request. */
   organisationName: string;
-  /** Registered non-profit URL. */
+  /** The market's own web page. */
   organisationUrl: string;
   /** Job title under a signed letter, for a sender with no position on file. */
   signatureTitle: string;
@@ -1855,7 +1858,7 @@ export interface GuildConfig {
   /**
    * Partner organisations, by name, and the roles that mark their people.
    *
-   * SanFire turn up to help with the nursery and the seed work. They are not
+   * A partner farm's hands might turn up to help on market day. They are not
    * our staff: they can be called on for a job and their attendance is worth
    * recording, but none of it belongs on our payroll.
    *
@@ -2149,7 +2152,7 @@ export interface FarmTaskRow {
   /**
    * Partner organisations called on, by name.
    *
-   * Plenty of the nursery and seed work is something SanFire assist with, so a
+   * Some of the work is something a partner organisation helps with, so a
    * job can call on them the same way it calls on a position.
    */
   agencies: string[];

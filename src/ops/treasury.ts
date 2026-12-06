@@ -22,7 +22,7 @@ import { fail, ok, type OpResult } from "./types.js";
  *
  * Drafting a run and marking one settled are both here. The transfers
  * themselves stay in the command for now: they are the one operation where a
- * second surface would mean a second way to spend the charity's money, and
+ * second surface would mean a second way to spend the market's money, and
  * that deserves its own deliberate step.
  */
 
@@ -250,7 +250,7 @@ export async function confirmRun(
 // ---------------------------------------------------------------------------
 
 /**
- * Everything below here spends the charity's money and cannot be undone.
+ * Everything below here spends the market's money and cannot be undone.
  *
  * The ops do no permission checking and no confirming — that is the calling
  * surface's job, and both surfaces do it differently. What they guarantee is

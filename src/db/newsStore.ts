@@ -25,7 +25,7 @@ export interface NewsArticle {
   /** Whose name it goes out under. */
   byline: string;
   authorId: string;
-  /** The post sharing it made on the charity's Facebrowser page, if it's been shared. */
+  /** The post sharing it made on the market's Facebrowser page, if it's been shared. */
   facebrowserPostId: string | null;
   facebrowserPostedAt: number | null;
   publishedAt: number | null;

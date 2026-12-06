@@ -11,7 +11,7 @@ export interface Mailbox {
   id: number;
   guildId: string;
   kind: MailboxKind;
-  /** `elena.rousseau@sustainablehorizons.org`, lower-case. */
+  /** `elena.rousseau@harmonyhills.com`, lower-case. */
   address: string;
   displayName: string;
   /** The staff file it belongs to. */

@@ -12,7 +12,7 @@ import { publicStart, type GtawCharacterRef } from "../types.js";
 import type { SiteDeps } from "./site.js";
 
 /**
- * Paid sign-ups on the website, like a 5K run: what a page's Registration
+ * Paid sign-ups on the website, like a market event: what a page's Registration
  * form section shows, and where its buttons go.
  *
  * Entering saves the entry and sends them straight to a Fleeca link made for

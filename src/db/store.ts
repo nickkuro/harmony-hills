@@ -155,6 +155,7 @@ interface ConfigDbRow {
   paid_open: number;
   exempt_open: number;
   exempt_hidden: number;
+  volunteer_hidden: number;
   closed_message: string;
   panel_title: string;
   panel_accent_color: number;
@@ -483,6 +484,7 @@ function toConfig(row: ConfigDbRow): GuildConfig {
     paidOpen: row.paid_open,
     exemptOpen: row.exempt_open,
     exemptHidden: row.exempt_hidden,
+    volunteerHidden: row.volunteer_hidden,
     closedMessage: row.closed_message,
     panelTitle: row.panel_title,
     panelAccentColor: row.panel_accent_color,
@@ -664,6 +666,7 @@ const CONFIG_COLUMNS: Record<keyof Omit<GuildConfig, "guildId">, string> = {
   paidOpen: "paid_open",
   exemptOpen: "exempt_open",
   exemptHidden: "exempt_hidden",
+  volunteerHidden: "volunteer_hidden",
   closedMessage: "closed_message",
   panelTitle: "panel_title",
   panelAccentColor: "panel_accent_color",

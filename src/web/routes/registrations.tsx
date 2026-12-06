@@ -46,7 +46,7 @@ const Fields: FC<{
   <>
     <label>
       Title
-      <input type="text" name="title" autocomplete="off" required maxlength={100} value={values.title} placeholder="5K Run" />
+      <input type="text" name="title" autocomplete="off" required maxlength={100} value={values.title} placeholder="Harvest Fair" />
     </label>
     <label>
       Short name
@@ -58,7 +58,7 @@ const Fields: FC<{
         maxlength={40}
         pattern="[a-z0-9]+(-[a-z0-9]+)*"
         value={values.slug}
-        placeholder="5k"
+        placeholder="harvest-fair"
       />
       <span class="muted">
         How a page's <strong>Registration form</strong> section finds it, in the site editor. Lowercase letters, numbers
@@ -106,7 +106,7 @@ export const RegistrationsPage: FC<{
     <>
       <h1>Registrations</h1>
       <p class="sub">
-        Paid sign-ups on the website, like a 5K run. Somebody signed in with GTA:World enters as their character and is
+        Paid sign-ups on the website, like a market event or a workshop. Somebody signed in with GTA:World enters as their character and is
         sent to a Fleeca link made for their entry alone. The bank is read every minute, and the entry is marked paid,
         with its number, once their link has been. Put one on a page with a <strong>Registration form</strong> section in
         the site editor.

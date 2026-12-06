@@ -150,7 +150,7 @@ async function listShifts(
     embeds: [
       new EmbedBuilder()
         .setTitle(past ? "Past shifts" : "Upcoming shifts")
-        .setColor(0x1abc9c)
+        .setColor(0xc84e06)
         .setDescription(lines.join("\n").slice(0, 4000)),
     ],
     flags: MessageFlags.Ephemeral,
@@ -542,7 +542,7 @@ async function showTotals(
     embeds: [
       new EmbedBuilder()
         .setTitle(days ? `Credited time — last ${days} days` : "Credited time")
-        .setColor(0x1abc9c)
+        .setColor(0xc84e06)
         .setDescription(lines.join("\n").slice(0, 4000))
         .setFooter({
           text: `${formatDuration(grandTotal)} across ${totals.length} people`,

@@ -960,7 +960,7 @@ export function generateBackgroundCheck(
   const consentUrl = input.consentUrl.trim();
   const signedBy = input.signedBy.trim();
 
-  // Needed until the charity is an authorised company: the portal rejects a
+  // Needed until the market is an authorised company: the portal rejects a
   // request without the signed authorisation. Optional after that.
   if (!consentUrl && !AUTHORISED_COMPANY) {
     return fail("We'll need the consent link: the portal rejects the request without the signed authorisation.");

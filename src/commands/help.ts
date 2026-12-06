@@ -17,7 +17,7 @@ import { STATUSES, STATUS_META } from "../types.js";
  * `/help` and `/about`.
  *
  * Deliberately written out of character: this explains how to drive a Discord
- * bot, not how the charity works, so roleplay voice would only get in the way.
+ * bot, not how the market works, so roleplay voice would only get in the way.
  */
 
 export interface HelpTopic {
@@ -124,7 +124,7 @@ function buildTopicEmbed(
   staff: boolean,
   organisation: string,
 ): EmbedBuilder {
-  const embed = new TopicEmbed().setColor(0x1abc9c);
+  const embed = new TopicEmbed().setColor(0xc84e06);
 
   switch (topic) {
     case "applying":
@@ -523,7 +523,7 @@ function buildTopicEmbed(
         .setTitle("Events")
         .setDescription(
           [
-            "Charity events — a fundraiser, an open day, a stall. Same sign-ups, reminders and attendance as a shift, with their own channel and ping roles.",
+            "Market events — a harvest fair, an open day, a tasting. Same sign-ups, reminders and attendance as a shift, with their own channel and ping roles.",
             "",
             "`/event schedule title: starts: [duration:] [public-arrival:] [description:] [public-description:] [location:]`",
             "Times are **UTC**, the server's time: `7pm`, `19:00`, `in 2h`, or `22/AUG/2026 1pm`. Default length is three hours.",
@@ -605,8 +605,8 @@ function buildTopicEmbed(
             "",
             "**Setting it up**",
             "```",
-            "/appconfig donations channel:#sales threshold:10000 watch:true",
-            "/appconfig role-add target:Ping for flagged donations role:@Management",
+            "/appconfig sales channel:#sales threshold:10000 watch:true",
+            "/appconfig role-add target:Ping for flagged payments role:@Management",
             "```",
             "A forum channel opens a thread per payment, which gives you somewhere to discuss it. A text channel just posts the alert.",
             "",
@@ -686,7 +686,7 @@ function buildTopicEmbed(
           "`/help topic:Personnel records` — promotions, standing, the roster",
           "`/help topic:Discipline` — warnings and OOC activity checks",
           "`/help topic:Meetings` — scheduling and minuting",
-          "`/help topic:Events` — charity events, and how they are paid",
+          "`/help topic:Events` — market events, and how they are paid",
           "`/help topic:Payroll` — salaries, payment runs, the banking CSV",
           "`/help topic:Sales` — watching for money coming in",
           "`/help topic:Setting it up` — configuration",
@@ -721,7 +721,7 @@ export async function handleAboutCommand(
     client.uptime === null ? "unknown" : formatDuration(client.uptime);
 
   const embed = new EmbedBuilder()
-    .setColor(0x1abc9c)
+    .setColor(0xc84e06)
     .setTitle(client.user?.username ?? "Application System")
     .setDescription(
       "Applications and personnel records for GTA:W: ticket-style interviews in private threads, staff review, background-check generation and an employment roster.",

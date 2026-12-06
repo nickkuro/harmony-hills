@@ -4,7 +4,7 @@ import { pageAddress, type FacebrowserComment, type FacebrowserPage, type Facebr
 import type { NewsArticle } from "../../db/newsStore.js";
 
 /**
- * The charity's Facebrowser page, on the dashboard: posting as it, editing
+ * The market's Facebrowser page, on the dashboard: posting as it, editing
  * and deleting its posts, and answering comments. Everything here is read
  * live from Facebrowser as the page is drawn.
  */
@@ -21,13 +21,13 @@ const photoSrc = (url: string) => `/social/photo?u=${encodeURIComponent(url)}`;
 export const NotSetUp: FC = () => (
   <>
     <h1>Facebrowser</h1>
-    <p class="sub">Post to the charity's Facebrowser page, and share the website's news there, from here.</p>
+    <p class="sub">Post to the market's Facebrowser page, and share the website's news there, from here.</p>
     <section class="manage">
       <h2>Setting it up</h2>
       <ol class="steps">
         <li>
           Sign in to <a href="https://face.gta.world/api-keys">face.gta.world → API keys</a> as somebody who owns or admins
-          the charity's page, and press <strong>Generate key</strong>.
+          the market's page, and press <strong>Generate key</strong>.
         </li>
         <li>
           Add it to the bot's environment as <code>FACEBROWSER_API_KEY</code>: in Portainer, the stack's{" "}

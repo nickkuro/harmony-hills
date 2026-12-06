@@ -61,7 +61,7 @@ const PATHS: Record<IconName, string> = {
   shifts: "M9 3h6v3H9zM5 6h14v15H5zM9 13l2 2 4-4",
   // A calendar page.
   meetings: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
-  // A tent: the charity events.
+  // A tent: the market events.
   events: "M12 4v16M3 20 12 4l9 16M8.5 20l3.5-6 3.5 6",
   // A sprout.
   farm: "M12 21v-8M12 13c0-3-2.5-5-6-5 0 3 2.5 5 6 5M12 13c0-3 2.5-5 6-5 0 3-2.5 5-6 5",

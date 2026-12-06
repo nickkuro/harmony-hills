@@ -44,7 +44,7 @@ export const RecordsDeskList: FC<{
   <div class="desk">
     <div class="desk-head">
       <div>
-        <p class="eyebrow">Charity Ops / Records Desk</p>
+        <p class="eyebrow">Market Ops / Records Desk</p>
         <h1>Records Desk</h1>
         <p class="sub">The official record of changes across our workforce.</p>
       </div>

@@ -74,7 +74,7 @@ function ziplineSettings(): ZiplineSettings | null {
 export interface WebSettings {
   host: string;
   port: number;
-  /** Public origin with no trailing slash, e.g. https://sustainable.awucard.me */
+  /** Public origin with no trailing slash, e.g. https://harmonyhills.example.com */
   publicUrl: string;
   /** The one guild the dashboard manages. */
   guildId: string;
@@ -96,7 +96,7 @@ function webSettings(): WebSettings | null {
   const rawUrl = process.env.WEB_PUBLIC_URL?.trim();
   if (!rawUrl) {
     throw new Error(
-      "WEB_ENABLED is on but WEB_PUBLIC_URL is not set. It must be the address people visit, e.g. https://sustainable.awucard.me",
+      "WEB_ENABLED is on but WEB_PUBLIC_URL is not set. It must be the address people visit, e.g. https://harmonyhills.example.com",
     );
   }
 
@@ -209,7 +209,7 @@ export const env = {
    */
   fleecaCallback: flag("FLEECA_CALLBACK_ENABLED"),
   /**
-   * Optional Facebrowser Page API key, for posting to the charity's page from
+   * Optional Facebrowser Page API key, for posting to the market's page from
    * the dashboard. Made on face.gta.world under API keys, by somebody who owns
    * or admins the page. Secret, so it lives in the environment.
    */

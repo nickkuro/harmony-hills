@@ -11,7 +11,7 @@ import { fail, ok, type OpResult } from "./types.js";
 import { publicStart } from "../types.js";
 
 /**
- * Paid sign-ups on the website, like a 5K run.
+ * Paid sign-ups on the website, like a market event or a workshop.
  *
  * Somebody signed in with GTA:World enters as one of their characters, and is
  * sent straight to a Fleeca link made for their entry and nobody else's. The
@@ -46,13 +46,13 @@ export function readRegistrationFields(
   except?: Registration,
 ): OpResult<RegistrationFields> {
   const title = raw.title.trim().replace(/\s+/g, " ");
-  if (!title) return fail("Give it a title, like `5K Run`.");
+  if (!title) return fail("Give it a title, like `Harvest Fair`.");
   if (title.length > TITLE_MAX) return fail(`Keep the title under ${TITLE_MAX} characters.`);
 
   const slug = raw.slug.trim().toLowerCase();
-  if (!slug) return fail("Give it a short name, like `5k`: it's how a page's Registration form section finds it.");
+  if (!slug) return fail("Give it a short name, like `harvest-fair`: it's how a page's Registration form section finds it.");
   if (slug.length > SLUG_MAX || !SLUG_PATTERN.test(slug)) {
-    return fail(`A short name can only have lowercase letters, numbers and hyphens, like \`5k\` or \`summer-5k\`, up to ${SLUG_MAX} characters.`);
+    return fail(`A short name can only have lowercase letters, numbers and hyphens, like \`harvest-fair\` or \`summer-workshop\`, up to ${SLUG_MAX} characters.`);
   }
   const taken = registrations.registrationBySlug(guildId, slug);
   if (taken && taken.id !== except?.id) return fail(`There's already a registration called \`${slug}\`. Pick another.`);

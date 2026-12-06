@@ -119,7 +119,7 @@ export async function handleAppConfigCommand(
     case "incidents":
       await setIncidents(interaction);
       return;
-    case "donations":
+    case "sales":
       await setDonations(interaction);
       return;
     case "farm":
@@ -352,7 +352,7 @@ async function changeRole(
     },
     donation_ping: {
       key: "donationPingRoleIds",
-      label: "Pinged for flagged donations",
+      label: "Pinged for flagged payments",
     },
     farm_ping: {
       key: "farmTaskPingRoleIds",
@@ -979,6 +979,19 @@ async function setRules(
     }
   }
 
+  const hideVolunteer = interaction.options.getBoolean("hide-volunteer");
+  if (hideVolunteer !== null) {
+    patch.volunteerHidden = hideVolunteer ? 1 : 0;
+    changes.push(
+      `Volunteer track on the panel → **${hideVolunteer ? "hidden" : "shown"}**`,
+    );
+    if (hideVolunteer && store.getConfig(interaction.guildId).volunteerOpen === 1) {
+      notes.push(
+        "⚠️ Volunteer is still **open**, so it accepts applications with nothing on the panel to start one. Close it with `/application close track:Volunteer` if that isn't what you meant.",
+      );
+    }
+  }
+
   const allowMultiple = interaction.options.getBoolean("allow-multiple-open");
   if (allowMultiple !== null) {
     patch.allowMultipleOpen = allowMultiple ? 1 : 0;
@@ -1023,7 +1036,7 @@ async function setOrganisation(
   const url = interaction.options.getString("url");
   if (url) {
     patch.organisationUrl = url;
-    changes.push(`Non-profit URL → ${url}`);
+    changes.push(`Business URL → ${url}`);
   }
 
   const signatureTitle = interaction.options.getString("signature-title");
@@ -1509,7 +1522,9 @@ async function showConfig(
       {
         name: "Availability",
         value: [
-          `Volunteer: **${config.volunteerOpen ? "OPEN" : "CLOSED"}**`,
+          `Volunteer: **${config.volunteerOpen ? "OPEN" : "CLOSED"}**${
+            config.volunteerHidden ? " · hidden from the panel" : ""
+          }`,
           `Paid: **${config.paidOpen ? "OPEN" : "CLOSED"}**`,
           `Exempt: **${config.exemptOpen ? "OPEN" : "CLOSED"}**${
             config.exemptHidden ? " · hidden from the panel" : ""
@@ -1528,7 +1543,7 @@ async function showConfig(
         inline: true,
       },
       {
-        name: "Donations",
+        name: "Sales",
         value: [
           `Alerts: ${channelMention(config.donationChannelId)}`,
           `Watcher: **${onOff(config.donationWatch)}**`,
@@ -1542,7 +1557,7 @@ async function showConfig(
         value: [
           `Organisation: **${config.organisationName}**`,
           `Signature title: **${config.signatureTitle}**`,
-          `Non-profit URL: ${config.organisationUrl}`,
+          `Business URL: ${config.organisationUrl}`,
           `Default consent URL: ${config.defaultConsentUrl ?? "*not set*"}`,
         ].join("\n"),
       },

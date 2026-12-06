@@ -27,12 +27,12 @@ import type { EventLevel, GuildConfig } from "./types.js";
  */
 const AREA_COLOURS: Record<string, number> = {
   application: 0x3b82f6,
-  personnel: 0x1abc9c,
+  personnel: 0xc84e06,
   shift: 0x8b5cf6,
   meeting: 0x8b5cf6,
   event: 0xf59e0b,
   treasury: 0x16a34a,
-  web: 0x235450,
+  web: 0x55574a,
   config: 0xf59e0b,
   danger: 0xef4444,
 };

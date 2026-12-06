@@ -13,7 +13,7 @@ import type {
   TreasuryPeriod,
 } from "../../types.js";
 
-/** Payroll runs and incoming donations. Both behind the `treasury` feature. */
+/** Payroll runs and incoming sales. Both behind the `treasury` feature. */
 
 export const RunList: FC<{ runs: PayrollRunRow[] }> = ({ runs }) => (
   <>
@@ -636,7 +636,7 @@ export const DonationList: FC<{
   flaggedOnly: boolean;
 }> = ({ donations, total, threshold, flaggedOnly }) => (
   <>
-    <h1>Donations</h1>
+    <h1>Sales</h1>
     <p class="sub">
       {formatMoney(total)} received in total. Flagging at {formatMoney(threshold)}.
       Only payments made through a payment link are visible here.
@@ -649,7 +649,6 @@ export const DonationList: FC<{
       <a href="/donations/flagged" aria-current={flaggedOnly ? "page" : undefined}>
         🚩 Flagged
       </a>
-      <a href="/donations/forms">📝 Donation forms</a>
     </div>
 
     {donations.length === 0 ? (

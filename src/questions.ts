@@ -7,7 +7,7 @@ import { openPaidPositions, trackEngagement, trackMinAge, trackRoleWording } fro
  * The application questions.
  *
  * Voice: everything the applicant reads is written in character, as their
- * Human Resources contact at the charity would say it. Anything that is really
+ * Human Resources contact at the market would say it. Anything that is really
  * an instruction to the player — formats, buttons, how to send an answer — goes
  * inside (( double parentheses )), which is the convention on GTA:W.
  */
@@ -405,7 +405,7 @@ export const QUESTIONS: Question[] = [
       return [
         `> *"I hereby grant permission to ${config.organisationName} to conduct a criminal record research and background check on me as a condition of ${employment}. I understand that this research will be conducted in compliance with all applicable laws and regulations. I consent to the release of this information by law enforcement agencies, educational institutions, previous employers, and other relevant parties, as required, to ${config.organisationName} or its authorized agents conducting the background check."*`,
         "",
-        "**A criminal record does not disqualify you from working with us.** We run this check to understand your history, not to screen you out. If you have convictions you would like cleared, helping people through expungement is part of what we do.",
+        "**A criminal record does not disqualify you from working with us.** We run this check to understand your history, not to screen you out.",
         "",
         "If you agree with the statement above, please enter your **FULL** legal name below.",
       ].join("\n");
@@ -474,7 +474,7 @@ export const QUESTIONS: Question[] = [
     label: "Felony Charges (OOC)",
     prompt: "((In your background story, did your character face any felony charges?))",
     help: [
-      "(( **Saying yes will not get your application denied.** Felons are actively encouraged to apply. A good number of the people we take on came to us precisely because they were rebuilding, and helping with expungement is part of the charity's work.",
+      "(( **Saying yes will not get your application denied.** A record doesn't rule anybody out.",
       "",
       "We ask so we understand your character's background fully, and so nothing on the record request takes us by surprise. Do your best to explain the circumstances and what your character has done since.",
       "",

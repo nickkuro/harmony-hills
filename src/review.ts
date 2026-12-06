@@ -1339,7 +1339,7 @@ export async function showBackgroundCheckModal(
    * Your name, not the applicant's.
    *
    * The portal asks for the person filing the request, and has them sign the
-   * declaration: that is the staff member, on the charity's behalf. The
+   * declaration: that is the staff member, on the market's behalf. The
    * applicant's own signature is on the consent record the link points at, and
    * is never edited here. Labelling it plainly is the difference between
    * signing your own name and signing theirs.

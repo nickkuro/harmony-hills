@@ -3,7 +3,7 @@ import { env } from "./config.js";
 /**
  * Facebrowser (face.gta.world), GTA:World's social network: its Page API.
  *
- * Lets the dashboard act as the charity's Facebrowser page: post (words,
+ * Lets the dashboard act as the market's Facebrowser page: post (words,
  * photos or both), edit and delete what it posted, list its posts, and read
  * and answer comments. A key is made on face.gta.world under API keys by
  * somebody who owns or admins the page, and works for every page they do.

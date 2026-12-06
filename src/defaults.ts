@@ -1,50 +1,24 @@
 import { DEFAULT_POSITIONS, type GuildConfig, type PositionPay } from "./types.js";
 
 /**
- * The agreed pay scale, as shipped.
+ * The starting pay scale. A starting point only: every figure is changed on
+ * the dashboard's Positions page.
  *
- * The four field roles are paid per shift or event up to a weekly ceiling —
- * 15k × 3 = 45k, and so on down — with meetings paid on top and uncapped.
- * Human Resources is on a different basis entirely: per application closed,
- * plus per event with its own ceiling, and no shift pay at all.
+ * The clerks and the General Manager are paid per shift or event up to a
+ * weekly ceiling, with meetings paid on top and uncapped. Human Resources is
+ * on a different basis entirely: per application closed, plus per event with
+ * its own ceiling, and no shift pay at all.
  *
  * Caps are dollars rather than counts, so the figure in the table is the
  * figure that was agreed rather than something derived from it.
  */
 export const DEFAULT_POSITION_PAY: Record<string, PositionPay> = {
-  "Nursery Manager": {
+  "General Manager": {
     shiftRate: 15_000,
     meetingRate: 15_000,
     eventRate: 15_000,
     applicationRate: 0,
     attendanceCap: 45_000,
-    meetingCap: 0,
-    applicationCap: 0,
-  },
-  "Nursery Foreman": {
-    shiftRate: 14_000,
-    meetingRate: 14_000,
-    eventRate: 14_000,
-    applicationRate: 0,
-    attendanceCap: 42_000,
-    meetingCap: 0,
-    applicationCap: 0,
-  },
-  "Farmhand/Worker": {
-    shiftRate: 11_000,
-    meetingRate: 11_000,
-    eventRate: 11_000,
-    applicationRate: 0,
-    attendanceCap: 33_000,
-    meetingCap: 0,
-    applicationCap: 0,
-  },
-  "Volunteer Coordinator": {
-    shiftRate: 10_000,
-    meetingRate: 10_000,
-    eventRate: 10_000,
-    applicationRate: 0,
-    attendanceCap: 30_000,
     meetingCap: 0,
     applicationCap: 0,
   },
@@ -58,39 +32,58 @@ export const DEFAULT_POSITION_PAY: Record<string, PositionPay> = {
     meetingCap: 0,
     applicationCap: 0,
   },
+  "Store Clerk": {
+    shiftRate: 11_000,
+    meetingRate: 11_000,
+    eventRate: 11_000,
+    applicationRate: 0,
+    attendanceCap: 33_000,
+    meetingCap: 0,
+    applicationCap: 0,
+  },
+  // Weekends only, so a lower ceiling: two market days a week.
+  "Part Time Clerk": {
+    shiftRate: 8_000,
+    meetingRate: 8_000,
+    eventRate: 8_000,
+    applicationRate: 0,
+    attendanceCap: 16_000,
+    meetingCap: 0,
+    applicationCap: 0,
+  },
 };
 
 /**
- * Default panel copy. Mirrors the wording used by Sustainable Horizons; every
- * field is editable at runtime with `/appconfig panel`.
+ * Default panel copy for Harmony Hills Farmers Market; every field is
+ * editable at runtime with `/appconfig panel`.
  */
 export const DEFAULT_PANEL = {
-  title: "Apply for our Charity",
-  accentColor: 0x1abc9c,
+  title: "Work at Harmony Hills Farmers Market",
+  // The barn orange of the logo.
+  accentColor: 0xc84e06,
 
   volunteerHeading: "Volunteer Applications",
   volunteerBody:
-    "Volunteers are the backbone of any charity organization. The process is easy and takes three minutes or less to fill out.",
+    "Lend a hand on market days. The process is easy and takes three minutes or less to fill out.",
   volunteerRequirements: [
     "**Volunteer Requirements**",
     "- You must consent to a background check.",
-    " - Felons are encouraged to apply should their hopes be to have us assist them with their expungement.",
     "- You must be sixteen (16) or older to apply. Parental consent is required for minors.",
   ].join("\n"),
   volunteerButtonLabel: "Volunteer Position",
 
-  paidHeading: "Paid Positions",
-  paidBody: "",
+  paidHeading: "Join the Team",
+  paidBody:
+    "Local, organic and fresh, every day guaranteed. We're open every weekend in Harmony, on Bay Tree Canyon Road, and we're looking for friendly faces to help run the market.",
   paidRequirements: [
-    "**Paid Position Requirements**",
+    "**Requirements**",
     "- You must be eighteen (18) or older to apply.",
-    "- This position is full time, you'll be working forty (40) hours a week. ((See below for OOC requirements.))",
+    "- You must be available to work weekend market days. ((See below for OOC requirements.))",
     "- Background check consent is a requirement.",
-    " - Felons are encouraged to apply should their hopes be to have us assist them with their expungement. **Paid positions have a higher level of scrutiny**, so your application being accepted is not guaranteed.",
   ].join("\n"),
-  paidButtonLabel: "Paid Position",
+  paidButtonLabel: "Apply Now",
 
-  // Closed by default. Exempt covers the founders, so it is opened deliberately
+  // Closed by default. Exempt covers the owners, so it is opened deliberately
   // for a specific appointment rather than left standing open to the public.
   exemptHeading: "Exempt Positions",
   exemptBody:
@@ -105,8 +98,8 @@ export const DEFAULT_PANEL = {
 
   oocHeading: "OOC Requirements",
   oocRequirements: [
-    '- (( This position is "full time", however that doesn\'t mean we expect you to play 40 hours. We\'d like to see you do at least two shifts and one event per month. ))',
-    "- (( If you're in a management or supervisory position, you're expected to run at least one shift per week and assist/run one event per month. ))",
+    "- (( We'd like to see you work at least two market shifts and one event per month. ))",
+    "- (( If you're in a management position, you're expected to run at least one shift per week and assist/run one event per month. ))",
   ].join("\n"),
 } as const;
 
@@ -151,23 +144,17 @@ export const DEFAULT_LOG_THREAD_NAME = "Audit log";
 /** Comment written into each CSV row. Tokens as per naming.ts. */
 export const DEFAULT_TREASURY_COMMENT_TEMPLATE = "Salary - {fullname}";
 
-export const DEFAULT_ORGANISATION_NAME = "Sustainable Horizons";
-export const DEFAULT_ORGANISATION_URL =
-  "https://lsgovnet.com/charity/3-sustainable-horizons";
+export const DEFAULT_ORGANISATION_NAME = "Harmony Hills Farmers Market";
+/** Set it on the dashboard under Settings once the market has a page of its own. */
+export const DEFAULT_ORGANISATION_URL = "";
 export const DEFAULT_SIGNATURE_TITLE = "Human Resource Specialist";
 
 /**
- * Partner organisations we work alongside, and the role that marks their people.
- *
- * SanFire assist with the nursery, the seed work and tree health. They are not
- * on our payroll, so their attendance is recorded and paid for by them.
- *
- * Seeded rather than left empty because this bot serves one charity, the same
- * way the organisation name and the pay scale are.
+ * Partner organisations whose people work alongside ours, and the role that
+ * marks them. Empty to start with: add them on the dashboard under Partners →
+ * Agencies.
  */
-export const DEFAULT_AGENCY_ROLE_IDS: Record<string, string[]> = {
-  SANFIRE: ["1457696444646691043"],
-};
+export const DEFAULT_AGENCY_ROLE_IDS: Record<string, string[]> = {};
 
 /** Baseline config applied to a guild the first time it is seen. */
 export function defaultConfig(guildId: string): GuildConfig {
@@ -213,7 +200,7 @@ export function defaultConfig(guildId: string): GuildConfig {
     probationTarget: 14,
     webApplicationsOpen: 1,
     discordInviteUrl: null,
-    facebrowserUrl: "https://face.gta.world/page/sustainablehorizons",
+    facebrowserUrl: "",
     hotline: "19002670",
     mailDomain: "",
     mailGuestDomain: "mail.sa",
@@ -235,7 +222,7 @@ export function defaultConfig(guildId: string): GuildConfig {
     eventChannelId: null,
     eventPublicChannelId: null,
     eventPingRoleIds: [],
-    // Charity events run longer than a shift: an afternoon rather than an hour.
+    // Market events run longer than a shift: an afternoon rather than an hour.
     defaultEventMinutes: 180,
     disciplinaryChannelId: null,
     activityCheckDays: 7,
@@ -269,10 +256,11 @@ export function defaultConfig(guildId: string): GuildConfig {
     donationPanelMessageId: null,
     donationSyncedAt: null,
 
-    volunteerOpen: 1,
+    volunteerOpen: 0,
     paidOpen: 1,
     exemptOpen: 0,
     exemptHidden: 0,
+    volunteerHidden: 1,
     closedMessage: DEFAULT_CLOSED_MESSAGE,
 
     panelTitle: DEFAULT_PANEL.title,

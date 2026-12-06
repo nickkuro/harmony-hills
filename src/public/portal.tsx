@@ -43,10 +43,10 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
     if (!partner) {
       return kit.frame(
         c,
-        { title: "Partner orders", path: "/portal", noindex: true },
+        { title: "Wholesale orders", path: "/portal", noindex: true },
         <section class="wrap page-head narrow">
           <p class="eyebrow">{name}</p>
-          <h1>Partner orders</h1>
+          <h1>Wholesale orders</h1>
           <div class="card">
             <p>
               This is where the market's business customers and regular locals place bulk orders. {name}
@@ -71,12 +71,12 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
     const orders = partners.listOrders(guildId, { partnerId: partner.id }, 50);
     return kit.frame(
       c,
-      { title: "Partner orders", path: "/portal", noindex: true },
+      { title: "Wholesale orders", path: "/portal", noindex: true },
       <section class="wrap page-head narrow">
         <p class="eyebrow">
           {name} · {partner.name}
         </p>
-        <h1>Partner orders</h1>
+        <h1>Wholesale orders</h1>
         <p class="lead muted">
           Order for {partner.name} in bulk. We'll confirm, price and arrange it with you, and you can follow it
           here.

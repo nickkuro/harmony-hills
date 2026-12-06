@@ -785,9 +785,9 @@ export function createWebServer(
     });
 
     /**
-     * The same address, for the donor coming back from the payment page.
+     * The same address, for the customer coming back from the payment page.
      *
-     * This is what was missing, and it was a bad thing to be missing: a donor who
+     * This is what was missing, and it was a bad thing to be missing: a customer who
      * had just paid was handed the 404 page, which reads as the payment having
      * failed. It had not — the money moved and the watcher recorded it — so the
      * only casualty was their confidence.
@@ -2341,7 +2341,7 @@ export function createWebServer(
         limit: 100,
       });
       tiles.push({
-        label: "Donations to review",
+        label: "Payments to review",
         value: String(flagged.length),
         sub: "At or above the threshold",
         tone: "gold",
@@ -3557,7 +3557,7 @@ export function createWebServer(
   // --- The Records Desk ---------------------------------------------------
 
   /*
-   * The desk is open to everybody signed in: it's the charity's public record
+   * The desk is open to everybody signed in: it's the market's public record
    * of who holds what. Hidden entries are the exception, seen only by whoever
    * can bring them back.
    */
@@ -5169,13 +5169,13 @@ export function createWebServer(
 
   schedule("/shifts", "shift", "shifts");
   schedule("/meetings", "meeting", "meetings");
-  // Charity events. Same engine, own channel, own permission — and payroll
+  // Market events. Same engine, own channel, own permission — and payroll
   // treats them as shift-equivalent for the field roles while Human Resources
   // is paid for these but not for shifts.
   schedule("/events", "event", "events");
 
   // -------------------------------------------------------------------------
-  // Treasury and donations
+  // Treasury and sales
   // -------------------------------------------------------------------------
 
   app.get("/treasury", gate("treasury"), (c) => {
@@ -5950,7 +5950,7 @@ export function createWebServer(
     app.get(path, gate("treasury"), (c) =>
       shell(
         c,
-        "Donations",
+        "Sales",
         DonationList({
           donations: store.getDonations(web.guildId, { flaggedOnly, limit: 100 }),
           total: store.getDonationTotal(web.guildId, null),
@@ -6928,7 +6928,7 @@ export function createWebServer(
   });
 
   // -------------------------------------------------------------------------
-  // Facebrowser: the charity's page, worked from here
+  // Facebrowser: the market's page, worked from here
   // -------------------------------------------------------------------------
 
   const social = gate("website.social");
@@ -7411,7 +7411,7 @@ export function createWebServer(
   app.get("/orders", gate("orders"), (c) =>
     shell(
       c,
-      "Partner orders",
+      "Wholesale orders",
       OrdersPage({
         open: partnerStore.listOrders(web.guildId, { open: true }),
         closed: partnerStore.listOrders(web.guildId, { open: false }, 50),

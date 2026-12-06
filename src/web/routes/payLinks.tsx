@@ -63,7 +63,7 @@ export const PayLinkTable: FC<{
               </td>
               <td>
                 <Tag tone={link.enabled ? "ok" : undefined}>{link.enabled ? "On" : "Off"}</Tag>{" "}
-                {link.donation ? <Tag>Donation</Tag> : null}
+                {link.donation ? <Tag>Sales</Tag> : null}
               </td>
             </tr>
           );
@@ -151,11 +151,11 @@ const Fields: FC<{
     <label class="chip solo">
       <input type="checkbox" name="donation" value="1" checked={values.donation} />
       <span class="mark" aria-hidden="true" />
-      <span>Counts as a donation</span>
+      <span>Record it under Sales</span>
     </label>
     <p class="muted">
-      Off, what's paid is a sale, like a ticket, and stays out of the donations and anybody's giving for the year. On,
-      it's recorded as a donation like any other payment.
+      Off, what's paid is counted here alone, like a ticket, and stays off the Sales page. On, it's recorded under
+      Sales like any other payment.
     </p>
   </>
 );
@@ -256,7 +256,7 @@ export const PayLinkDetail: FC<{
       <h1>/pay/{link.name}</h1>
       <p class="sub">
         <Tag tone={link.enabled ? "ok" : undefined}>{link.enabled ? "On" : "Off"}</Tag> · {formatMoney(link.amount)}
-        {link.donation ? " · counts as a donation" : " · a sale, not a donation"}
+        {link.donation ? " · recorded under Sales" : " · counted here alone"}
       </p>
 
       <div class="tiles">
@@ -332,8 +332,8 @@ export const PayLinkDetail: FC<{
               <input type="hidden" name="_csrf" value={csrf} />
               <input type="hidden" name="_action" value={deleteToken} />
               <p>
-                The address stops working and its name is free for another link. What's been paid through it stays
-                out of the donations{link.donation ? "" : ", as before"}.
+                The address stops working and its name is free for another link. What's been paid through it is
+                kept{link.donation ? " under Sales" : ""}.
               </p>
               <button class="btn danger" type="submit">
                 Delete /pay/{link.name}

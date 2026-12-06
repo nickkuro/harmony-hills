@@ -748,13 +748,13 @@ async function createDonationLink(
   const amount = interaction.options.getInteger("amount", true);
   const description =
     interaction.options.getString("description")?.trim() ||
-    `Donation to ${store.getConfig(interaction.guildId).organisationName}`;
+    `Payment to ${store.getConfig(interaction.guildId).organisationName}`;
   /*
    * Live unless somebody deliberately asks for a test.
    *
    * It was the other way round, and the default was wrong: nearly every link
-   * anybody makes is for a real donor standing in front of them, and one made
-   * without thinking about the option handed that donor a sandbox link that
+   * anybody makes is for a real customer standing in front of them, and one made
+   * without thinking about the option handed that customer a sandbox link that
    * takes their money nowhere. Getting it wrong this way round costs a test;
    * getting it wrong the other way costs a donation.
    */
@@ -786,8 +786,8 @@ async function createDonationLink(
   await interaction.editReply({
     content: [
       live
-        ? `**${formatMoney(amount)} payment link — real money.** Share this with the donor.`
-        : `**${formatMoney(amount)} payment link (SANDBOX).** Completes instantly and moves no money, so it is no use to a real donor. Run it again without \`sandbox:\` for one that is.`,
+        ? `**${formatMoney(amount)} payment link — real money.** Share this with the customer.`
+        : `**${formatMoney(amount)} payment link (SANDBOX).** Completes instantly and moves no money, so it is no use to a real customer. Run it again without \`sandbox:\` for one that is.`,
       result.data.paymentLink,
       "",
       `*Reference: ${description}*`,

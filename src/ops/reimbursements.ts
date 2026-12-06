@@ -12,7 +12,7 @@ import { sendPayment } from "./treasury.js";
 import { fail, ok, type OpResult } from "./types.js";
 
 /**
- * Reimbursements: an employee bought something for the charity with their own
+ * Reimbursements: an employee bought something for the market with their own
  * money (seed and supplies for the stalls, fuel for a delivery) and asks for it
  * back.
  *

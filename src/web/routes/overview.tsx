@@ -459,11 +459,11 @@ export const StaleForm: FC<{ reason: string; back: string }> = ({ reason, back }
 );
 
 /**
- * Where a donor lands after paying.
+ * Where a customer lands after paying.
  *
  * Fleeca sends the payer's browser back to the merchant callback URL when they
  * are done, and that URL is the same one it POSTs its notification to. Until
- * this existed the address answered POST only, so a donor who had just paid was
+ * this existed the address answered POST only, so a customer who had just paid was
  * shown the 404 page — which reads, reasonably enough, as the payment having
  * failed. It hadn't: the money moved and the watcher recorded it.
  *

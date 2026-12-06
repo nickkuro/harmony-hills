@@ -19,7 +19,7 @@ import {
  */
 
 const Tabs: FC<{ on: "orders" | "partners" | "catalogue" }> = ({ on }) => (
-  <nav class="tabs" aria-label="Partner orders">
+  <nav class="tabs" aria-label="Wholesale orders">
     <a href="/orders" aria-current={on === "orders" ? "page" : undefined}>
       Orders
     </a>
@@ -93,9 +93,9 @@ export const OrdersPage: FC<{
   channelSet: boolean;
 }> = ({ open, closed, partners, channelSet }) => (
   <>
-    <h1>Partner orders</h1>
+    <h1>Wholesale orders</h1>
     <p class="sub">
-      Bulk orders placed on the website's <a href="/portal">partner portal</a>, by characters set up as partners.
+      Bulk orders placed on the website's <a href="/portal">wholesale portal</a>, by characters set up as wholesale customers.
       {channelSet ? " Each is also posted to the orders channel in Discord." : " Pick an orders channel in Settings → Channels to have them posted to Discord too."}
     </p>
     <Tabs on="orders" />
@@ -131,7 +131,7 @@ export const OrderDetail: FC<{
   return (
     <>
       <p class="crumbs">
-        <a href="/orders">Partner orders</a> ›
+        <a href="/orders">Wholesale orders</a> ›
       </p>
       <h1>
         Order #{order.id} <Tag tone={statusTone(order)}>{ORDER_STATUS_META[order.status].label}</Tag>
@@ -278,7 +278,7 @@ export const PartnersPage: FC<{
       <h1>Partners</h1>
       <p class="sub">
         Partners and regular locals who order in bulk. Add the characters who order for each one: once they sign in
-        to the website with GTA:World, they'll find <b>Partner orders</b> in their account menu.
+        to the website with GTA:World, they'll find <b>Wholesale orders</b> in their account menu.
       </p>
       <Tabs on="partners" />
 
@@ -471,7 +471,7 @@ const ItemForm: FC<{ item: CatalogueItem | null; csrf: string }> = ({ item, csrf
     <input type="hidden" name="_csrf" value={csrf} />
     <label>
       Name
-      <input type="text" name="name" maxlength={80} required value={item?.name ?? ""} placeholder="Oak saplings" />
+      <input type="text" name="name" maxlength={80} required value={item?.name ?? ""} placeholder="Crate of tomatoes" />
     </label>
     <label>
       Sold per

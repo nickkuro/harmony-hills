@@ -18,7 +18,7 @@ import {
 import { outcomeReply } from "../retry.js";
 
 /**
- * Charity events.
+ * Market events.
  *
  * The third kind on the shift engine, and the thinnest of the three: it has no
  * minutes to write up and no bulk picker of its own, so every subcommand is a

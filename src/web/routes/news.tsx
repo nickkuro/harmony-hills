@@ -7,7 +7,7 @@ import { assetSrc, type SiteAssetRow } from "../../db/siteStore.js";
 import { FRAME_ZOOM, frameClasses, readFrame } from "../../photoFrame.js";
 import { pageAddress } from "../../facebrowser.js";
 
-/** Sharing an article on the charity's Facebrowser page. */
+/** Sharing an article on the market's Facebrowser page. */
 export interface ArticleFacebrowser {
   /** The page posted as, or null where Facebrowser isn't set up yet. */
   page: { name: string; username: string | null } | null;
@@ -22,7 +22,7 @@ const Facebrowser: FC<{ article: NewsArticle; facebrowser: ArticleFacebrowser; c
   if (!page) {
     return (
       <p class="muted small">
-        It can be shared on the charity's Facebrowser page once that's set up
+        It can be shared on the market's Facebrowser page once that's set up
         {facebrowser.canSetUp ? (
           <>
             {" "}

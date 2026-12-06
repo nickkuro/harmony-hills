@@ -78,7 +78,7 @@ export async function handleMeetingCommand(
   }
 }
 
-/** "Human Resources, Nursery Manager" as a list. */
+/** "Human Resources, General Manager" as a list. */
 function listOf(typed: string | null): string[] {
   return (typed ?? "")
     .split(",")

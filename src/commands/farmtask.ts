@@ -159,7 +159,7 @@ async function showTaskModal(
         .setMaxLength(400)
         .setRequired(false)
         .setValue(existing?.positions.join("\n") ?? "")
-        .setPlaceholder("Nursery Foreman\nFarmhand/Worker"),
+        .setPlaceholder("Store Clerk\nPart Time Clerk"),
     ),
   );
 

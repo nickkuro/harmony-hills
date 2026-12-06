@@ -49,7 +49,7 @@ export interface PortalField {
 export interface RecordRequestInput {
   /** The application's stored answers. */
   answers: Map<string, string>;
-  /** The charity, which is the company asking. */
+  /** The market, which is the company asking. */
   organisationName: string;
   /** The signed consent record: what the portal calls the signed authorisation. */
   consentUrl: string;
@@ -63,7 +63,7 @@ const DECLARATION = "Declaration";
 const DESK = "For Criminal Records Desk use only";
 
 /**
- * Whether the charity has an authorisation contract with the division.
+ * Whether the market has an authorisation contract with the division.
  *
  * Not yet. Until it has, it asks as a company without one, with each
  * applicant's signed consent, and the portal rejects a request without the
@@ -243,8 +243,8 @@ export function buildRecordRequest(input: RecordRequestInput): PortalField[] {
       required: true,
       value: REQUESTER_KIND,
       note: AUTHORISED_COMPANY
-        ? "The charity has an authorisation contract with the division."
-        : "The charity asks with the applicant's signed consent, linked below. It has no authorisation contract with the division yet.",
+        ? "The market has an authorisation contract with the division."
+        : "The market asks with the applicant's signed consent, linked below. It has no authorisation contract with the division yet.",
     },
     {
       key: "company_or_firm_name",

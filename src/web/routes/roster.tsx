@@ -16,7 +16,7 @@ import {
  * Not a second copy of the personnel section. That one is a filing cabinet —
  * every record, every standing, filters and a way in to each file. This is the
  * board on the wall: current staff in order of rank, so a question like "who
- * runs the nursery" is answered by looking rather than by searching.
+ * runs the market" is answered by looking rather than by searching.
  *
  * Every line is drawn from a real record, so nothing here can drift out of
  * step with the files behind it: a promotion moves somebody up the page and a

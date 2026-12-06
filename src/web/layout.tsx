@@ -6,7 +6,6 @@ import { renderDiscordMarkdownInline, type MentionNames } from "./markdown.js";
 import { twelveHour, utcDate, utcTime } from "../clock.js";
 import { icon, type IconName } from "./icons.js";
 import type { MemberNames } from "./memberNames.js";
-import { isFounder, quoteFor, signOffFor } from "./founderNote.js";
 import { formatDay, formatMoment } from "../dates.js";
 
 /**
@@ -71,8 +70,8 @@ interface NavGroup {
  */
 const NAV: NavGroup[] = [
   {
-    // The charity's own paperwork, starting with the reader's.
-    label: "Charity Ops",
+    // The market's own paperwork, starting with the reader's.
+    label: "Market Ops",
     icon: "employment",
     items: [
       // Outside the permission checks: it is the reader's own record, so it is
@@ -292,7 +291,7 @@ const NavDrop: FC<{ group: NavGroup; path: string; viewer: Viewer; counts: NavCo
   );
 };
 
-/** The menu bar under the top bar: home, then each section, Charity Ops first. */
+/** The menu bar under the top bar: home, then each section, Market Ops first. */
 const MainNav: FC<{ viewer: Viewer; path: string; counts: NavCounts }> = ({ viewer, path, counts }) => (
   <nav class="mainnav" aria-label="Dashboard">
     <div class="row">
@@ -647,25 +646,6 @@ const ThemeSwitch: FC<{ theme: Theme; path: string; csrf: string }> = ({
   </form>
 );
 
-/**
- * The Founder's line: today's quote, and who it's from.
- *
- * Set small and quiet on purpose. It is there to be noticed on the way past,
- * not to sit between anybody and the page they came for, so it takes the
- * muted colour and none of the weight of the flash or the callouts below it.
- */
-const FounderNote: FC = () => {
-  const quote = quoteFor();
-  return (
-    <figure class="founder-note">
-      <blockquote>
-        “{quote.text}”{quote.by ? <> <cite>— {quote.by}</cite></> : null}
-      </blockquote>
-      <figcaption>{signOffFor()} from Tom.</figcaption>
-    </figure>
-  );
-};
-
 export const Layout: FC<
   PropsWithChildren<{
     title: string;
@@ -792,7 +772,6 @@ export const Layout: FC<
           {/* The page's frame: centred, and as wide as the menu's, so the
               two line up and a wide screen isn't all on one side. */}
           <div class="frame">
-          {isFounder(viewer.record()) ? <FounderNote /> : null}
           {connectGtaw ? (
             <form method="post" action="/connect" class="connect">
               <input type="hidden" name="_csrf" value={connectGtaw.csrf} />

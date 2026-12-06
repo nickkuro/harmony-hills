@@ -2,7 +2,7 @@ import { getDatabase } from "./schema.js";
 import { rowsWithIds } from "./byIds.js";
 
 /**
- * Paid sign-ups on the website: a 5K run, say, with an entry fee.
+ * Paid sign-ups on the website: a market event, say, with an entry fee.
  *
  * A registration is made on the dashboard and shown on a page by its
  * Registration section, which names it by its slug. Somebody signed in with
@@ -15,7 +15,7 @@ import { rowsWithIds } from "./byIds.js";
 export interface Registration {
   id: number;
   guildId: string;
-  /** What a page's Registration section names it by, like `5k`. */
+  /** What a page's Registration section names it by, like `harvest-fair`. */
   slug: string;
   title: string;
   fee: number;

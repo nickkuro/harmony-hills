@@ -670,13 +670,6 @@ a:hover { text-decoration: underline; }
 .topbar .who .guides .ico { display: flex; }
 .topbar .who .guides svg { width: 17px; height: 17px; }
 
-/* A line for the Founder under the bar. Small, muted and unboxed — something
-   to catch the eye on the way past rather than a notice to deal with. */
-.founder-note { margin: -6px 0 18px; font-size: 12px; line-height: 1.5; color: var(--muted); }
-.founder-note blockquote { margin: 0; font-style: italic; }
-.founder-note cite { font-style: normal; white-space: nowrap; }
-.founder-note figcaption { margin-top: 2px; }
-
 /* Changing several records at once. The tick column is as narrow as a tick,
    and the panel under the list sits a little way off it so the two read as
    "choose, then act" rather than as one block. */

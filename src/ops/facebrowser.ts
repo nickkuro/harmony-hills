@@ -10,13 +10,13 @@ import type { FacebrowserPage, FacebrowserPost, PostMedia } from "../facebrowser
 import { fail, ok, type OpResult } from "./types.js";
 
 /**
- * The charity's Facebrowser page, worked from the dashboard: choosing which
+ * The market's Facebrowser page, worked from the dashboard: choosing which
  * page it is, posting as it, editing and deleting its posts, answering
  * comments, and sharing the website's news there.
  *
  * Who may is checked on the routes: the Facebrowser permission for the page
  * itself, and writing news for sharing an article. Everything done is in the
- * audit log, since it speaks for the charity in public.
+ * audit log, since it speaks for the market in public.
  */
 
 /** The biggest photo, matching the website's own. */

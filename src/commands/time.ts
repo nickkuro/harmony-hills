@@ -10,7 +10,7 @@ import { getUserTimezone, setUserTimezone } from "../db/timePreferenceStore.js";
 import { formatDay } from "../dates.js";
 import { fromLocal, fromUtc, isReadableZone, parseClock, wallAt, zoneAt, type Converted } from "../timeConvert.js";
 
-const TIME_COLOUR = 0x1abc9c;
+const TIME_COLOUR = 0xc84e06;
 
 /** What to write when a timezone can't be read. */
 const ZONE_EXAMPLES = "like `EST`, `GMT+1`, `+5:30` or `Europe/London`";

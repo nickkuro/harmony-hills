@@ -71,7 +71,7 @@ export function readFields(
 const describe = (fields: PayLinkFields): { name: string; value: string }[] => [
   { name: "Address", value: `/pay/${fields.name}` },
   { name: "Amount", value: formatMoney(fields.amount) },
-  { name: "Counts as a donation", value: fields.donation ? "Yes" : "No" },
+  { name: "Recorded under Sales", value: fields.donation ? "Yes" : "No" },
   ...(fields.label ? [{ name: "Description", value: fields.label }] : []),
   ...(fields.shiftId ? [{ name: "Event", value: store.getShift(fields.shiftId)?.title ?? `#${fields.shiftId}` }] : []),
 ];

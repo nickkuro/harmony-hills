@@ -59,7 +59,7 @@ const ROLE_TARGET_CHOICES = [
   { name: "Ping for meetings", value: "meeting_ping" },
   { name: "Ping for events", value: "event_ping" },
   { name: "Ping for incidents", value: "incident_ping" },
-  { name: "Ping for flagged donations", value: "donation_ping" },
+  { name: "Ping for flagged payments", value: "donation_ping" },
 ];
 
 const DISCIPLINARY_CHOICES = DISCIPLINARY_TYPES.filter(
@@ -554,7 +554,7 @@ export const appConfigCommand = new SlashCommandBuilder()
   .addSubcommand((sub) =>
     sub
       .setName("events")
-      .setDescription("Where charity events are posted")
+      .setDescription("Where market events are posted")
       .addChannelOption((option) =>
         option
           .setName("channel")
@@ -606,7 +606,7 @@ export const appConfigCommand = new SlashCommandBuilder()
   )
   .addSubcommand((sub) =>
     sub
-      .setName("donations")
+      .setName("sales")
       .setDescription("Watch for incoming payments and flag large ones")
       .addChannelOption((option) =>
         option
@@ -717,6 +717,11 @@ export const appConfigCommand = new SlashCommandBuilder()
       )
       .addBooleanOption((option) =>
         option
+          .setName("hide-volunteer")
+          .setDescription("Leave the volunteer track off the panel entirely"),
+      )
+      .addBooleanOption((option) =>
+        option
           .setName("allow-multiple-open")
           .setDescription("Let a member hold more than one open application"),
       )
@@ -746,7 +751,7 @@ export const appConfigCommand = new SlashCommandBuilder()
       .addStringOption((option) =>
         option
           .setName("url")
-          .setDescription("Registered non-profit URL")
+          .setDescription("The market's own web page")
           .setMaxLength(400),
       )
       .addStringOption((option) =>
@@ -1731,7 +1736,7 @@ export const incidentCommand = new SlashCommandBuilder()
   );
 
 /**
- * Charity events.
+ * Market events.
  *
  * Rides the shift engine like meetings do, and exists as its own kind because
  * payroll treats it differently: it counts towards a field role's weekly cap,
@@ -1739,7 +1744,7 @@ export const incidentCommand = new SlashCommandBuilder()
  */
 export const eventCommand = new SlashCommandBuilder()
   .setName("event")
-  .setDescription("Charity events")
+  .setDescription("Market events")
   .addSubcommand((sub) =>
     sub
       .setName("schedule")

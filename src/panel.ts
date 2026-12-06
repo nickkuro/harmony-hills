@@ -39,32 +39,37 @@ export function buildPanel(config: GuildConfig): ContainerBuilder {
   );
 
   // --- Volunteer -----------------------------------------------------------
-  const volunteersFull = isPositionFilled(config, VOLUNTEER_POSTING);
-  container.addSectionComponents(
-    trackSection({
-      heading: config.volunteerHeading,
-      statusLine: statusLine(config.volunteerHeading, config.volunteerOpen === 1, volunteersFull),
-      buttonLabel: config.volunteerButtonLabel,
-      track: "volunteer",
-      open: config.volunteerOpen === 1 && !volunteersFull,
-    }),
-  );
+  // Hidden by default: the market hires paid staff. A server that takes
+  // volunteers shows it again with `/appconfig rules hide-volunteer:False`,
+  // and the separator goes with it so the panel doesn't open on a rule.
+  if (config.volunteerHidden !== 1) {
+    const volunteersFull = isPositionFilled(config, VOLUNTEER_POSTING);
+    container.addSectionComponents(
+      trackSection({
+        heading: config.volunteerHeading,
+        statusLine: statusLine(config.volunteerHeading, config.volunteerOpen === 1, volunteersFull),
+        buttonLabel: config.volunteerButtonLabel,
+        track: "volunteer",
+        open: config.volunteerOpen === 1 && !volunteersFull,
+      }),
+    );
 
-  const volunteerBody = joinSections(
-    config.volunteerBody,
-    config.volunteerRequirements,
-  );
-  if (volunteerBody) {
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(volunteerBody),
+    const volunteerBody = joinSections(
+      config.volunteerBody,
+      config.volunteerRequirements,
+    );
+    if (volunteerBody) {
+      container.addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(volunteerBody),
+      );
+    }
+
+    container.addSeparatorComponents(
+      new SeparatorBuilder()
+        .setDivider(true)
+        .setSpacing(SeparatorSpacingSize.Large),
     );
   }
-
-  container.addSeparatorComponents(
-    new SeparatorBuilder()
-      .setDivider(true)
-      .setSpacing(SeparatorSpacingSize.Large),
-  );
 
   // --- Paid ----------------------------------------------------------------
   // Filled positions are named, so nobody presses the button for one of them;

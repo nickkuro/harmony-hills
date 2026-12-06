@@ -159,8 +159,8 @@ export const BudgetPage: FC<{
           <div class="l">Came in</div>
           <div class="s">
             {picture.receivedCount === 1
-              ? "1 donation"
-              : `${picture.receivedCount} donations`}
+              ? "1 payment"
+              : `${picture.receivedCount} payments`}
           </div>
         </div>
         <div class="tile gold">
@@ -176,7 +176,7 @@ export const BudgetPage: FC<{
           <div class="l">{picture.net < 0 ? "Down on the period" : "Up on the period"}</div>
           <div class="s">
             {picture.net < 0
-              ? "Normal for a charity. It comes out of what is banked."
+              ? "More went out than came in. It comes out of what is banked."
               : "More received than spent."}
           </div>
         </div>

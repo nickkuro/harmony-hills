@@ -45,7 +45,7 @@ export async function sendDetailsPrompt(client: Client, record: ApplicationRow):
 
   const embed = new EmbedBuilder()
     .setTitle(`Welcome to ${config.organisationName}`)
-    .setColor(0x1abc9c)
+    .setColor(0xc84e06)
     .setDescription(
       [
         `You've been added to our personnel files${record.currentPosition ? ` as **${record.currentPosition}**` : ""}.`,

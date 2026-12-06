@@ -457,7 +457,7 @@ export const SECTIONS: Section[] = [
       },
       {
         key: "donationPingRoleIds",
-        label: "Donation flagged",
+        label: "Payment flagged",
         kind: "snowflakes",
         picks: "role",
       },
@@ -527,7 +527,7 @@ export const SECTIONS: Section[] = [
     slug: "treasury",
     group: "Money and records",
     title: "Payroll and sales",
-    blurb: "How pay periods work and when a donation gets flagged.",
+    blurb: "How pay periods work and when a payment gets flagged.",
     fields: [
       {
         key: "treasuryPeriod",
@@ -685,6 +685,12 @@ export const SECTIONS: Section[] = [
       { key: "paidBody", label: "Employee blurb", kind: "longtext" },
       { key: "paidRequirements", label: "Employee requirements", kind: "longtext" },
       { key: "paidButtonLabel", label: "Employee button", kind: "text" },
+      {
+        key: "volunteerHidden",
+        label: "Hide the volunteer track from the panel",
+        kind: "toggle",
+        hint: "On by default: the market hires paid staff. Hiding does not close the track — close it as well, or it still accepts applications with no button to start one.",
+      },
       { key: "exemptOpen", label: "Exempt applications open", kind: "toggle" },
       {
         key: "exemptHidden",

@@ -82,7 +82,7 @@ export const FEATURE_META: Record<Feature, FeatureMeta> = {
   },
   events: {
     label: "Events",
-    description: "Scheduling and running charity events, and recording who worked them",
+    description: "Scheduling and running market events, and recording who worked them",
   },
   farmtasks: {
     label: "Farm jobs",
@@ -161,8 +161,8 @@ const ACTIONS: Record<Feature, [action: string, label: string, description: stri
     ["attendance", "Record shift attendance", "Close sign-ups and record who came"],
   ],
   treasury: [
-    ["view", "See payroll", "Payroll runs, rates, the budget and donation forms"],
-    ["manage", "Rates, budget and donations", "Pay rates and salaries, budget lines, donation forms and links, and reviewing donations"],
+    ["view", "See payroll", "Payroll runs, rates, the budget and sales"],
+    ["manage", "Rates, budget and sales", "Pay rates and salaries, budget lines, payment links, and reviewing payments"],
     ["pay", "Run payroll and send money", "Start and settle payroll runs, and send money through Fleeca"],
   ],
   discipline: [
@@ -200,7 +200,7 @@ const ACTIONS: Record<Feature, [action: string, label: string, description: stri
   website: [
     ["edit", "Edit the website", "Its pages, words and photos"],
     ["news", "Write news", "Write, publish and take down news articles on the website"],
-    ["social", "Facebrowser", "Post, edit and delete on the charity's Facebrowser page, and answer comments"],
+    ["social", "Facebrowser", "Post, edit and delete on the market's Facebrowser page, and answer comments"],
   ],
   config: [["manage", "Configuration", "Every setting, and the Positions page. Always reachable by Manage Server"]],
 };

@@ -40,7 +40,7 @@ export interface BudgetPicture {
   spentCount: number;
   /** Payroll and receipts together. */
   out: number;
-  /** In minus out. Negative is the normal state of a charity, not an alarm. */
+  /** In minus out. Negative means more went out than came in. */
   net: number;
   /** The categories, biggest spend first, planned-but-unspent last. */
   lines: BudgetLine[];

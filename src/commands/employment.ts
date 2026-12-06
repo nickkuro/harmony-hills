@@ -45,7 +45,7 @@ export const LEAVE_MODAL_PREFIX = "app:leave";
  * difference between this and `/personnel`.
  */
 
-const EMPLOYMENT_COLOUR = 0x1abc9c;
+const EMPLOYMENT_COLOUR = 0xc84e06;
 
 export async function handleEmploymentCommand(
   interaction: ChatInputCommandInteraction,

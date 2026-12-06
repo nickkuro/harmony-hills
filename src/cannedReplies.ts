@@ -43,7 +43,7 @@ interface CannedReply {
 }
 
 /**
- * Signature block, the one every letter from the charity signs off with.
+ * Signature block, the one every letter from the market signs off with.
  *
  * Exported so anything else the organisation sends out signs off identically:
  * the hold letter is built by the status flow rather than from a tag, and it

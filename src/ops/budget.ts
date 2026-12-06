@@ -67,7 +67,7 @@ export function checkExpense(input: ExpenseInput): OpResult<CheckedExpense> {
     return fail("I couldn't read that amount. A plain figure like `1200` or `$1,200`.");
   }
   if (amount <= 0) {
-    return fail("An expense has to be more than nothing. Money coming *in* is a donation.");
+    return fail("An expense has to be more than nothing. Money coming *in* is a sale.");
   }
   if (amount > MAX_AMOUNT) {
     return fail(

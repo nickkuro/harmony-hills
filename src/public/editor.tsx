@@ -403,7 +403,7 @@ const BlockForm: FC<{ page: SitePageRow; csrf: string; block: Block; assets: Sit
           </label>
           <label>
             Describe it, for people who can't see it
-            <input type="text" name="alt" maxlength={200} autocomplete="off" placeholder="e.g. Volunteers planting saplings at the orchard" />
+            <input type="text" name="alt" maxlength={200} autocomplete="off" placeholder="e.g. Fresh produce on the stalls on a Saturday morning" />
           </label>
           <button class="ed-btn" type="submit">
             Upload

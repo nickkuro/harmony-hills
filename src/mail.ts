@@ -76,13 +76,13 @@ export function folderLabel(key: string): string {
 
 /**
  * The domain after staff and team addresses: the one set, or the
- * organisation's name as one, `sustainablehorizons.org`. Not the website's:
+ * organisation's name as one, `harmonyhills.com`. Not the website's:
  * that's a listing on somebody else's site.
  */
 export function staffDomain(config: GuildConfig): string {
   if (config.mailDomain.trim()) return config.mailDomain.trim().toLowerCase();
   const slug = normaliseName(config.organisationName).replace(/ /g, "");
-  return `${slug || "charity"}.org`;
+  return `${slug || "market"}.com`;
 }
 
 /** The domain after everybody else's. */
@@ -786,7 +786,7 @@ export function setDomains(
 ): OpResult<null> {
   const staff = input.staff.trim().toLowerCase();
   const guest = input.guest.trim().toLowerCase();
-  if (staff && !DOMAIN.test(staff)) return fail(`${staff} isn't a domain: something like sustainablehorizons.org.`);
+  if (staff && !DOMAIN.test(staff)) return fail(`${staff} isn't a domain: something like harmonyhills.com.`);
   if (!DOMAIN.test(guest)) return fail(`${guest || "That"} isn't a domain: something like mail.sa.`);
   const before = store.getConfig(guildId);
   const oldStaff = staffDomain(before);

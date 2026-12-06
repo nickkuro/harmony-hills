@@ -442,7 +442,7 @@ main input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .event-interest { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 /* ---------------------------------------------------------------------------
- * The night-sky look, in the charity's colours.
+ * The night-sky look, in the market's colours.
  *
  * Laid over everything above rather than woven through it: an olive dusk with
  * a scatter of stars behind the page, panels of frosted glass with a fine

@@ -74,6 +74,8 @@ function seedPositionPay(database: DB): void {
  * left exactly as it is.
  */
 function seedAgencyRoles(database: DB): void {
+  // Nothing to seed: Harmony Hills starts with no partner agencies.
+  if (Object.keys(DEFAULT_AGENCY_ROLE_IDS).length === 0) return;
   const columns = database
     .prepare("PRAGMA table_info(guild_config)")
     .all() as { name: string }[];
@@ -270,7 +272,7 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   {
     table: "guild_config",
     column: "facebrowser_url",
-    definition: "TEXT NOT NULL DEFAULT 'https://face.gta.world/page/sustainablehorizons'",
+    definition: "TEXT NOT NULL DEFAULT ''",
   },
   // The donation form: when a donor's year is worth a word, and the line
   // past which the form is required.
@@ -356,7 +358,7 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: "applicant_messages", column: "jump_url", definition: "TEXT" },
   { table: "applicant_messages", column: "attachments", definition: "TEXT NOT NULL DEFAULT '[]'" },
   { table: "applicant_messages", column: "edited_at", definition: "INTEGER" },
-  // The post sharing an article made on the charity's Facebrowser page.
+  // The post sharing an article made on the market's Facebrowser page.
   { table: "news_articles", column: "facebrowser_post_id", definition: "TEXT" },
   { table: "news_articles", column: "facebrowser_posted_at", definition: "INTEGER" },
   { table: "guild_config", column: "pantry_open", definition: "INTEGER NOT NULL DEFAULT 1" },
@@ -569,6 +571,11 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
     table: "guild_config",
     column: "exempt_hidden",
     definition: "INTEGER NOT NULL DEFAULT 0",
+  },
+  {
+    table: "guild_config",
+    column: "volunteer_hidden",
+    definition: "INTEGER NOT NULL DEFAULT 1",
   },
   {
     table: "guild_config",
@@ -810,7 +817,7 @@ function migrate(database: DB): void {
       probation_target               INTEGER NOT NULL DEFAULT 14,
       web_applications_open          INTEGER NOT NULL DEFAULT 1,
       discord_invite_url             TEXT,
-      facebrowser_url                TEXT    NOT NULL DEFAULT 'https://face.gta.world/page/sustainablehorizons',
+      facebrowser_url                TEXT    NOT NULL DEFAULT '',
       hotline                        TEXT    NOT NULL DEFAULT '19002670',
       mail_domain                    TEXT    NOT NULL DEFAULT '',
       mail_guest_domain              TEXT    NOT NULL DEFAULT 'mail.sa',
@@ -867,6 +874,7 @@ function migrate(database: DB): void {
       donation_synced_at             INTEGER,
       exempt_open                    INTEGER NOT NULL DEFAULT 0,
       exempt_hidden                  INTEGER NOT NULL DEFAULT 0,
+      volunteer_hidden               INTEGER NOT NULL DEFAULT 1,
       exempt_ping_role_ids           TEXT NOT NULL DEFAULT '[]',
       exempt_accept_role_ids         TEXT NOT NULL DEFAULT '[]',
       exempt_min_age                 INTEGER NOT NULL DEFAULT 18,
@@ -875,7 +883,7 @@ function migrate(database: DB): void {
       exempt_requirements            TEXT NOT NULL DEFAULT '',
       exempt_button_label            TEXT NOT NULL DEFAULT 'Exempt Position',
 
-      volunteer_open                 INTEGER NOT NULL DEFAULT 1,
+      volunteer_open                 INTEGER NOT NULL DEFAULT 0,
       paid_open                      INTEGER NOT NULL DEFAULT 1,
       closed_message                 TEXT    NOT NULL,
 
@@ -1127,7 +1135,7 @@ function migrate(database: DB): void {
     -- Money out that payroll doesn't cover: feed, fuel, kit, venue hire.
     --
     -- Payroll answers "what did we pay people". Nothing answered "what did we
-    -- spend", which is most of what a small charity's month is actually made
+    -- spend", which is most of what a small market's month is actually made
     -- of. Its own table rather than a donation with a minus sign: a donation
     -- is something the bank saw happen, and these are typed in by a person
     -- holding a receipt.
@@ -2113,7 +2121,7 @@ function migrate(database: DB): void {
 
     CREATE INDEX IF NOT EXISTS idx_news_published ON news_articles (guild_id, published_at DESC);
 
-    -- Money an employee spent for the charity and wants back. "status" runs
+    -- Money an employee spent for the market and wants back. "status" runs
     -- pending, then approved or denied, then paid. Paying records an expense,
     -- whose id is kept so the budget and the request point at each other.
     CREATE TABLE IF NOT EXISTS reimbursements (

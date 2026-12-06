@@ -25,7 +25,8 @@ import { formatMoney } from "./treasury.js";
 import type { DonationRow, GuildConfig } from "./types.js";
 
 /**
- * Watches for money coming in.
+ * Watches for money coming in: the market's sales, and the payments that
+ * settle wholesale orders, pay links and event entries.
  *
  * Fleeca is polled rather than webhooked because a Discord bot has no public
  * HTTP endpoint to receive callbacks on, and polling one endpoint a minute sits
@@ -126,7 +127,7 @@ export async function sweepDonations(client: Client): Promise<void> {
   }
 
   // Settled first, and then left out below: an order's payment is a sale,
-  // never a donation, and must not count towards anybody's giving.
+  // never counted under Sales twice.
   const orderPayments = await settleOrderPayments(client, result.data).catch((error: unknown) => {
     console.error("[donations] couldn't settle partner orders", error);
     return new Set(orderPaymentsWithIds(result.data.map((payment) => payment.paymentId)).keys());
@@ -134,7 +135,7 @@ export async function sweepDonations(client: Client): Promise<void> {
   // Tickets and entry sold through a pay link, likewise, unless the link was
   // made to count as a donation.
   const sales = settlePayLinkPayments(client, result.data);
-  // And entry fees, which are never giving.
+  // And entry fees, settled with their registration.
   const entries = settleRegistrationPayments(client, result.data);
 
   for (const config of watching) {
@@ -215,7 +216,7 @@ async function announceFirstSync(
         "",
         `From now on, anything at or above **${formatMoney(config.donationThreshold)}** gets posted here for review${config.donationPostAll === 1 ? ", and every smaller payment is posted too" : ""}.`,
         "",
-        "*Only payments made through a payment link are visible. Money sent straight to the routing number can't be seen by the bank's API. Use `/treasury donation-link` to take a trackable donation.*",
+        "*Only payments made through a payment link are visible. Money sent straight to the routing number can't be seen by the bank's API. Use `/treasury payment-link` to take a trackable payment.*",
       ].join("\n"),
     );
 
@@ -227,7 +228,7 @@ async function announceFirstSync(
       await (channel as ForumChannel).threads.create({
         name: "Payment watching started",
         message: { embeds: [embed] },
-        reason: "Donation watcher first sync",
+        reason: "Payment watcher first sync",
       });
     } else if (channel.isTextBased() && !channel.isDMBased()) {
       await (channel as GuildTextBasedChannel).send({ embeds: [embed] });
@@ -327,7 +328,7 @@ export async function handleDonationReview(
   const config = store.getConfig(donation.guildId);
   if (!hasFeature(interaction.member, config, "treasury.manage")) {
     await interaction.reply({
-      content: "Reviewing payments needs **Rates, budget and donations**, which your position doesn't open.",
+      content: "Reviewing payments needs **Rates, budget and sales**, which your position doesn't open.",
       flags: MessageFlags.Ephemeral,
     });
     return;
