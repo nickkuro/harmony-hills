@@ -1527,7 +1527,7 @@ export const treasuryCommand = new SlashCommandBuilder()
   )
   .addSubcommand((sub) =>
     sub
-      .setName("donations")
+      .setName("sales")
       .setDescription("Money that has come in through payment links")
       .addBooleanOption((option) =>
         option.setName("flagged").setDescription("Only large payments"),
@@ -1542,19 +1542,8 @@ export const treasuryCommand = new SlashCommandBuilder()
   )
   .addSubcommand((sub) =>
     sub
-      .setName("donation-panel")
-      .setDescription("Post the self-service donation panel, with a Donate button on it")
-      .addChannelOption((option) =>
-        option
-          .setName("channel")
-          .setDescription("Channel to post in (defaults to the configured one)")
-          .addChannelTypes(ChannelType.GuildText),
-      ),
-  )
-  .addSubcommand((sub) =>
-    sub
-      .setName("donation-link")
-      .setDescription("Create a payment link to give a donor (needs an API key)")
+      .setName("payment-link")
+      .setDescription("Create a payment link to give a customer (needs an API key)")
       .addIntegerOption((option) =>
         option
           .setName("amount")
@@ -2241,7 +2230,7 @@ export const employmentCommand = new SlashCommandBuilder()
   .addSubcommand((sub) =>
     sub
       .setName("reimburse")
-      .setDescription("Ask for money back that you spent for us, like groceries for a pantry run")
+      .setDescription("Ask for money back that you spent for us, like supplies for the market stalls")
       .addIntegerOption((option) =>
         option.setName("amount").setDescription("Whole dollars").setRequired(true).setMinValue(1).setMaxValue(99999999),
       )

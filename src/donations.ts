@@ -1,12 +1,9 @@
-import { checkDonationLimits } from "./ops/donationForms.js";
 import { settleOrderPayments } from "./ops/partners.js";
 import { anyUnpaidLinks, orderPaymentsWithIds } from "./db/partnerStore.js";
 import { settlePayLinkPayments } from "./ops/payLinks.js";
 import { anyRecentUnpaid } from "./db/payLinkStore.js";
 import { settleRegistrationPayments } from "./ops/registrations.js";
 import { anyRecentUnpaidEntries } from "./db/registrationStore.js";
-import { settleSponsorPayments } from "./ops/sponsors.js";
-import { anyRecentUnpaidSponsorLinks } from "./db/sponsorStore.js";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -117,8 +114,7 @@ export async function sweepDonations(client: Client): Promise<void> {
     watching.length === 0 &&
     !anyUnpaidLinks() &&
     !anyRecentUnpaid() &&
-    !anyRecentUnpaidEntries() &&
-    !anyRecentUnpaidSponsorLinks()
+    !anyRecentUnpaidEntries()
   ) {
     return;
   }
@@ -140,10 +136,6 @@ export async function sweepDonations(client: Client): Promise<void> {
   const sales = settlePayLinkPayments(client, result.data);
   // And entry fees, which are never giving.
   const entries = settleRegistrationPayments(client, result.data);
-  // Sponsors are marked paid, but left in: what a sponsor gives is a gift.
-  await settleSponsorPayments(client, result.data).catch((error: unknown) => {
-    console.error("[donations] couldn't settle sponsors", error);
-  });
 
   for (const config of watching) {
     const firstSync = config.donationSyncedAt === null;
@@ -193,11 +185,6 @@ export async function sweepDonations(client: Client): Promise<void> {
       );
       await announceFirstSync(client, config, backfilled);
     }
-
-    // Anybody whose year has just reached the donation form's lines.
-    await checkDonationLimits(client, store.getConfig(config.guildId)).catch((error: unknown) => {
-      console.error("[donations] couldn't check donors against the form limit", error);
-    });
   }
 }
 

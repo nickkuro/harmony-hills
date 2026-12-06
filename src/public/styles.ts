@@ -290,7 +290,6 @@ time .own-time { color: var(--muted); font-size: .92em; white-space: nowrap; }
 .reg-facts { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0 0 18px; }
 .reg-facts > div { display: flex; flex-direction: column; }
 .reg-facts b { font-size: 18px; color: var(--heading); }
-.sponsor-thanks { margin: 18px 0 0; }
 
 /* Events */
 .list { display: grid; gap: 14px; margin-top: 24px; }
@@ -332,17 +331,7 @@ time .own-time { color: var(--muted); font-size: .92em; white-space: nowrap; }
 .cta { background: linear-gradient(120deg, var(--brand-hill-deep), var(--brand-hill)); color: #f8f0e5; border-radius: 20px; padding: 40px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .cta h2 { color: #f8f0e5; margin: 0 0 6px; }
 .cta p { color: rgba(248,240,229,.84); margin: 0; }
-/* The Pantry providers button, and the pantries themselves. */
-.band.pantry-link { padding: 40px 0; }
-.pantry-cta { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 28px 32px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
-.pantry-cta h2 { margin: 0 0 6px; }
-.pantry-cta p { margin: 0; color: var(--muted); }
 .btn-count { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; background: rgba(0,0,0,.14); font-size: 13px; font-weight: 700; }
-.pantry-card .meta { display: flex; gap: 8px; margin-bottom: 10px; }
-.pantry-card h3 { margin: 0 0 10px; }
-.pantry-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 14px; }
-.pantry-facts dt { color: var(--muted); font-weight: 600; }
-.pantry-facts dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Messages */
 .flash { max-width: var(--wrap); margin: 16px auto 0; padding: 12px 18px; border-radius: var(--radius-sm); border: 1px solid var(--ok-border); background: var(--ok-bg); color: var(--text); }
@@ -451,12 +440,6 @@ main input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .msg .by { font-size: 13px; color: var(--muted); }
 .msg .prose p { margin: 4px 0; }
 .event-interest { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.donate-card { margin-top: 20px; }
-.donate-form label { margin-top: 0; }
-.donate-row { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; margin-top: 6px; }
-.donate-row input[type="text"] { flex: 1 1 180px; width: auto; margin-top: 0; }
-.donate-form .quick { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
-.donate-info { margin-top: 20px; align-items: start; }
 
 /* ---------------------------------------------------------------------------
  * The night-sky look, in the charity's colours.
@@ -523,11 +506,11 @@ h1 { font-weight: 800; }
 .btn.on-hero { backdrop-filter: blur(6px); border-radius: 12px; }
 
 /* Panels of glass. */
-.card, .stat, .faq details, .who-banner, .pantry-cta, .form-layout fieldset, .date, .gallery figure, .photo, .card-photo {
+.card, .stat, .faq details, .who-banner, .form-layout fieldset, .date, .gallery figure, .photo, .card-photo {
   background: var(--glass);
   border-color: var(--glass-line);
 }
-.card, .pantry-cta { border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), var(--shadow); transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease; }
+.card { border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), var(--shadow); transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease; }
 .card:hover, .news-card:hover { border-color: var(--glass-hi); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), var(--shadow-lift); }
 a.card:hover, .news-card:hover { transform: translateY(-2px); text-decoration: none; }
 .card .ico { border-radius: 12px; background: var(--accent-tint); border: 1px solid var(--accent-edge); }
@@ -601,9 +584,6 @@ footer .cols a.social { background: var(--glass); border-color: var(--glass-line
   .head-row { flex-direction: column; align-items: start; }
   .event { grid-template-columns: 64px 1fr; }
   .cta { flex-direction: column; align-items: start; padding: 28px; }
-  .band.pantry-link { padding: 28px 0; }
-  .pantry-cta { flex-direction: column; align-items: start; padding: 22px; }
-  .pantry-cta .btn { white-space: normal; }
   footer .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   footer .cols > :first-child { grid-column: 1 / -1; }
   .form-layout, .row2 { grid-template-columns: minmax(0, 1fr); }

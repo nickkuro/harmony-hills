@@ -2,7 +2,6 @@ import { MessageFlags, type Interaction } from "discord.js";
 import { handlePositionAutocomplete } from "./commands/positionAutocomplete.js";
 import { isTrack } from "./types.js";
 import { PANEL_START_PREFIX } from "./panel.js";
-import { PANTRY_CANCEL, PANTRY_START, handlePantryCancel, startPantry } from "./pantry.js";
 import {
   ANSWER_PREFIX,
   CANCEL_PREFIX,
@@ -74,12 +73,6 @@ import {
   handleInterviewMoveModal,
   showInterviewMoveModal,
 } from "./interviewTimes.js";
-import {
-  DONATE_MODAL_PREFIX,
-  DONATE_PREFIX,
-  handleDonateButton,
-  handleDonateModal,
-} from "./donationPanel.js";
 import {
   FARM_CLAIM_PREFIX,
   FARM_NOTIFY_PREFIX,
@@ -232,12 +225,6 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
           if (isTrack(track)) await startInterview(interaction, track);
           return;
         }
-        case PANTRY_START:
-          await startPantry(interaction);
-          return;
-        case PANTRY_CANCEL:
-          await handlePantryCancel(interaction, Number(args[0]));
-          return;
         case CANCEL_PREFIX:
           await handleCancel(interaction, Number(args[0]));
           return;
@@ -291,9 +278,6 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
           return;
         case INTERVIEW_MOVE_PREFIX:
           await showInterviewMoveModal(interaction, Number(args[0]));
-          return;
-        case DONATE_PREFIX:
-          await handleDonateButton(interaction);
           return;
         case LEAVE_DECIDE_PREFIX:
           await handleLeaveDecision(
@@ -405,9 +389,6 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
           return;
         case INCIDENT_MODAL_ID:
           await handleIncidentModal(interaction);
-          return;
-        case DONATE_MODAL_PREFIX:
-          await handleDonateModal(interaction);
           return;
         case LEAVE_MODAL_PREFIX:
           await handleLeaveModal(interaction, args[0] ?? "");

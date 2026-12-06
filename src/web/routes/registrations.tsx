@@ -10,11 +10,10 @@ import {
   type RegistrationEntry,
 } from "../../db/registrationStore.js";
 import type { ShiftRow } from "../../types.js";
-import { SPONSOR_STATUS_META, type Sponsor, type SponsorCounts } from "../../db/sponsorStore.js";
 
 /**
- * Registrations on the dashboard: paid sign-ups on the website, like a 5K
- * run, with everybody who's entered and whether the bank says they've paid.
+ * Registrations on the dashboard: paid sign-ups on the website, like a
+ * market event or a workshop, with everybody who's entered and whether the bank says they've paid.
  */
 
 export const NEW_FORM = "/registrations/new";
@@ -40,9 +39,6 @@ const Fields: FC<{
     capacity: string;
     shiftId: string;
     open: boolean;
-    sponsorsOpen: boolean;
-    sponsorMin: string;
-    booths: string;
   };
   events: ShiftRow[];
   renaming?: boolean;
@@ -95,30 +91,11 @@ const Fields: FC<{
     <label class="inline">
       <input type="checkbox" name="open" value="1" checked={values.open} /> Taking entries
     </label>
-    <fieldset>
-      <legend>Sponsors</legend>
-      <label class="inline">
-        <input type="checkbox" name="sponsorsOpen" value="1" checked={values.sponsorsOpen} /> Taking sponsors
-      </label>
-      <p class="muted small">
-        Businesses apply on a page with a <strong>Sponsor form</strong> section naming it, give money, and get a booth.
-        You approve them here before they pay.
-      </p>
-      <label>
-        The least a sponsor gives <span class="muted">(optional)</span>
-        <input type="text" name="sponsorMin" inputmode="numeric" autocomplete="off" value={values.sponsorMin} placeholder="Any amount" />
-      </label>
-      <label>
-        Booths <span class="muted">(optional)</span>
-        <input type="text" name="booths" inputmode="numeric" autocomplete="off" value={values.booths} placeholder="No limit" />
-        <span class="muted">Held for a sponsor once approved. When they're all held, it takes no more applications.</span>
-      </label>
-    </fieldset>
   </>
 );
 
 export const RegistrationsPage: FC<{
-  rows: { registration: Registration; counts: EntryCounts; sponsors: SponsorCounts }[];
+  rows: { registration: Registration; counts: EntryCounts }[];
   events: ShiftRow[];
   canManage: boolean;
   csrf: string;
@@ -146,12 +123,11 @@ export const RegistrationsPage: FC<{
                 <th>Paid</th>
                 <th>Not paid yet</th>
                 <th>Taken</th>
-                <th>Sponsors</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ registration, counts, sponsors }) => (
+              {rows.map(({ registration, counts }) => (
                 <tr>
                   <td>
                     <a href={`/registrations/${registration.id}`}>{registration.title}</a>
@@ -167,15 +143,6 @@ export const RegistrationsPage: FC<{
                   </td>
                   <td>{counts.unpaid}</td>
                   <td>{formatMoney(counts.taken)}</td>
-                  <td>
-                    <a href={`/registrations/${registration.id}#sponsors`}>{sponsors.paid}</a>
-                    {sponsors.pending > 0 ? (
-                      <div>
-                        <Tag tone="warn">{sponsors.pending} waiting</Tag>
-                      </div>
-                    ) : null}
-                    {sponsors.paid > 0 ? <div class="muted small">{formatMoney(sponsors.given)} given</div> : null}
-                  </td>
                   <td>
                     <State registration={registration} counts={counts} />
                   </td>
@@ -199,9 +166,6 @@ export const RegistrationsPage: FC<{
                   capacity: text(kept, "capacity") ?? "",
                   shiftId: text(kept, "shiftId") ?? "",
                   open: isDraft(kept) ? text(kept, "open") === "1" : true,
-                  sponsorsOpen: isDraft(kept) ? text(kept, "sponsorsOpen") === "1" : true,
-                  sponsorMin: text(kept, "sponsorMin") ?? "",
-                  booths: text(kept, "booths") ?? "",
                 }}
                 events={events}
               />
@@ -223,8 +187,6 @@ export const RegistrationDetail: FC<{
   event: ShiftRow | null;
   /** The website pages with a Registration form section naming it. */
   pages: { slug: string; title: string }[];
-  sponsors: Sponsor[];
-  sponsorCounts: SponsorCounts;
   events: ShiftRow[];
   members: MemberNames;
   publicUrl: string;
@@ -237,8 +199,6 @@ export const RegistrationDetail: FC<{
   entries,
   event,
   pages,
-  sponsors,
-  sponsorCounts,
   events,
   members,
   publicUrl,
@@ -405,99 +365,6 @@ export const RegistrationDetail: FC<{
         </div>
       )}
 
-      <h2 id="sponsors">Sponsors ({sponsors.length})</h2>
-      <p class="muted small">
-        {registration.sponsorsOpen ? "Taking sponsors" : "Not taking sponsors"}
-        {registration.sponsorMin !== null ? `, from ${formatMoney(registration.sponsorMin)}` : ""}
-        {registration.booths !== null
-          ? ` · ${sponsorCounts.paid + sponsorCounts.approved} of ${registration.booths} booths held`
-          : ""}
-        {sponsorCounts.paid > 0 ? ` · ${formatMoney(sponsorCounts.given)} given` : ""}. What a sponsor pays through the bank
-        is recorded with the donations too.
-      </p>
-      {sponsors.length === 0 ? (
-        <Empty>No business has asked yet.</Empty>
-      ) : (
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Business</th>
-                <th>Giving</th>
-                <th>At their booth</th>
-                <th>Status</th>
-                {actions ? <th></th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {sponsors.map((sponsor) => (
-                <tr id={`sponsor-${sponsor.id}`}>
-                  <td>
-                    <strong>{sponsor.business}</strong>
-                    <div class="muted small">
-                      {sponsor.contactName}
-                      {sponsor.userId ? (
-                        <>
-                          {" "}
-                          (<Member id={sponsor.userId} names={members} />)
-                        </>
-                      ) : null}
-                      {sponsor.phone ? <span class="nowrap"> · {sponsor.phone}</span> : null}
-                    </div>
-                    {sponsor.notes ? <div class="small prewrap">{sponsor.notes}</div> : null}
-                  </td>
-                  <td>
-                    {formatMoney(sponsor.amount)}
-                    {sponsor.paidAt ? (
-                      <div class="muted small">
-                        Paid <When ms={sponsor.paidAt} />
-                        {sponsor.paidHow === "hand" ? ", by hand" : sponsor.payerName ? `, by ${sponsor.payerName}` : ""}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td class="prewrap small">{sponsor.booth ?? <span class="muted">—</span>}</td>
-                  <td>
-                    <Tag tone={sponsor.status === "paid" ? "ok" : sponsor.status === "pending" || sponsor.status === "approved" ? "warn" : undefined}>
-                      {SPONSOR_STATUS_META[sponsor.status].emoji} {SPONSOR_STATUS_META[sponsor.status].label}
-                    </Tag>
-                    {sponsor.staffNote ? <div class="muted small">Note: {sponsor.staffNote}</div> : null}
-                  </td>
-                  {actions ? (
-                    <td class="row-actions">
-                      {sponsor.status === "pending" || sponsor.status === "approved" || sponsor.status === "declined" ? (
-                        <details class="row-confirm">
-                          <summary>{sponsor.status === "pending" ? "Answer…" : "Change…"}</summary>
-                          <form method="post" action={`/registrations/sponsors/${sponsor.id}/decide`}>
-                            <input type="hidden" name="_csrf" value={csrf} />
-                            <textarea name="note" rows={2} maxlength={1000} placeholder="A note to them (optional)">
-                              {sponsor.staffNote ?? ""}
-                            </textarea>
-                            <button class="btn primary small" type="submit" name="decision" value="approve">
-                              Approve
-                            </button>{" "}
-                            <button class="btn ghost small" type="submit" name="decision" value="decline">
-                              Decline
-                            </button>
-                          </form>
-                        </details>
-                      ) : null}
-                      {sponsor.status === "approved" ? (
-                        <form method="post" action={`/registrations/sponsors/${sponsor.id}/paid`}>
-                          <input type="hidden" name="_csrf" value={csrf} />
-                          <button class="btn ghost small" type="submit" title="For money taken in person">
-                            Mark paid by hand
-                          </button>
-                        </form>
-                      ) : null}
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
       {canManage && !removed ? (
         <section class="manage">
           <h2>Manage</h2>
@@ -513,9 +380,6 @@ export const RegistrationDetail: FC<{
                   capacity: text(kept, "capacity") ?? (registration.capacity === null ? "" : String(registration.capacity)),
                   shiftId: text(kept, "shiftId") ?? (registration.shiftId === null ? "" : String(registration.shiftId)),
                   open: isDraft(kept) ? text(kept, "open") === "1" : registration.open,
-                  sponsorsOpen: isDraft(kept) ? text(kept, "sponsorsOpen") === "1" : registration.sponsorsOpen,
-                  sponsorMin: text(kept, "sponsorMin") ?? (registration.sponsorMin === null ? "" : String(registration.sponsorMin)),
-                  booths: text(kept, "booths") ?? (registration.booths === null ? "" : String(registration.booths)),
                 }}
                 events={event && !events.some((one) => one.id === event.id) ? [event, ...events] : events}
                 renaming

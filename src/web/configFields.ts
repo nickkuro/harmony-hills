@@ -226,31 +226,17 @@ export const SECTIONS: Section[] = [
       },
       {
         key: "donationChannelId",
-        label: "Donations — incoming",
+        label: "Sales — incoming payments",
         kind: "snowflake",
         picks: "textOrForum",
         hint: "Where payments are announced to staff as they arrive.",
       },
       {
-        key: "donationPanelChannelId",
-        label: "Donations — the panel",
-        kind: "snowflake",
-        picks: "text",
-        hint: "Where the self-service donation panel is posted, with its Donate button. Post it there with /treasury donation-panel.",
-      },
-      {
         key: "ordersChannelId",
-        label: "Partner orders",
+        label: "Wholesale orders",
         kind: "snowflake",
         picks: "text",
-        hint: "Where orders placed on the website's partner portal are posted, and kept up to date as they move along.",
-      },
-      {
-        key: "pantryChannelId",
-        label: "Pantry partners",
-        kind: "snowflake",
-        picks: "text",
-        hint: "Where a business registering interest in hosting a pantry is posted for staff, from the website or Discord. None set, it shows on the dashboard only.",
+        hint: "Where orders placed on the website's wholesale portal are posted, and kept up to date as they move along.",
       },
       {
         key: "changelogChannelId",
@@ -540,7 +526,7 @@ export const SECTIONS: Section[] = [
   {
     slug: "treasury",
     group: "Money and records",
-    title: "Payroll and donations",
+    title: "Payroll and sales",
     blurb: "How pay periods work and when a donation gets flagged.",
     fields: [
       {
@@ -558,26 +544,12 @@ export const SECTIONS: Section[] = [
       },
       {
         key: "donationThreshold",
-        label: "Flag donations at or above",
+        label: "Flag payments at or above",
         kind: "number",
         min: 0,
       },
-      { key: "donationPostAll", label: "Post every donation", kind: "toggle" },
-      { key: "donationWatch", label: "Watch for new donations", kind: "toggle" },
-      {
-        key: "donationFormLimit",
-        label: "Donation form required past (a calendar year)",
-        kind: "number",
-        min: 0,
-        hint: "Giving past this in one year needs the donation form verified and signed.",
-      },
-      {
-        key: "donationFormWarnAt",
-        label: "Reach out with the form at",
-        kind: "number",
-        min: 0,
-        hint: "When a donor's year reaches this, they're sent their form link and staff are told in the donations channel.",
-      },
+      { key: "donationPostAll", label: "Post every payment", kind: "toggle" },
+      { key: "donationWatch", label: "Watch for new payments", kind: "toggle" },
     ],
   },
   {
@@ -658,12 +630,6 @@ export const SECTIONS: Section[] = [
         label: "Take applications on the website",
         kind: "toggle",
         hint: "Off pauses the website alone: Discord keeps taking them. Each track's own open switch applies either way.",
-      },
-      {
-        key: "pantryOpen",
-        label: "Take pantry partner interest",
-        kind: "toggle",
-        hint: "Businesses registering to host a food pantry, on the website's Pantry partners page and the application panel's button. Off closes both.",
       },
       {
         key: "discordInviteUrl",

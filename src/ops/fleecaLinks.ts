@@ -1,12 +1,12 @@
 import { createPaymentLink, isFleecaConfigured, type FleecaPayment } from "../fleeca.js";
-import { bankBusy, noteBankCall } from "../donationPanel.js";
+import { bankBusy, noteBankCall } from "../bankBudget.js";
 
 /**
- * Fleeca links made for one thing each: a runner's entry, a sponsor, a
- * partner's order, a visit to a /pay address.
+ * Fleeca links made for one thing each: an event entry, a wholesale
+ * order, a visit to a /pay address.
  *
  * Every kind keeps its own links in its own table, so a payment is always
- * known to be that thing's and never mistaken for a donation. What they share
+ * known to be that thing's and never counted twice. What they share
  * is here, once: what counts as money taken, handing somebody a link to pay
  * (a recent one again, or a fresh one within the bank's budget), and picking
  * out of the bank's list the links that have newly been paid.

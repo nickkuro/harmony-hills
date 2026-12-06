@@ -195,7 +195,7 @@ const RESERVED = new Set([
   "discipline", "docs", "employment", "farm", "fleeca", "healthz", "incidents", "link", "logs",
   "personnel", "policies", "roster", "settings", "theme", "time", "treasury", "shifts", "meetings",
   "events", "recordings", "site", "site-assets", "characters", "apply", "my-applications", "edit",
-  "favicon.ico", "robots.txt", "changelog", "portal", "orders", "articles", "news", "pantry", "blacklist",
+  "favicon.ico", "robots.txt", "changelog", "portal", "orders", "articles", "news", "blacklist",
 ]);
 
 export function slugProblem(slug: string): string | null {

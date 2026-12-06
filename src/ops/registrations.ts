@@ -4,7 +4,7 @@ import * as registrations from "../db/registrationStore.js";
 import type { Registration, RegistrationEntry, RegistrationFields } from "../db/registrationStore.js";
 import { logAction } from "../audit.js";
 import { isFleecaConfigured, type FleecaPayment } from "../fleeca.js";
-import { parseAmount } from "../donationPanel.js";
+import { parseAmount } from "../bankBudget.js";
 import { linkToPay, newlyPaid, type LinkOutcome } from "./fleecaLinks.js";
 import { formatMoney } from "../treasury.js";
 import { fail, ok, type OpResult } from "./types.js";
@@ -98,12 +98,6 @@ const describe = (fields: RegistrationFields): { name: string; value: string }[]
   { name: "Entry fee", value: formatMoney(fields.fee) },
   { name: "Places", value: fields.capacity === null ? "No limit" : String(fields.capacity) },
   { name: "Open", value: fields.open ? "Yes" : "No" },
-  {
-    name: "Sponsors",
-    value: fields.sponsorsOpen
-      ? `Taken${fields.sponsorMin !== null ? `, from ${formatMoney(fields.sponsorMin)}` : ""}${fields.booths !== null ? `, ${fields.booths} booths` : ""}`
-      : "Not taken",
-  },
   ...(fields.shiftId ? [{ name: "Event", value: store.getShift(fields.shiftId)?.title ?? `#${fields.shiftId}` }] : []),
 ];
 

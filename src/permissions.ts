@@ -23,7 +23,6 @@ export type Feature =
   | "events"
   | "farmtasks"
   | "orders"
-  | "pantry"
   | "policies"
   | "logs"
   | "website"
@@ -40,7 +39,6 @@ export const FEATURES: Feature[] = [
   "events",
   "farmtasks",
   "orders",
-  "pantry",
   "policies",
   "logs",
   "website",
@@ -91,12 +89,8 @@ export const FEATURE_META: Record<Feature, FeatureMeta> = {
     description: "The job catalogue, and calling one out by hand",
   },
   orders: {
-    label: "Partner orders",
-    description: "Partners, the catalogue, and the bulk orders they place on the website",
-  },
-  pantry: {
-    label: "Pantry partners",
-    description: "Businesses hosting a food pantry, and the refills they ask for",
+    label: "Wholesale orders",
+    description: "Wholesale customers, the catalogue, and the bulk orders they place on the website",
   },
   policies: {
     label: "Policies",
@@ -196,14 +190,10 @@ const ACTIONS: Record<Feature, [action: string, label: string, description: stri
     ["manage", "Manage farm jobs", "Edit the catalogue and call jobs out by hand"],
   ],
   orders: [
-    ["view", "See partner orders", "Orders, partners and the catalogue"],
+    ["view", "See wholesale orders", "Orders, wholesale customers and the catalogue"],
     ["handle", "Handle orders", "Accept, quote, ready and deliver orders, and notes to partners"],
     ["payments", "Order payment links", "Charge an order through Fleeca"],
-    ["setup", "Partners and the catalogue", "Add partners, their characters, and what they can order"],
-  ],
-  pantry: [
-    ["view", "See pantry partners", "Businesses who've registered interest, from the website and Discord, and their refills"],
-    ["handle", "Handle pantry partners", "Move them and their refills along, and write them a note, which they're shown"],
+    ["setup", "Customers and the catalogue", "Add wholesale customers, their characters, and what they can order"],
   ],
   policies: [["edit", "Write policies", "Writing and editing the policy library. Everybody can read what's in force"]],
   logs: [["view", "Read the audit log", "Everything done on the dashboard and in Discord"]],

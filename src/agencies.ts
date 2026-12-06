@@ -6,7 +6,7 @@ import { EMPLOYMENT_STATUS_META, type GuildConfig } from "./types.js";
 /**
  * Which hat somebody turned up in.
  *
- * One Discord account can play several characters. Somebody may be a Farmhand
+ * One Discord account can play several characters. Somebody may be a Store Clerk
  * here *and* a SanFire hand, and which one they are on a given day decides
  * whether the work is ours to pay for. A role check alone can't answer that,
  * because both roles sit on the same account at once.
@@ -24,7 +24,7 @@ export interface Identity {
 }
 
 /** Our own staff, which is what a null `asAgency` means everywhere. */
-export const OWN_IDENTITY: Identity = { agency: null, label: "Sustainable Horizons" };
+export const OWN_IDENTITY: Identity = { agency: null, label: "Harmony Hills" };
 
 /** Every agency name configured, in a stable order. */
 export function agencyNames(config: GuildConfig): string[] {
@@ -136,5 +136,5 @@ export function agencyForAttendance(
 
 /** How a sign-up reads once a hat is on it. */
 export function describeIdentity(asAgency: string | null): string {
-  return asAgency ?? "Sustainable Horizons";
+  return asAgency ?? "Harmony Hills";
 }

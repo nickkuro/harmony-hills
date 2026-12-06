@@ -11,15 +11,6 @@ import { BOT_AUTHOR, BOT_VERSION } from "../meta.js";
 import { questionsForTrack } from "../questions.js";
 import { cannedReplyList } from "../cannedReplies.js";
 import { explainKinds } from "../leaves.js";
-import {
-  IF_SOMETHING_LOOKS_WRONG,
-  RATHER_THAN_A_TRANSFER,
-  WHAT_YOU_NEED,
-  WORTH_KNOWING,
-  howItWorks,
-  largeGifts,
-  opening,
-} from "../donationInfo.js";
 import { STATUSES, STATUS_META } from "../types.js";
 
 /**
@@ -50,7 +41,6 @@ export const HELP_TOPICS: HelpTopic[] = [
   { key: "shifts", label: "Shifts", staff: false },
   { key: "farmjobs", label: "Farm jobs", staff: false },
   { key: "incidents", label: "Incident reports", staff: false },
-  { key: "donating", label: "Donating", staff: false },
   { key: "policies", label: "Policies", staff: false },
   { key: "discipline", label: "Discipline", staff: true },
   { key: "meetings", label: "Meetings", staff: true },
@@ -58,7 +48,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   { key: "staff", label: "Reviewing applications", staff: true },
   { key: "personnel", label: "Personnel records", staff: true },
   { key: "treasury", label: "Payroll", staff: true },
-  { key: "donations", label: "Donations", staff: true },
+  { key: "sales", label: "Sales", staff: true },
   { key: "setup", label: "Setting it up", staff: true },
 ];
 
@@ -75,7 +65,7 @@ export async function handleHelpCommand(
   // Only staff can put help in the channel for everyone.
   const ephemeral = !publicly || !staff;
 
-  const embed = buildHelpEmbed(topic, staff, config.organisationName, config.donationFormLimit);
+  const embed = buildHelpEmbed(topic, staff, config.organisationName);
 
   await interaction.reply({
     embeds: [embed],
@@ -101,10 +91,8 @@ export function buildHelpEmbed(
   topic: string,
   staff: boolean,
   organisation: string,
-  /** Where the donation form becomes required, from the server's settings. */
-  formLimit = 50_000,
 ): EmbedBuilder {
-  return buildTopicEmbed(topic, staff, organisation, formLimit);
+  return buildTopicEmbed(topic, staff, organisation);
 }
 
 /**
@@ -135,7 +123,6 @@ function buildTopicEmbed(
   topic: string,
   staff: boolean,
   organisation: string,
-  formLimit: number,
 ): EmbedBuilder {
   const embed = new TopicEmbed().setColor(0x1abc9c);
 
@@ -584,7 +571,7 @@ function buildTopicEmbed(
             "**Saying it is done.** Set a channel with `/appconfig channels payroll:` and settling a run posts there: the period, how many were paid and the total, with a link to the run. Never who got what — that stays on their own record. Nothing is posted where no channel is set, and a run where every Fleeca transfer failed is still a draft, so it says nothing.",
             "",
             "**The budget** *(dashboard)*",
-            "Treasury → Budget puts the period on one page: donations in, wages and receipts out, and a bar per category against what it was planned to cost. Anything that isn't wages is written down there, or with `/treasury expense amount: category: for:`. Taking one back off is management only. Staff's reimbursement requests are approved and paid under Treasury → Reimbursements, and land on the budget when paid.",
+            "Treasury → Budget puts the period on one page: sales in, wages and receipts out, and a bar per category against what it was planned to cost. Anything that isn't wages is written down there, or with `/treasury expense amount: category: for:`. Taking one back off is management only. Staff's reimbursement requests are approved and paid under Treasury → Reimbursements, and land on the budget when paid.",
             "",
             "**One-off payments**",
             "`/treasury send amount: [user:] [routing:] [reason:]` pays a single person outside payroll: a bonus, an expense, a supplier. It shows the amount, recipient and your balance before and after, then waits for you to confirm; the confirmation is single-use and expires after five minutes.",
@@ -608,81 +595,36 @@ function buildTopicEmbed(
           ].join("\n"),
         );
 
-    // Written for the donor, so it's the one money topic anybody can read.
-    case "donating": {
-      /*
-       * Composed from `donationInfo` rather than written out here, because the
-       * donation panel says the same things to the same people — and two
-       * copies of "we will never ask for your password" is one copy that can
-       * rot. This surface takes the lot, including the tax form; the panel
-       * takes the short half.
-       */
-      const lines = [
-        opening(organisation),
-        "",
-        ...howItWorks(false),
-        "",
-        ...WHAT_YOU_NEED,
-        "",
-        ...WORTH_KNOWING,
-        "",
-        RATHER_THAN_A_TRANSFER,
-        "",
-        ...largeGifts(organisation, formLimit),
-        "",
-        IF_SOMETHING_LOOKS_WRONG,
-      ];
-
-      if (staff) {
-        lines.push(
-          "",
-          "**For staff:** `/treasury donation-panel` posts the self-service panel, and `/treasury donation-link amount:` makes a one-off link by hand. `/help topic:Donations` covers the rest.",
-        );
-      }
-
-      return embed
-        .setTitle(`Donating to ${organisation}`)
-        .setDescription(lines.join("\n"));
-    }
-
-    case "donations":
+    case "sales":
       if (!staff) return notForYou(embed);
       return embed
-        .setTitle("Donations")
+        .setTitle("Sales")
         .setDescription(
           [
-            "Money coming in is watched once a minute. Anything at or above the threshold is posted with a ping and a **Mark reviewed** button, so a large or unexpected donation gets looked at rather than sitting in the account unnoticed.",
+            "Money coming in is watched once a minute. Anything at or above the threshold is posted with a ping and a **Mark reviewed** button, so a large or unexpected payment gets looked at rather than sitting in the account unnoticed.",
             "",
             "**Setting it up**",
             "```",
-            "/appconfig donations channel:#donations threshold:10000 watch:true",
-            "/appconfig role-add target:Ping for flagged donations role:@Board",
+            "/appconfig donations channel:#sales threshold:10000 watch:true",
+            "/appconfig role-add target:Ping for flagged donations role:@Management",
             "```",
             "A forum channel opens a thread per payment, which gives you somewhere to discuss it. A text channel just posts the alert.",
             "",
             "`post-all:true` posts every payment, not only the flagged ones. `watch:false` stops the checking without losing any history.",
             "",
             "**Looking at them**",
-            "`/treasury donations [flagged:] [days:]` — what has come in, with the total.",
+            "`/treasury sales [flagged:] [days:]` — what has come in, with the total.",
             "",
             "**⚠️ What can and can't be seen**",
-            "The bank only reports payments made through a **payment link**. Money wired straight to the charity's routing number is invisible. There's no endpoint that lists incoming transfers, so nothing can be flagged for it.",
+            "The bank only reports payments made through a **payment link**. Money wired straight to the market's routing number is invisible. There's no endpoint that lists incoming transfers, so nothing can be flagged for it.",
             "",
-            "So for a donation to be tracked, take it with a link:",
-            "`/treasury donation-link amount: [description:] [sandbox:]`",
+            "So for a sale to be tracked, take it with a link:",
+            "`/treasury payment-link amount: [description:] [sandbox:]`",
             "",
-            "Links are **live** unless you ask otherwise, because nearly every one is made for a real donor. `sandbox:true` gives a test link instead: it completes instantly, moves no money, and is never announced, flagged or counted.",
-            "",
-            "**The self-service panel**",
-            "`/treasury donation-panel [channel:]` posts a panel anyone can see, with a **Donate** button that asks how much and hands back a live link for that amount — only to the person who pressed it. It saves a donor waiting for one of us to be awake, and it means fewer unlabelled transfers to chase.",
-            "Set the channel once under **Channels → Donations — the panel** and the command needs no argument. Posting again moves the panel rather than leaving two. Links from it are always live, like the command's own default — a sandbox link handed to a real donor would take nothing.",
-            "One person may make a link every 20 seconds, and the server 8 a minute, so the button cannot exhaust the bank's rate limit and stop the watcher above from seeing payments land.",
+            "Links are **live** unless you ask otherwise, because nearly every one is made for a real customer. `sandbox:true` gives a test link instead: it completes instantly, moves no money, and is never announced, flagged or counted.",
+            "Wholesale orders, the website's pay links and event entries make their own links, and are settled on their own pages rather than counted here twice.",
             "",
             "The first check after switching this on records everything already in the account **without announcing each one**. You get a single summary instead of a wall. Individual alerts start from the next payment in.",
-            "",
-            "**Donors over the donation form limit**",
-            "Past a set amount in a calendar year we have to verify the funds and get the donor's donation form completed and signed. Each payment link remembers who it was for, so the bot adds every donor's year up as payments land. When a donor reaches the \"reach out\" amount it makes their form — a private link to a page on the website — DMs it to them where their Discord account is known, and posts in the donations channel either way.",
-            "They fill it in on the website; you're told in the donations channel. Reach out, have it signed, then mark it signed on the dashboard under **Donations → Donation forms**, where you can also make a form link for anybody by hand. Both amounts are in **Settings → Payroll and donations**.",
           ].join("\n"),
         );
 
@@ -732,9 +674,6 @@ function buildTopicEmbed(
         "**Reporting something**",
         "Anyone can file an incident report with `/incident report`. `/help topic:Incident reports` explains what happens next.",
         "",
-        "**Donating**",
-        "Ask any member of staff for a donation link. `/help topic:Donating` walks through it.",
-        "",
         "**Policies**",
         "How the place is run, written down and readable by everyone on the dashboard. `/help topic:Policies` explains them.",
       ];
@@ -749,7 +688,7 @@ function buildTopicEmbed(
           "`/help topic:Meetings` — scheduling and minuting",
           "`/help topic:Events` — charity events, and how they are paid",
           "`/help topic:Payroll` — salaries, payment runs, the banking CSV",
-          "`/help topic:Donations` — watching for money coming in",
+          "`/help topic:Sales` — watching for money coming in",
           "`/help topic:Setting it up` — configuration",
         );
       }

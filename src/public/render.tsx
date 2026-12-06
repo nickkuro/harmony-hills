@@ -1,8 +1,5 @@
 import type { FC } from "hono/jsx";
-import * as store from "../db/store.js";
-import { PantryForm, PantrySent, currentFor } from "./pantry.js";
 import { REGISTER_ANCHOR, RegistrationPanel } from "./registrations.js";
-import { SPONSOR_ANCHOR, SponsorPanel } from "./sponsors.js";
 import { NewsCards, moreNewsThan } from "./news.js";
 import { assetSrc, type SiteAssetRow, type SitePageRow } from "../db/siteStore.js";
 import { renderDiscordMarkdown } from "../web/markdown.js";
@@ -11,8 +8,7 @@ import { At } from "./times.js";
 import { formatDuration } from "../shiftTime.js";
 import { publicStart, shiftEnd } from "../types.js";
 import { getEventInterest } from "../db/store.js";
-import { PANTRY_LINK, PANTRY_PROVIDERS_SLUG, readFrame, type Block, type LinkButton } from "./blocks.js";
-import { listActivePantries } from "../db/pantryStore.js";
+import { readFrame, type Block, type LinkButton } from "./blocks.js";
 import {
   leaders,
   liveFigure,
@@ -50,8 +46,6 @@ export interface RenderContext {
     /** The character they've chosen, for forms that are filled in as one. */
     character?: { id: number; name: string } | null;
   } | null;
-  /** Whether the bank is set up to make payment links. */
-  donations?: boolean;
   /** The organisation's name, for wording that names it. */
   organisation?: string;
 }
@@ -573,78 +567,6 @@ const Interest: FC<{ ctx: RenderContext; shiftId: number }> = ({ ctx, shiftId })
   );
 };
 
-/** Quick-pick amounts, from "1000, 5000" to numbers. */
-function amountsOf(raw: string): number[] {
-  return raw
-    .split(/[,\s]+/)
-    .map((part) => Number(part.replace(/[^0-9]/g, "")))
-    .filter((value) => Number.isInteger(value) && value > 0)
-    .slice(0, 6);
-}
-
-/** Say how much, and go to the bank. */
-const Donate: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
-  const amounts = amountsOf(str(block.amounts));
-  const organisation = ctx.organisation ?? "";
-  // The two boxes of wording, whichever have anything in them.
-  const boxes = [str(block.needs), str(block.more)]
-    .map((text) => text.split("{organisation}").join(organisation).trim())
-    .filter(Boolean);
-  const form = !ctx.donations ? (
-    <p class="muted">Giving online isn't set up just yet. Any member of staff can make you a payment link in the meantime.</p>
-  ) : ctx.editing ? (
-    <p class="muted small">Visitors who are signed in see an amount box and a button here.</p>
-  ) : ctx.visitor ? (
-    <form method="post" action="/donate/link" class="donate-form">
-      <input type="hidden" name="_csrf" value={ctx.visitor.csrf} />
-      <input type="hidden" name="next" value={hereOf(ctx)} />
-      <label for="donate-amount">How much would you like to give?</label>
-      <div class="donate-row">
-        <input id="donate-amount" name="amount" type="text" inputmode="numeric" placeholder="5000" list="donate-amounts" required />
-        <button class="btn primary" type="submit">
-          Go to the payment page
-        </button>
-      </div>
-      {amounts.length > 0 ? (
-        <>
-          <datalist id="donate-amounts">
-            {amounts.map((amount) => (
-              <option value={String(amount)} />
-            ))}
-          </datalist>
-          <div class="quick">
-            {amounts.map((amount) => (
-              <button class="btn small ghost" type="submit" name="amount" value={String(amount)} formnovalidate>
-                ${amount.toLocaleString("en-US")}
-              </button>
-            ))}
-          </div>
-        </>
-      ) : null}
-      <p class="muted small">It reaches us marked with the name of the character you're signed in as.</p>
-    </form>
-  ) : (
-    <a class="btn gtaw" href={`/auth/login?for=site&next=${encodeURIComponent(hereOf(ctx))}`}>
-      <span class="pip">GW</span> Sign in with GTA:World to give
-    </a>
-  );
-
-  return (
-    <Band block={block}>
-      <Heading ctx={ctx} block={block} />
-      <Markdown text={str(block.intro)} class="prose muted" />
-      <div class="card donate-card">{form}</div>
-      {boxes.length > 0 ? (
-        <div class={`grid ${boxes.length === 2 ? "cards-2" : ""} donate-info`}>
-          {boxes.map((text) => (
-            <Markdown text={text} class="prose card" />
-          ))}
-        </div>
-      ) : null}
-    </Band>
-  );
-};
-
 /** The latest news articles. */
 const News: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
   const limit = num(block.limit);
@@ -666,112 +588,6 @@ const News: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
   );
 };
 
-/**
- * The food pantries open now: every pantry partner marked Partner on the
- * dashboard, read as the page is drawn, so one appears the moment it's
- * accepted and goes when it's moved on.
- */
-const Pantries: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
-  const pantries = listActivePantries(ctx.guildId);
-  return (
-    <Band block={block}>
-      <Heading ctx={ctx} block={block} />
-      <Markdown text={str(block.intro)} class="prose muted" />
-      {pantries.length === 0 ? (
-        <div class="card empty">
-          <Markdown text={str(block.empty)} class="prose" />
-        </div>
-      ) : (
-        <div class={`grid cards-${Math.min(3, Math.max(2, pantries.length))} pantries`}>
-          {pantries.map((pantry) => (
-            <article class="card pantry-card">
-              <div class="meta">
-                <span class="tag ok">Active</span>
-              </div>
-              <h3>{pantry.business}</h3>
-              {pantry.listingAddress || pantry.listingHours ? (
-                <dl class="pantry-facts">
-                  {pantry.listingAddress ? (
-                    <>
-                      <dt>Where</dt>
-                      <dd>{pantry.listingAddress}</dd>
-                    </>
-                  ) : null}
-                  {pantry.listingHours ? (
-                    <>
-                      <dt>When</dt>
-                      <dd>{pantry.listingHours}</dd>
-                    </>
-                  ) : null}
-                </dl>
-              ) : ctx.editing ? (
-                <p class="muted small">No address yet: add it on the dashboard, under Pantry partners.</p>
-              ) : null}
-            </article>
-          ))}
-        </div>
-      )}
-    </Band>
-  );
-};
-
-/** A line and a button to the Pantry providers page, with how many are open on it. */
-const PantryLink: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
-  const open = listActivePantries(ctx.guildId).length;
-  return (
-    <Band block={block} class="pantry-link">
-      <div class="pantry-cta">
-        <div>
-          <h2 {...mark(ctx, block, "heading")}>{str(block.heading)}</h2>
-          {str(block.body) || ctx.editing ? <p {...mark(ctx, block, "body")}>{str(block.body)}</p> : null}
-        </div>
-        <a class="btn primary" href={`/${PANTRY_PROVIDERS_SLUG}`}>
-          {str(block.label) || PANTRY_LINK.label}
-          {open > 0 ? <span class="btn-count">{open} open</span> : null}
-        </a>
-      </div>
-    </Band>
-  );
-};
-
-/** Businesses registering to host a pantry: the form, or where theirs has got to. */
-const Pantry: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
-  const here = hereOf(ctx);
-  const character = ctx.visitor?.character ?? null;
-  const sent = character ? currentFor(ctx.guildId, character.id) : null;
-  const body = ctx.editing ? (
-    <p class="muted small">Visitors who are signed in see the form here: name, business name, foot traffic and their staff contacts.</p>
-  ) : store.getConfig(ctx.guildId).pantryOpen !== 1 && !sent ? (
-    <p class="muted">We aren't taking on new pantry partners at the moment. Do check back.</p>
-  ) : !ctx.visitor ? (
-    <a class="btn gtaw" href={`/auth/login?for=site&next=${encodeURIComponent(here)}`}>
-      <span class="pip">GW</span> Sign in with GTA:World to register
-    </a>
-  ) : !character ? (
-    <a class="btn" href={`/characters?next=${encodeURIComponent(here)}`}>
-      Choose which character is registering
-    </a>
-  ) : sent ? (
-    <PantrySent interest={sent} />
-  ) : (
-    <PantryForm csrf={ctx.visitor.csrf} next={here} values={{ name: character.name }} />
-  );
-  const aside = str(block.aside);
-
-  return (
-    <Band block={block}>
-      <div id="pantry">
-        <Heading ctx={ctx} block={block} />
-        <Markdown text={str(block.intro)} class="prose muted" />
-        <div class={aside ? "grid cards-2 pantry-grid" : ""}>
-          <div class="card">{body}</div>
-          {aside ? <Markdown text={aside} class="prose card" /> : null}
-        </div>
-      </div>
-    </Band>
-  );
-};
-
 /** A paid sign-up: its fee and places, and the form, or where their entry stands. */
 const Registration: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
   const aside = str(block.aside);
@@ -780,34 +596,9 @@ const Registration: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) 
       <div id={REGISTER_ANCHOR}>
         <Heading ctx={ctx} block={block} />
         <Markdown text={str(block.intro)} class="prose muted" />
-        <div class={aside ? "grid cards-2 pantry-grid" : ""}>
+        <div class={aside ? "grid cards-2 form-grid" : ""}>
           <div class="card">
             <RegistrationPanel
-              guildId={ctx.guildId}
-              slug={str(block.registration).trim().toLowerCase()}
-              here={hereOf(ctx)}
-              viewer={ctx.visitor ? { csrf: ctx.visitor.csrf, character: ctx.visitor.character ?? null } : null}
-              editing={ctx.editing}
-            />
-          </div>
-          {aside ? <Markdown text={aside} class="prose card" /> : null}
-        </div>
-      </div>
-    </Band>
-  );
-};
-
-/** Sponsoring a registration: the application, where it stands, and thanks to those who have. */
-const SponsorSection: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
-  const aside = str(block.aside);
-  return (
-    <Band block={block}>
-      <div id={SPONSOR_ANCHOR}>
-        <Heading ctx={ctx} block={block} />
-        <Markdown text={str(block.intro)} class="prose muted" />
-        <div class={aside ? "grid cards-2 pantry-grid" : ""}>
-          <div class="card">
-            <SponsorPanel
               guildId={ctx.guildId}
               slug={str(block.registration).trim().toLowerCase()}
               here={hereOf(ctx)}
@@ -904,18 +695,8 @@ export const RenderBlock: FC<{ ctx: RenderContext; block: Block; filter?: string
       return <Leadership ctx={ctx} block={block} />;
     case "position":
       return <PositionFacts ctx={ctx} block={block} />;
-    case "donate":
-      return <Donate ctx={ctx} block={block} />;
-    case "pantry":
-      return <Pantry ctx={ctx} block={block} />;
-    case "pantries":
-      return <Pantries ctx={ctx} block={block} />;
     case "registration":
       return <Registration ctx={ctx} block={block} />;
-    case "sponsor":
-      return <SponsorSection ctx={ctx} block={block} />;
-    case "pantryLink":
-      return <PantryLink ctx={ctx} block={block} />;
     case "news":
       return <News ctx={ctx} block={block} />;
   }

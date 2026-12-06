@@ -2,7 +2,7 @@ import { getDatabase } from "./schema.js";
 
 /**
  * Reimbursements: money an employee spent for the charity, out of their own
- * pocket, and is asking to have back. Canned goods for a pantry run, fuel for
+ * pocket, and is asking to have back. Supplies for the stalls, fuel for
  * a delivery.
  */
 

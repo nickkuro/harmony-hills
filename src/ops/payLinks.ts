@@ -4,7 +4,7 @@ import * as payLinks from "../db/payLinkStore.js";
 import type { PayLink, PayLinkFields } from "../db/payLinkStore.js";
 import { logAction } from "../audit.js";
 import { createPaymentLink, isFleecaConfigured, type FleecaPayment } from "../fleeca.js";
-import { bankBusy, noteBankCall, parseAmount } from "../donationPanel.js";
+import { bankBusy, noteBankCall, parseAmount } from "../bankBudget.js";
 import { formatMoney } from "../treasury.js";
 import { newlyPaid } from "./fleecaLinks.js";
 import { fail, ok, type OpResult } from "./types.js";

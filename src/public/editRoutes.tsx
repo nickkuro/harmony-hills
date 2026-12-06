@@ -160,7 +160,7 @@ export function registerEditor(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
     if (!page) return c.redirect("/site/pages");
 
     const blocks = siteOps.workingBlocks(page);
-    const ctx: RenderContext = { guildId, page, editing: true, assets: kit.assetsFor(blocks), signedIn: false, donations: true, organisation: store.getConfig(guildId).organisationName };
+    const ctx: RenderContext = { guildId, page, editing: true, assets: kit.assetsFor(blocks), signedIn: false, organisation: store.getConfig(guildId).organisationName };
     const names = page.draftBy ? await namesFor(client.guilds.cache.get(guildId) ?? null, [page.draftBy]) : new Map();
 
     return kit.frame(
@@ -186,7 +186,7 @@ export function registerEditor(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
     if (!page) return c.redirect("/site/pages");
 
     const blocks = siteOps.workingBlocks(page);
-    const ctx: RenderContext = { guildId, page, editing: false, assets: kit.assetsFor(blocks), signedIn: false, donations: true, organisation: store.getConfig(guildId).organisationName };
+    const ctx: RenderContext = { guildId, page, editing: false, assets: kit.assetsFor(blocks), signedIn: false, organisation: store.getConfig(guildId).organisationName };
     return kit.frame(
       c,
       { title: page.title, path: pageUrl(page), staff: true, user: null, noindex: true, editBar: <PreviewBar page={page} />, styles: EDITOR_CSS },

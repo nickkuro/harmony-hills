@@ -8,7 +8,6 @@ import * as store from "./db/store.js";
 import * as publicStore from "./db/publicStore.js";
 import { deployCommands } from "./deployCommands.js";
 import { routeInteraction } from "./interactions.js";
-import { handlePantryMessage } from "./pantry.js";
 import {
   handleAnswerMessage,
   handleEditedMessage,
@@ -171,11 +170,7 @@ client.on(Events.InteractionCreate, (interaction) => {
 });
 
 client.on(Events.MessageCreate, (message) => {
-  // A pantry partner's thread first: it isn't an application, so the
-  // application handler has nothing to say about it.
-  void handlePantryMessage(message)
-    .then((handled) => (handled ? undefined : handleAnswerMessage(message)))
-    .catch((error: unknown) => {
+  void handleAnswerMessage(message).catch((error: unknown) => {
       console.error("[message] failed to handle answer", error);
     });
 });

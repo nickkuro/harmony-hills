@@ -13,7 +13,7 @@ import { fail, ok, type OpResult } from "./types.js";
 
 /**
  * Reimbursements: an employee bought something for the charity with their own
- * money (canned goods for a pantry run, fuel for a delivery) and asks for it
+ * money (seed and supplies for the stalls, fuel for a delivery) and asks for it
  * back.
  *
  * Three steps, each with its own permission at the surface: anyone on staff

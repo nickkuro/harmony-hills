@@ -15,7 +15,6 @@ import {
 } from "discord.js";
 import { VOLUNTEER_POSTING, type GuildConfig, type Track } from "./types.js";
 import { paidPositions } from "./positions.js";
-import { PANTRY_START } from "./pantry.js";
 
 /** Custom id prefix for the two panel buttons. */
 export const PANEL_START_PREFIX = "app:start";
@@ -125,31 +124,6 @@ export function buildPanel(config: GuildConfig): ContainerBuilder {
       );
     }
   }
-
-  // --- Pantry partners ----------------------------------------------------
-  // Not a job, but businesses ask here too: the same button, the same thread.
-  container.addSeparatorComponents(
-    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large),
-  );
-  container.addSectionComponents(
-    new SectionBuilder()
-      .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          [
-            "## Pantry Partners",
-            statusLine("Pantry partnerships", config.pantryOpen === 1),
-            "Run a business with steady foot traffic? Host a food pantry: **we deliver the food**, and your staff are on hand when we do.",
-          ].join("\n"),
-        ),
-      )
-      .setButtonAccessory(
-        new ButtonBuilder()
-          .setCustomId(PANTRY_START)
-          .setLabel("Become a pantry partner")
-          .setEmoji("🥫")
-          .setStyle(config.pantryOpen === 1 ? ButtonStyle.Success : ButtonStyle.Secondary),
-      ),
-  );
 
   // --- OOC requirements ----------------------------------------------------
   const ooc = joinSections(

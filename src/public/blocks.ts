@@ -1,12 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { readFrame, type PhotoFrame } from "../photoFrame.js";
-import {
-  IF_SOMETHING_LOOKS_WRONG,
-  RATHER_THAN_A_TRANSFER,
-  WHAT_YOU_NEED,
-  WORTH_KNOWING,
-  largeGifts,
-} from "../donationInfo.js";
 
 /**
  * What a page on the public website is made of.
@@ -37,40 +30,11 @@ export const BLOCK_TYPES = [
   "events",
   "leadership",
   "position",
-  "donate",
-  "pantry",
-  "pantries",
-  "pantryLink",
   "news",
   "registration",
-  "sponsor",
 ] as const;
 
 export type BlockType = (typeof BLOCK_TYPES)[number];
-
-/**
- * The Donate section's starting wording: the same words the Discord donation
- * panel and `/help topic:Donating` use. Once on a page they belong to the page,
- * and editing them there changes the website alone.
- */
-export const DONATE_WORDING = {
-  needs: [...WHAT_YOU_NEED, "", ...WORTH_KNOWING].join("\n"),
-  more: [RATHER_THAN_A_TRANSFER, "", ...largeGifts("{organisation}"), "", IF_SOMETHING_LOOKS_WRONG].join("\n"),
-};
-
-/** The Pantry providers page: fixed, so its address never changes under the button. */
-export const PANTRY_PROVIDERS_SLUG = "pantry-providers";
-
-/** What the Pantry providers list says before there are any. */
-export const PANTRIES_EMPTY =
-  "There aren't any open just yet. Check back soon.\n\nRun a business? [Host a pantry with us.](/pantry-partners)";
-
-/** The Pantry providers button's starting words, also put on the home page. */
-export const PANTRY_LINK = {
-  heading: "Need food?",
-  body: "Our food pantries are free, for anybody who needs them, no questions asked.",
-  label: "Find a food pantry",
-};
 
 export function isBlockType(value: string): value is BlockType {
   return (BLOCK_TYPES as readonly string[]).includes(value);
@@ -284,7 +248,7 @@ export const BLOCK_META: Record<BlockType, BlockTypeMeta> = {
   },
   cta: {
     label: "Call to action",
-    blurb: "The dark band with one line and one button — donate, apply, get in touch.",
+    blurb: "The dark band with one line and one button — visit, apply, get in touch.",
     live: false,
     fields: [
       { key: "heading", label: "Headline", kind: "text", max: 120 },
@@ -349,38 +313,6 @@ export const BLOCK_META: Record<BlockType, BlockTypeMeta> = {
       { key: "body", label: "Next to the button", kind: "textarea", max: 400 },
     ],
   },
-  donate: {
-    label: "Donate",
-    blurb: "Somebody signed in says how much and goes straight to the bank's payment page.",
-    live: true,
-    fields: [
-      EYEBROW,
-      HEADING,
-      { key: "intro", label: "Introduction", kind: "markdown", max: 1500 },
-      {
-        key: "amounts",
-        label: "Suggested amounts",
-        kind: "text",
-        max: 120,
-        hint: "Whole dollars, separated by commas, like 1000, 5000, 25000. Offered as quick picks; any amount still works.",
-      },
-      {
-        key: "needs",
-        label: "Left-hand box",
-        kind: "markdown",
-        max: 4000,
-        hint: "Starts with what a donor needs and what's worth knowing. Write whatever suits; leave it empty to leave the box out.",
-      },
-      {
-        key: "more",
-        label: "Right-hand box",
-        kind: "markdown",
-        max: 4000,
-        hint: "Starts with giving another way and the rules on large gifts. {organisation} becomes the charity's name. Leave it empty to leave the box out.",
-      },
-      TINT,
-    ],
-  },
   news: {
     label: "News",
     blurb: "The latest news articles, written on the dashboard under Administration → News.",
@@ -393,27 +325,9 @@ export const BLOCK_META: Record<BlockType, BlockTypeMeta> = {
       TINT,
     ],
   },
-  pantry: {
-    label: "Pantry partners form",
-    blurb: "Businesses register interest in hosting a food pantry: name, business, foot traffic and their staff contacts.",
-    live: true,
-    fields: [
-      EYEBROW,
-      HEADING,
-      { key: "intro", label: "Introduction", kind: "markdown", max: 1500 },
-      {
-        key: "aside",
-        label: "Beside the form",
-        kind: "markdown",
-        max: 2000,
-        hint: "What happens next, what you ask of them, anything worth knowing. Leave it empty to leave the box out.",
-      },
-      TINT,
-    ],
-  },
   registration: {
     label: "Registration form",
-    blurb: "A paid sign-up, like a 5K run: the entry fee, places left, and the form that sends them to pay.",
+    blurb: "A paid sign-up, like a market event or a workshop: the entry fee, places left, and the form that sends them to pay.",
     live: true,
     fields: [
       EYEBROW,
@@ -424,7 +338,7 @@ export const BLOCK_META: Record<BlockType, BlockTypeMeta> = {
         label: "Which registration",
         kind: "text",
         max: 40,
-        hint: "Its short name, like 5k, from Scheduling → Registrations on the dashboard.",
+        hint: "Its short name, like harvest-fair, from Scheduling → Registrations on the dashboard.",
       },
       {
         key: "aside",
@@ -432,66 +346,6 @@ export const BLOCK_META: Record<BlockType, BlockTypeMeta> = {
         kind: "markdown",
         max: 2000,
         hint: "What's included, the rules, anything worth knowing. Leave it empty to leave the box out.",
-      },
-      TINT,
-    ],
-  },
-  sponsor: {
-    label: "Sponsor form",
-    blurb: "Businesses ask to sponsor a registration, like the 5K, and get a booth: you approve them, then they pay here.",
-    live: true,
-    fields: [
-      EYEBROW,
-      HEADING,
-      { key: "intro", label: "Introduction", kind: "markdown", max: 1500 },
-      {
-        key: "registration",
-        label: "Which registration",
-        kind: "text",
-        max: 40,
-        hint: "The short name of what's being sponsored, like 5k, from Scheduling → Registrations on the dashboard.",
-      },
-      {
-        key: "aside",
-        label: "Beside the form",
-        kind: "markdown",
-        max: 2000,
-        hint: "What a sponsor gets: the booth, a mention, anything else. Leave it empty to leave the box out.",
-      },
-      TINT,
-    ],
-  },
-  pantries: {
-    label: "Pantry providers",
-    blurb: "The food pantries open now: every pantry partner marked Partner, with where to find it.",
-    live: true,
-    fields: [
-      EYEBROW,
-      HEADING,
-      { key: "intro", label: "Introduction", kind: "markdown", max: 1200 },
-      {
-        key: "empty",
-        label: "When there are none yet",
-        kind: "markdown",
-        max: 600,
-        hint: "Shown instead of the list until the first pantry partner is accepted.",
-      },
-      TINT,
-    ],
-  },
-  pantryLink: {
-    label: "Pantry providers button",
-    blurb: "A line and a button to the Pantry providers page, showing how many pantries are open.",
-    live: true,
-    fields: [
-      { key: "heading", label: "Headline", kind: "text", max: 120 },
-      { key: "body", label: "Line underneath", kind: "textarea", max: 300 },
-      {
-        key: "label",
-        label: "Button words",
-        kind: "text",
-        max: 40,
-        hint: "How many pantries are open is added to the button by itself.",
       },
       TINT,
     ],
@@ -611,16 +465,6 @@ export function readBlock(raw: unknown): Block | null {
   }
   readFrames(BLOCK_META[type].fields, source, block);
 
-  /*
-   * A Donate section from before its two boxes could be written in. Where it
-   * showed the standard wording, that wording becomes its starting text, so
-   * the page reads exactly as it did and the words are now there to edit.
-   * One saved since has both keys, even empty, and is left as it is.
-   */
-  if (type === "donate" && source.needs === undefined && source.more === undefined && source.details !== false) {
-    block.needs = DONATE_WORDING.needs;
-    block.more = DONATE_WORDING.more;
-  }
   return block;
 }
 
@@ -671,13 +515,8 @@ export function blankBlock(type: BlockType): Block {
     events: { eyebrow: "What's on", heading: "Coming up", limit: 0 },
     leadership: { eyebrow: "Who we are", heading: "Leadership" },
     position: { heading: "Interested?", body: "Sign in with GTA:World and choose which character is applying." },
-    donate: { eyebrow: "Give", heading: "Make a donation", amounts: "1000, 5000, 25000" },
-    pantry: { eyebrow: "Get involved", heading: "Register your interest" },
-    pantries: { eyebrow: "Food pantries", heading: "Where to find one", empty: PANTRIES_EMPTY },
-    pantryLink: PANTRY_LINK,
     news: { eyebrow: "News", heading: "The latest from us", limit: 3 },
     registration: { eyebrow: "Sign up", heading: "Enter now" },
-    sponsor: { eyebrow: "Sponsors", heading: "Sponsor it" },
   };
   return readBlock({ type, ...(starts[type] ?? {}) })!;
 }

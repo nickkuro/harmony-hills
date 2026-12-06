@@ -4,7 +4,6 @@ import {
   AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
-  ChannelType,
   EmbedBuilder,
   MessageFlags,
   type ButtonInteraction,
@@ -22,7 +21,6 @@ import {
 } from "../treasury.js";
 import * as treasuryOps from "../ops/treasury.js";
 import { recordExpense } from "../ops/budget.js";
-import { postDonationPanel } from "../panelManager.js";
 import {
   createPaymentLink,
   getBalance,
@@ -131,14 +129,11 @@ export async function handleTreasuryCommand(
     case "runs":
       await listRuns(interaction);
       return;
-    case "donations":
+    case "sales":
       await listDonations(interaction);
       return;
-    case "donation-link":
+    case "payment-link":
       await createDonationLink(interaction);
-      return;
-    case "donation-panel":
-      await postDonationPanelCommand(interaction);
       return;
     case "salary":
       await setSalary(interaction);
@@ -738,69 +733,6 @@ async function listDonations(
  * like this — a direct bank transfer to the routing number is invisible to the
  * API, so donations that need tracking have to be taken this way.
  */
-/**
- * Posts the self-service donation panel.
- *
- * Same shape as `/application panel`: a channel argument, falling back to the
- * one already configured, and posting again moves the panel rather than
- * leaving two of them live.
- */
-async function postDonationPanelCommand(
-  interaction: ChatInputCommandInteraction<"cached">,
-): Promise<void> {
-  const config = store.getConfig(interaction.guildId);
-  const channel =
-    interaction.options.getChannel("channel") ??
-    (config.donationPanelChannelId
-      ? await interaction.client.channels
-          .fetch(config.donationPanelChannelId)
-          .catch(() => null)
-      : null);
-
-  if (!channel || channel.type !== ChannelType.GuildText) {
-    await interaction.reply({
-      content:
-        "Pick a text channel to post the panel in, or set one first in the dashboard settings under Channels.",
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
-  }
-
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-  try {
-    await postDonationPanel(interaction.client, interaction.guildId, channel.id);
-  } catch (error) {
-    console.error("[treasury] failed to post the donation panel", error);
-    await interaction.editReply({
-      content:
-        "I couldn't post it there. Check I can view and send messages in that channel.",
-    });
-    return;
-  }
-
-  logAction(interaction.client, {
-    guildId: interaction.guildId,
-    actorId: interaction.user.id,
-    action: "donation.panel",
-    summary: "Posted the donation panel",
-    level: "minor",
-    link: `<#${channel.id}>`,
-  });
-
-  await interaction.editReply({
-    content: [
-      `Donation panel posted in <#${channel.id}>.`,
-      // Worth saying here rather than leaving them to find out when the first
-      // person presses it: the button is useless without a key, and the panel
-      // posts perfectly happily either way.
-      isFleecaConfigured()
-        ? "Anyone can press **Donate**, name an amount, and get a live payment link for it."
-        : "⚠️ **No Fleeca API key is set**, so the button can't make links yet. Set `FLEECA_API_KEY` from the Merchant Center.",
-    ].join("\n"),
-  });
-}
-
 async function createDonationLink(
   interaction: ChatInputCommandInteraction<"cached">,
 ): Promise<void> {

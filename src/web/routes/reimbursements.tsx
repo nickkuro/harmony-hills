@@ -49,7 +49,7 @@ export const YourReimbursements: FC<{
     <>
       <h2>Reimbursements</h2>
       <p class="muted">
-        Spent your own money on something for us, like groceries for a pantry run or fuel for a delivery? Ask for it
+        Spent your own money on something for us, like supplies for the stalls or fuel for a delivery? Ask for it
         back here. Once it's approved it's paid to the routing number on your file, and you're told by DM.
       </p>
       {requests.length === 0 ? (
@@ -112,7 +112,7 @@ export const YourReimbursements: FC<{
                   maxlength={300}
                   required
                   value={was("description")}
-                  placeholder="Canned goods for Saturday's pantry run"
+                  placeholder="Price labels and paper bags for Saturday's market"
                 />
               </label>
               <label>

@@ -24,17 +24,12 @@ import { registerEditor } from "./editRoutes.js";
 import { registerAccount } from "./account.js";
 import { registerApply } from "./apply.js";
 import { registerActions } from "./actions.js";
-import { registerDonationForm } from "./donationForm.js";
 import { registerMail, visitorUnread } from "./mail.js";
 import { registerPortal } from "./portal.js";
 import { registerRegistrations } from "./registrations.js";
-import { registerSponsors } from "./sponsors.js";
-import { askerFor, pantriesFor } from "../ops/pantryRefills.js";
-import { registerPantry } from "./pantry.js";
 import { registerNews } from "./news.js";
 import { registerPayLinks } from "./payLinks.js";
 import { membershipOf } from "../db/partnerStore.js";
-import { isFleecaConfigured } from "../fleeca.js";
 import { characterName, initials, readVisitor, safeNext, type Visitor } from "./session.js";
 
 /**
@@ -81,19 +76,12 @@ export function siteUser(visitor: Visitor): SiteUser {
   const partner = visitor.character
     ? Boolean(membershipOf(visitor.session.guildId, visitor.character.id))
     : false;
-  const pantry =
-    !partner && visitor.character
-      ? pantriesFor(
-          visitor.session.guildId,
-          askerFor(visitor.session.guildId, { id: visitor.character.id, name }, visitor.link?.userId ?? null),
-        ).length > 0
-      : false;
   const owner = visitorTimeOwner(visitor);
   const times = owner
     ? { ...getTimePreference(visitor.session.guildId, owner), csrf: visitor.session.csrfToken }
     : null;
   const mail = visitorUnread(visitor.session.guildId, visitor);
-  return { name, initials: initials(name), partner, pantry, times, mail };
+  return { name, initials: initials(name), partner, times, mail };
 }
 
 /**
@@ -268,12 +256,9 @@ export function registerPublicSite(app: Hono<any>, deps: SiteDeps): SiteKit {
   registerAccount(app, deps, kit);
   registerApply(app, deps, kit);
   registerActions(app, deps);
-  registerDonationForm(app, deps, kit);
   registerPortal(app, deps, kit);
   registerMail(app, deps, kit);
-  registerPantry(app, deps, kit);
   registerRegistrations(app, deps);
-  registerSponsors(app, deps);
   registerNews(app, deps, kit);
   registerPayLinks(app, deps, kit);
   registerTimes(app, deps);
@@ -384,7 +369,6 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
             character: visitor.character ? { id: visitor.character.id, name: characterName(visitor.character) } : null,
           }
         : null,
-      donations: isFleecaConfigured(),
       organisation: organisation(),
     };
     const filter = c.req.query("track") ?? null;

@@ -76,9 +76,6 @@ import { fail, type OpResult } from "../ops/types.js";
 import * as personnelOps from "../ops/personnel.js";
 import * as bulkOps from "../ops/bulk.js";
 import * as farmBulkOps from "../ops/farmBulk.js";
-import * as donationForms from "../db/donationForms.js";
-import * as donationFormOps from "../ops/donationForms.js";
-import { DonationFormDetail, DonationFormList } from "./routes/donationForms.js";
 import { registerPublicSite } from "../public/site.js";
 import { PUBLIC_COOKIE, endPublicSession, openPublicSession, safeNext } from "../public/session.js";
 import * as publicStore from "../db/publicStore.js";
@@ -165,25 +162,18 @@ import * as fb from "../facebrowser.js";
 import * as fbOps from "../ops/facebrowser.js";
 import { sniffDocument } from "../documents.js";
 import { ChoosePage, NotSetUp, PagePicker, PostPage, SocialPage, type ChosenPage } from "./routes/facebrowser.js";
-import * as pantryStore from "../db/pantryStore.js";
 import * as reimbursementStore from "../db/reimbursementStore.js";
 import { decideReimbursement, payReimbursement, requestReimbursement } from "../ops/reimbursements.js";
 import { ReimbursementDetail, ReimbursementsPage } from "./routes/reimbursements.js";
-import { isPantryStatus, isRefillStatus } from "../db/pantryStore.js";
-import { setPantryPartner, setRefillStatus } from "../ops/pantryRefills.js";
 import * as checkStore from "../db/backgroundCheckStore.js";
 import { removeBackgroundCheck, uploadBackgroundCheck } from "../ops/backgroundChecks.js";
 import { BackgroundChecks } from "./routes/backgroundChecks.js";
-import { PANTRY_QUESTIONS, addPantryPartner, removePantryInterest, setPantryListing, setPantryStatus } from "../ops/pantry.js";
-import { PantryDetail, PantryPage } from "./routes/pantry.js";
 import * as payLinkStore from "../db/payLinkStore.js";
 import * as payLinkOps from "../ops/payLinks.js";
 import { EventPayLinks, PayLinkDetail, PayLinksPage } from "./routes/payLinks.js";
 import * as timePreferences from "../db/timePreferenceStore.js";
 import * as registrationStore from "../db/registrationStore.js";
 import * as registrationOps from "../ops/registrations.js";
-import * as sponsorStore from "../db/sponsorStore.js";
-import * as sponsorOps from "../ops/sponsors.js";
 import {
   EventRegistrations,
   NEW_FORM as NEW_REGISTRATION,
@@ -234,7 +224,6 @@ import {
 import * as policyOps from "../ops/policies.js";
 import { agencyNames } from "../agencies.js";
 import {
-  refreshDonationPanelIfAffected,
   refreshPanelIfAffected,
 } from "../panelManager.js";
 import * as treasuryOps from "../ops/treasury.js";
@@ -557,10 +546,6 @@ export function createWebServer(
         ? store.getPendingLeaveRequests(web.guildId).length
         : 0,
       orders: viewer.can("orders") ? partnerStore.countOpenOrders(web.guildId) : 0,
-      pantry: viewer.can("pantry")
-        ? pantryStore.countNew(web.guildId) + pantryStore.countRequestedRefills(web.guildId)
-        : 0,
-      registrations: viewer.can("events") ? sponsorStore.countPendingSponsors(web.guildId) : 0,
       reimbursements:
         viewer.can("treasury.manage") || viewer.can("treasury.pay") ? reimbursementStore.countOpen(web.guildId) : 0,
       mail: mailStore.unreadInboxes(mailOps.mailboxesFor(web.guildId, mailReader(viewer)).map((box) => box.id)),
@@ -1668,7 +1653,7 @@ export function createWebServer(
     // 404ing, so a stale bookmark or a demotion lands somewhere readable.
     const chosen = topics.some((topic) => topic.key === key) ? key : "overview";
 
-    const embed = buildHelpEmbed(chosen, staff, organisation(), store.getConfig(web.guildId).donationFormLimit).data;
+    const embed = buildHelpEmbed(chosen, staff, organisation()).data;
 
     return shell(
       c,
@@ -5979,76 +5964,6 @@ export function createWebServer(
   donations("/donations", false);
   donations("/donations/flagged", true);
 
-  // The large-donation form: links only the donor is given, and what came back.
-  app.get("/donations/forms", gate("treasury"), (c) => {
-    const viewer = c.get("viewer");
-    const config = store.getConfig(web.guildId);
-    const year = donationForms.currentYear();
-    const forms = donationForms.getDonationForms(web.guildId);
-    const formFor = new Map<string, donationForms.DonationFormRow>();
-    for (const form of forms) {
-      if (form.donorKey && form.year === year && form.status !== "closed" && !formFor.has(form.donorKey)) {
-        formFor.set(form.donorKey, form);
-      }
-    }
-    const warnAt = config.donationFormWarnAt > 0 ? config.donationFormWarnAt : config.donationFormLimit;
-    return shell(
-      c,
-      "Donation forms",
-      DonationFormList({
-        forms,
-        donors: donationForms.donorYears(web.guildId, year).filter((donor) => donor.total >= warnAt),
-        year,
-        warnAt,
-        limit: config.donationFormLimit,
-        csrf: viewer.session.csrfToken,
-        formFor,
-      }),
-    );
-  });
-
-  app.post("/donations/forms/new", gate("treasury.manage"), async (c) => {
-    const viewer = c.get("viewer");
-    const body = await c.req.parseBody();
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/donations/forms" }));
-    }
-    const result = donationFormOps.makeForm(client, viewer.member.id, web.guildId, field(body, "donor"));
-    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
-    return c.redirect(result.ok ? `/donations/forms/${result.value.id}` : "/donations/forms");
-  });
-
-  app.get("/donations/forms/:id", gate("treasury"), async (c) => {
-    const viewer = c.get("viewer");
-    const form = donationForms.getDonationForm(Number(c.req.param("id")));
-    if (!form || form.guildId !== web.guildId) {
-      c.status(404);
-      return shell(c, "Not found", NotFound({}));
-    }
-    const config = store.getConfig(web.guildId);
-    return shell(
-      c,
-      "Donation form",
-      DonationFormDetail({
-        form,
-        url: donationFormOps.formUrl(form),
-        given: form.donorKey ? donationForms.donorYear(web.guildId, form.year, form.donorKey)?.total ?? 0 : null,
-        organisation: config.organisationName,
-        csrf: viewer.session.csrfToken,
-        names: await memberNames([form.madeBy, form.signedBy]),
-      }),
-    );
-  });
-
-  action("donations/forms", "/donations/forms/:id/signed", "treasury.manage", donationForms.getDonationForm, async ({ viewer, record }) =>
-    donationFormOps.markSigned(client, viewer.member.id, record),
-  );
-  action("donations/forms", "/donations/forms/:id/close", "treasury.manage", donationForms.getDonationForm, async ({ viewer, record }) =>
-    donationFormOps.closeForm(client, viewer.member.id, record),
-  );
-
   // -------------------------------------------------------------------------
   // Audit log
   // -------------------------------------------------------------------------
@@ -6366,14 +6281,8 @@ export function createWebServer(
     });
 
     // A live panel is a rendering of these settings, so it follows them rather
-    // than waiting for somebody to remember to post it again. Both of them:
-    // the donation panel carries the organisation's name too.
+    // than waiting for somebody to remember to post it again.
     const refreshed = await refreshPanelIfAffected(
-      client,
-      web.guildId,
-      Object.keys(patch),
-    );
-    const donationRefreshed = await refreshDonationPanelIfAffected(
       client,
       web.guildId,
       Object.keys(patch),
@@ -6384,7 +6293,6 @@ export function createWebServer(
       lines: [
         `Saved. Changed: ${changed.join(", ")}.`,
         ...(refreshed ? ["The live panel has been updated."] : []),
-        ...(donationRefreshed ? ["The donation panel has been updated."] : []),
       ],
     });
     return c.redirect(back);
@@ -7219,145 +7127,7 @@ export function createWebServer(
   });
 
   // -------------------------------------------------------------------------
-  // Pantry partners
-  // -------------------------------------------------------------------------
-
-  app.get("/pantry", gate("pantry"), (c) => {
-    const viewer = c.get("viewer");
-    const config = store.getConfig(web.guildId);
-    return shell(
-      c,
-      "Pantry partners",
-      PantryPage({
-        interests: pantryStore.listInterests(web.guildId),
-        refills: pantryStore.listOpenRefills(web.guildId).map((refill) => ({
-          refill,
-          business: pantryStore.getInterest(refill.pantryId)?.business ?? `Pantry #${refill.pantryId}`,
-        })),
-        channelSet: config.pantryChannelId !== null,
-        open: config.pantryOpen === 1,
-        add: viewer.can("pantry.handle")
-          ? {
-              csrf: viewer.session.csrfToken,
-              token: issueActionToken(viewer, "pantry:add"),
-              draft: drafts.take(viewer.session.id, "/pantry"),
-            }
-          : null,
-      }),
-    );
-  });
-
-  app.post("/pantry/new", gate("pantry.handle"), async (c) => {
-    const viewer = c.get("viewer");
-    const body = await c.req.parseBody();
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/pantry" }));
-    }
-    // Single-use, so a refresh doesn't add the same business twice.
-    if (!once(viewer, "pantry:add", body)) {
-      setFlash(c, web, spent);
-      return c.redirect("/pantry");
-    }
-    const result = await addPantryPartner(client, viewer.member.id, web.guildId, {
-      answers: Object.fromEntries(PANTRY_QUESTIONS.map((question) => [question.key, field(body, question.key)])),
-      status: field(body, "status"),
-      address: field(body, "address"),
-      hours: field(body, "hours"),
-    });
-    if (!result.ok) keepDraft(c, viewer, "/pantry", body);
-    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
-    return c.redirect(result.ok ? `/pantry/${result.value.id}` : "/pantry");
-  });
-
-  app.get("/pantry/:id{[0-9]+}", gate("pantry"), async (c) => {
-    const interest = pantryStore.getInterest(Number(c.req.param("id")));
-    if (!interest || interest.guildId !== web.guildId || interest.state !== "submitted") {
-      c.status(404);
-      return shell(c, "Not found", NotFound({}));
-    }
-    const viewer = c.get("viewer");
-    const refills = pantryStore.refillsFor(interest.id);
-    return shell(
-      c,
-      interest.business,
-      PantryDetail({
-        interest,
-        refills,
-        partners: partnerStore.listPartners(web.guildId),
-        members: await memberNames([
-          interest.userId,
-          interest.handledBy,
-          ...refills.flatMap((refill) => [refill.userId, refill.handledBy]),
-        ]),
-        csrf: viewer.session.csrfToken,
-        canHandle: viewer.can("pantry.handle"),
-      }),
-    );
-  });
-
-  action("pantry", "/pantry/:id{[0-9]+}", "pantry.handle", pantryStore.getInterest, async ({ viewer, record, body }) => {
-    const status = field(body, "status");
-    if (!isPantryStatus(status)) return fail("Pick a status.");
-    if (record.state !== "submitted") return fail("That hasn't been sent in yet.");
-    return setPantryStatus(client, viewer.member.id, record, { status, note: field(body, "note") || null });
-  });
-
-  action("pantry", "/pantry/:id{[0-9]+}/listing", "pantry.handle", pantryStore.getInterest, async ({ viewer, record, body }) => {
-    if (record.state !== "submitted") return fail("That hasn't been sent in yet.");
-    return setPantryListing(client, viewer.member.id, record, { address: field(body, "address"), hours: field(body, "hours") });
-  });
-
-  action("pantry", "/pantry/:id{[0-9]+}/partner", "pantry.handle", pantryStore.getInterest, async ({ viewer, record, body }) => {
-    if (record.state !== "submitted") return fail("That hasn't been sent in yet.");
-    return setPantryPartner(client, viewer.member.id, record, field(body, "partner"));
-  });
-
-  // Written out rather than through `action`: a refill lives on its pantry's page.
-  app.post("/pantry/refills/:id{[0-9]+}", gate("pantry.handle"), async (c) => {
-    const viewer = c.get("viewer");
-    const refill = pantryStore.getRefill(Number(c.req.param("id")));
-    if (!refill || refill.guildId !== web.guildId) {
-      c.status(404);
-      return shell(c, "Not found", NotFound({}));
-    }
-    const back = `/pantry/${refill.pantryId}#refill-${refill.id}`;
-    const body = await c.req.parseBody();
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back }));
-    }
-    const status = field(body, "status");
-    const result = isRefillStatus(status)
-      ? await setRefillStatus(client, viewer.member.id, refill, { status, note: field(body, "note") || null })
-      : fail("Pick a status.");
-    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
-    return c.redirect(back);
-  });
-
-  // Written out rather than through `action`: once it's gone there's no page to go back to.
-  app.post("/pantry/:id{[0-9]+}/remove", gate("pantry.handle"), async (c) => {
-    const viewer = c.get("viewer");
-    const interest = pantryStore.getInterest(Number(c.req.param("id")));
-    if (!interest || interest.guildId !== web.guildId) {
-      c.status(404);
-      return shell(c, "Not found", NotFound({}));
-    }
-    const body = await c.req.parseBody();
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: `/pantry/${interest.id}` }));
-    }
-    const result = await removePantryInterest(client, viewer.member.id, interest);
-    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
-    return c.redirect(result.ok ? "/pantry" : `/pantry/${interest.id}`);
-  });
-
-  // -------------------------------------------------------------------------
-  // Registrations: paid sign-ups on the website, like a 5K run
+  // Registrations: paid sign-ups on the website, like a market event
   // -------------------------------------------------------------------------
 
   /** Events a registration can be for: what's coming up. */
@@ -7373,9 +7143,9 @@ export function createWebServer(
         capacity: field(body, "capacity"),
         shiftId: field(body, "shiftId"),
         open: field(body, "open") === "1",
-        sponsorsOpen: field(body, "sponsorsOpen") === "1",
-        sponsorMin: field(body, "sponsorMin"),
-        booths: field(body, "booths"),
+        sponsorsOpen: false,
+        sponsorMin: "",
+        booths: "",
       },
       except,
     );
@@ -7402,7 +7172,6 @@ export function createWebServer(
           .map((registration) => ({
             registration,
             counts: registrationStore.countsFor(registration.id),
-            sponsors: sponsorStore.sponsorCounts(registration.id),
           })),
         events: registrationEvents(),
         canManage: viewer.can("events.schedule"),
@@ -7435,7 +7204,6 @@ export function createWebServer(
     }
     const viewer = c.get("viewer");
     const entries = registrationStore.listEntries(registration.id);
-    const sponsors = sponsorStore.listSponsors(registration.id);
     return shell(
       c,
       registration.title,
@@ -7445,12 +7213,9 @@ export function createWebServer(
         entries,
         event: registration.shiftId ? store.getShift(registration.shiftId) : null,
         pages: pagesShowing(registration),
-        sponsors,
-        sponsorCounts: sponsorStore.sponsorCounts(registration.id),
         events: registrationEvents(),
         members: await memberNames([
           ...entries.flatMap((entry) => [entry.userId, entry.markedBy]),
-          ...sponsors.map((sponsor) => sponsor.userId),
         ]),
         publicUrl: web.publicUrl,
         canManage: viewer.can("events.schedule"),
@@ -7514,34 +7279,6 @@ export function createWebServer(
         return shell(c, "Not sent", StaleForm({ reason: failure.reason, back }));
       }
       const result = run(client, viewer.member.id, entry);
-      setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
-      return c.redirect(back);
-    });
-  }
-
-  // A sponsor lives on its registration's page too.
-  for (const path of ["decide", "paid"] as const) {
-    app.post(`/registrations/sponsors/:id{[0-9]+}/${path}`, gate("events.schedule"), async (c) => {
-      const viewer = c.get("viewer");
-      const sponsor = sponsorStore.getSponsor(Number(c.req.param("id")));
-      if (!sponsor || sponsor.guildId !== web.guildId) {
-        c.status(404);
-        return shell(c, "Not found", NotFound({}));
-      }
-      const back = `/registrations/${sponsor.registrationId}#sponsor-${sponsor.id}`;
-      const body = await c.req.parseBody();
-      const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-      if (failure) {
-        c.status(403);
-        return shell(c, "Not sent", StaleForm({ reason: failure.reason, back }));
-      }
-      const decision = field(body, "decision");
-      const result =
-        path === "paid"
-          ? await sponsorOps.markPaidByHand(client, viewer.member.id, sponsor)
-          : decision === "approve" || decision === "decline"
-            ? await sponsorOps.decide(client, viewer.member.id, sponsor, { approve: decision === "approve", note: field(body, "note") })
-            : fail("Approve or decline it.");
       setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
       return c.redirect(back);
     });

@@ -23,8 +23,6 @@ export interface SiteUser {
   initials: string;
   /** Orders for a partner, so the menu offers the portal. */
   partner?: boolean;
-  /** Runs a pantry partner, so the menu offers the portal for refills. */
-  pantry?: boolean;
   /**
    * How they read times, for the page and the menu's Times choice. Null for
    * somebody with neither a character nor a Discord link to keep it by.
@@ -146,7 +144,7 @@ export const SiteLayout: FC<
                   <a href={`/${page.slug}`}>{page.title}</a>
                 ))}
                 {user ? <a href="/my-applications">My applications</a> : null}
-                {user?.partner ? <a href="/portal">Partner orders</a> : user?.pantry ? <a href="/portal">Pantry refills</a> : null}
+                {user?.partner ? <a href="/portal">Wholesale orders</a> : null}
                 {user?.mail != null ? <a href="/site/mail">{user.mail > 0 ? `Mail (${user.mail})` : "Mail"}</a> : null}
                 {user ? <a href="/characters">Switch character</a> : null}
                 {staff ? <a href="/dashboard">Go to dashboard</a> : null}
@@ -171,7 +169,7 @@ export const SiteLayout: FC<
                   <nav aria-label="Your account">
                     <p class="acct-head">Your account</p>
                     <a href="/my-applications">My applications</a>
-                    {user.partner ? <a href="/portal">Partner orders</a> : user.pantry ? <a href="/portal">Pantry refills</a> : null}
+                    {user.partner ? <a href="/portal">Wholesale orders</a> : null}
                     {user.mail != null ? <a href="/site/mail">{user.mail > 0 ? `Mail (${user.mail})` : "Mail"}</a> : null}
                     <a href="/characters">Switch character</a>
                     <a href="/link-discord">Discord account</a>
@@ -285,7 +283,7 @@ export const SiteLayout: FC<
                 ) : null}
               </div>
               <div>
-                <h4>The organisation</h4>
+                <h4>The market</h4>
                 {links.map((page) => (
                   <a href={`/${page.slug}`}>{page.title}</a>
                 ))}
@@ -294,12 +292,12 @@ export const SiteLayout: FC<
                 <h4>Get involved</h4>
                 <a href="/positions">Open positions</a>
                 <a href="/whats-on">What's on</a>
-                <a href="/donate">Donate</a>
+                <a href="/visit">Visit us</a>
               </div>
               <div>
                 <h4>Your account</h4>
                 {user ? <a href="/my-applications">My applications</a> : null}
-                {user?.partner ? <a href="/portal">Partner orders</a> : user?.pantry ? <a href="/portal">Pantry refills</a> : null}
+                {user?.partner ? <a href="/portal">Wholesale orders</a> : null}
                 {user?.mail != null ? <a href="/site/mail">Mail</a> : null}
                 {!user && signInAvailable ? <a href={signIn}>Sign in with GTA:World</a> : null}
                 {user ? <a href="/characters">Switch character</a> : null}
