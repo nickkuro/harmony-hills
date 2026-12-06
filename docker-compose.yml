@@ -1,0 +1,124 @@
+# Sustainable Horizons application bot.
+#
+# Portainer: Stacks -> Add stack -> Repository, point it at this repo, and set
+# the variables below under "Environment variables". DISCORD_TOKEN and CLIENT_ID
+# are required; the stack refuses to deploy without them rather than starting a
+# container that crash-loops.
+
+services:
+  applications-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sustainable-horizons-applications:latest
+    container_name: sustainable-horizons-applications
+    restart: unless-stopped
+
+    environment:
+      # --- Required ---------------------------------------------------------
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?set DISCORD_TOKEN in the stack environment}
+      CLIENT_ID: ${CLIENT_ID:?set CLIENT_ID in the stack environment}
+
+      # --- Optional ---------------------------------------------------------
+      # Register slash commands to one guild (instant) instead of globally.
+      DEV_GUILD_ID: ${DEV_GUILD_ID:-}
+
+      # Register slash commands on start-up. Containers have no easy way to run
+      # a one-off command, so this replaces `npm run deploy`. Registration is an
+      # idempotent overwrite, so leaving it true is harmless.
+      DEPLOY_COMMANDS: ${DEPLOY_COMMANDS:-true}
+
+      # Affects log timestamps only. The consent date the bot records is always
+      # UTC by design, regardless of what this is set to.
+      TZ: ${TZ:-UTC}
+
+      # Optional: self-hosted Zipline for permanent consent-record links.
+      # Both URL and token are needed; leaving them blank disables uploading and
+      # the consent image is still attached to the review post.
+      ZIPLINE_URL: ${ZIPLINE_URL:-}
+      ZIPLINE_TOKEN: ${ZIPLINE_TOKEN:-}
+      ZIPLINE_FOLDER: ${ZIPLINE_FOLDER:-}
+
+      # Optional: Fleeca merchant API key for sending payroll directly.
+      # Leave blank to settle payroll by CSV upload instead.
+      FLEECA_API_KEY: ${FLEECA_API_KEY:-}
+
+      # Optional: Facebrowser Page API key, for posting to the charity's page
+      # from the dashboard. Made at https://face.gta.world/api-keys by an owner
+      # or admin of the page. Leave blank and the dashboard says how to set it up.
+      FACEBROWSER_API_KEY: ${FACEBROWSER_API_KEY:-}
+
+      # Serves POST <WEB_PUBLIC_URL>/fleeca/payments for Fleeca to poke when a
+      # payment lands, instead of waiting for the next poll. Needs WEB_ENABLED.
+      FLEECA_CALLBACK_ENABLED: ${FLEECA_CALLBACK_ENABLED:-false}
+
+      # --- Staff web dashboard (optional) -----------------------------------
+      # Off unless WEB_ENABLED is true. When on, the rest are required and the
+      # container refuses to start without them rather than half-working.
+      WEB_ENABLED: ${WEB_ENABLED:-false}
+      WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-}
+      WEB_GUILD_ID: ${WEB_GUILD_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      WEB_SESSION_HOURS: ${WEB_SESSION_HOURS:-168}
+      # Bound inside the container; the published port below is what matters.
+      WEB_HOST: 0.0.0.0
+      WEB_PORT: 8080
+
+      # --- GTA:W sign-in (optional) -----------------------------------------
+      # Switches the dashboard's sign-in from Discord to GTA:W, which is what
+      # the affiliated-website rules require. Needs WEB_ENABLED: the container
+      # refuses to start with this on and the dashboard off, rather than
+      # leaving a setting that quietly does nothing.
+      GTAW_ENABLED: ${GTAW_ENABLED:-false}
+      GTAW_CLIENT_ID: ${GTAW_CLIENT_ID:-}
+      GTAW_CLIENT_SECRET: ${GTAW_CLIENT_SECRET:-}
+
+      # Keeps the Discord sign-in reachable as a way back in, for when GTA:W is
+      # the thing that is broken. Leave it on until `/appconfig gtaw` reports
+      # everybody connected; turning it off before that locks out whoever is
+      # not.
+      GTAW_DISCORD_FALLBACK: ${GTAW_DISCORD_FALLBACK:-false}
+
+      # Kept inside the mounted volume — don't point this outside /app/data or
+      # the database won't survive a container rebuild.
+      DATABASE_PATH: /app/data/applications.sqlite
+
+    # Published to host loopback only, so nothing but Apache on this machine can
+    # reach it. No firewall rule needed, and the origin is not exposed even
+    # though the DNS record is not proxied.
+    #
+    # Host side is 1137 to match the Apache vhost; the container keeps 8080, so
+    # WEB_PORT and the healthcheck below are unaffected by the host choice.
+    ports:
+      - "127.0.0.1:1137:8080"
+
+    volumes:
+      - applications-data:/app/data
+
+    # Long enough for the shutdown handler to drain in-flight requests and leave
+    # the gateway, rather than being killed mid-write.
+    stop_grace_period: 20s
+
+    # Only meaningful because the listener starts inside ClientReady: a socket
+    # that accepts connections therefore means the gateway is genuinely up, not
+    # merely that `node` is running. With WEB_ENABLED false there is nothing
+    # listening, so the check is skipped rather than failing forever.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          [ "$${WEB_ENABLED}" != "true" ] || node -e "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  applications-data:
+    name: sustainable-horizons-applications-data
