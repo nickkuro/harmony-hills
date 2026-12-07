@@ -1,5 +1,6 @@
 import { MAIL_STYLES } from "./mailStyles.js";
 import { FRAME_RULES } from "../photoFrame.js";
+import { MARKET_THEME } from "./marketTheme.js";
 
 /**
  * The stylesheet, as a string.
@@ -2649,4 +2650,4 @@ td.act .act-form { display: inline; margin-left: 6px; }
 /* As wide as "Copied", so the boxes don't shift as the buttons change. */
 .portal-request button[data-copy] { min-width: 5.6em; }
 .portal-request .btn.copied { color: var(--ok-text); border-color: var(--ok-border); }
-`.trim() + "\n" + FRAME_RULES;
+`.trim() + "\n" + MARKET_THEME + "\n" + FRAME_RULES;
