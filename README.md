@@ -81,6 +81,9 @@ pantry and sponsorship features taken out.
 At <https://discord.com/developers/applications>, create an application and a
 bot. Under **Bot → Privileged Gateway Intents**, enable:
 
+- **Server Members Intent** — required; the bot asks for it on start-up and
+  Discord refuses the connection without it. It is what lets every page show
+  the names people go by rather than their IDs.
 - **Message Content Intent** — required; without it the bot cannot read typed
   answers.
 
@@ -3063,8 +3066,8 @@ ready, which is what makes the container healthcheck meaningful.
 - **OAuth2 → Redirects** → add exactly `https://your.domain/auth/callback`, with
   no trailing slash. Discord string-matches it.
 - **OAuth2 → Client Secret** → copy it into `DISCORD_CLIENT_SECRET`.
-- **No new intents.** The member is fetched over REST, so the privileged Server
-  Members intent is not required.
+- **No new intents.** Sign-in fetches the member over REST, so the dashboard
+  needs nothing beyond the two the bot already has (see *Create the bot*).
 
 ### 2. Environment
 
