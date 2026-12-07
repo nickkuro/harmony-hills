@@ -14,6 +14,18 @@ const NAV_INLINE = 5;
  * rendered, so the right one paints first.
  */
 
+/**
+ * The name as it's painted on the sign: the place on the first line and the
+ * kind of business under it, where the name ends in one.
+ */
+function signName(organisation: string): { main: string; sub: string | null } {
+  const match = organisation.match(/^(.+?)\s+((?:farmers'?|farm)?\s*market(?:\s+.*)?)$/i);
+  return match ? { main: match[1]!, sub: match[2]! } : { main: organisation, sub: null };
+}
+
+/** The line in the strip over the header, when the home page has no summary. */
+const DEFAULT_TAGLINE = "Local, organic and fresh. Open every weekend in Harmony";
+
 /** An address the footer may link to: https, and nothing else. */
 const safeLink = (url: string | null | undefined): boolean => Boolean(url && /^https:\/\/\S+$/i.test(url));
 
@@ -84,6 +96,8 @@ export const SiteLayout: FC<
   const signIn = `/auth/login?for=site&next=${encodeURIComponent(path)}`;
   const signOut = "/auth/logout?site=1";
   const times = user?.times ?? DEFAULT_TIME_PREFERENCE;
+  const sign = signName(organisation);
+  const tagline = description.trim() || DEFAULT_TAGLINE;
 
   return (
     <html
@@ -110,11 +124,27 @@ export const SiteLayout: FC<
           Skip to the page
         </a>
         {editBar as never}
+        <div class="topbar">
+          <div class="wrap">
+            <p>
+              <span class="dot" aria-hidden="true" />
+              {tagline}
+            </p>
+            {hotline?.trim() ? (
+              <span class="call">
+                Call ahead <strong>{hotline.trim()}</strong>
+              </span>
+            ) : null}
+          </div>
+        </div>
         <header class="site-head">
           <div class="wrap">
             <a class="brand" href="/">
-              <img src="/assets/logo.svg" alt="" width="38" height="38" />
-              {organisation}
+              <img src="/assets/logo.svg" alt="" width="50" height="50" />
+              <span class="brand-name">
+                {sign.main}
+                {sign.sub ? <small>{sign.sub}</small> : null}
+              </span>
             </a>
             <nav class="nav" aria-label="Main">
               {inline.map((page) => (
@@ -220,6 +250,10 @@ export const SiteLayout: FC<
               ) : null}
             </div>
           </div>
+          {/* The stall's awning, hanging over the top of the page. */}
+          <div class="awning-wrap" aria-hidden="true">
+            <div class="awning" />
+          </div>
         </header>
 
         {flash && flash.lines.length > 0 ? (
@@ -233,11 +267,24 @@ export const SiteLayout: FC<
         <main id="main">{children}</main>
 
         <footer class="site">
+          {/* The hills the footer rises out of. */}
+          <svg class="footer-hills" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true">
+            <path class="h-back" d="M0 70 V38 C 180 8 330 10 520 30 C 700 48 860 6 1060 14 C 1220 20 1330 40 1440 30 V70 Z" />
+            <path class="h-front" d="M0 70 V52 C 220 30 420 34 640 50 C 860 66 1080 26 1260 36 C 1350 41 1400 48 1440 46 V70 Z" />
+          </svg>
           <div class="wrap">
+            <div class="signoff">
+              <p>
+                See you at the market<span>.</span>
+              </p>
+              <a class="btn primary" href="/visit">
+                Plan your visit
+              </a>
+            </div>
             <div class="cols">
               <div>
                 <a class="brand" href="/">
-                  <img src="/assets/logo.svg" alt="" width="38" height="38" />
+                  <img src="/assets/logo.svg" alt="" width="50" height="50" />
                   {organisation}
                 </a>
                 {description ? <p class="muted small">{description}</p> : null}
@@ -294,6 +341,7 @@ export const SiteLayout: FC<
                 <a href="/whats-on">What's on</a>
                 <a href="/visit">Visit us</a>
               </div>
+              {user || signInAvailable || staff ? (
               <div>
                 <h4>Your account</h4>
                 {user ? <a href="/my-applications">My applications</a> : null}
@@ -305,6 +353,7 @@ export const SiteLayout: FC<
                 {staff ? <a href="/dashboard">Go to dashboard</a> : null}
                 {user ? <a href={signOut}>Sign out</a> : null}
               </div>
+              ) : null}
             </div>
             {/* Checked by origin rather than a token: it sets one cookie, a
                 colour preference, and visitors who aren't signed in have

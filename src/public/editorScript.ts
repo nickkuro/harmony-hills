@@ -359,8 +359,9 @@ export const EDITOR_SCRIPT = `
     var photos = canvas.querySelectorAll("img[data-frame]");
     for (var f = 0; f < photos.length; f += 1) {
       (function (img) {
-        // A hero's photo sits behind its words, so its button goes on the hero.
-        var host = img.closest(".hero") || img.parentNode;
+        // A hero's photo sits in its arch, which clips its corners, so its
+        // button goes on the space around the arch rather than in it.
+        var host = img.closest(".hero-art") || img.parentNode;
         host.classList.add("ed-frameable");
         var opener = button("Adjust photo", "ed-frame-btn");
         opener.addEventListener("click", function () { adjust(img, host, opener); });

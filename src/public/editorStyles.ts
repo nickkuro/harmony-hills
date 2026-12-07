@@ -6,17 +6,17 @@
  * classes. Same template-literal rules: no backticks, no dollar-brace.
  */
 export const EDITOR_STYLESHEET = `
-.ed-bar { position: sticky; top: 0; z-index: 20; background: #0f2a27; color: #f3ebdf; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+.ed-bar { position: sticky; top: 0; z-index: 20; background: #2f3324; color: #fcf0dc; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
 .ed-bar.preview { background: #5a3d0c; }
 .ed-fab { position: fixed; right: 16px; bottom: 16px; z-index: 20; margin: 0; }
-.ed-fab button { position: relative; width: 40px; height: 40px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: #0f2a27; color: #f3ebdf; font-size: 18px; line-height: 1; cursor: pointer; opacity: .55; box-shadow: 0 4px 14px rgba(0,0,0,.25); transition: opacity 120ms ease; }
+.ed-fab button { position: relative; width: 40px; height: 40px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: #2f3324; color: #fcf0dc; font-size: 18px; line-height: 1; cursor: pointer; opacity: .55; box-shadow: 0 4px 14px rgba(0,0,0,.25); transition: opacity 120ms ease; }
 .ed-fab button:hover, .ed-fab button:focus-visible { opacity: 1; }
 .ed-fab-dot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 999px; background: #c84e06; }
 .ed-wrap { max-width: 1280px; margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ed-dot { width: 9px; height: 9px; border-radius: 999px; background: #c84e06; box-shadow: 0 0 0 3px rgba(226,110,40,.25); }
 .ed-spacer { flex: 1; }
 .ed-title strong { color: #fff; }
-.ed-status { color: #bcd0ca; }
+.ed-status { color: #d6cfb4; }
 .ed-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; list-style: none; }
 .ed-btn:hover { background: rgba(255,255,255,.08); text-decoration: none; }
 .ed-btn.primary { background: #c84e06; border-color: #c84e06; color: #fffaf2; }
@@ -27,7 +27,7 @@ export const EDITOR_STYLESHEET = `
 .ed-pop > summary::-webkit-details-marker { display: none; }
 .ed-pop > .ed-card { position: absolute; right: 0; top: 40px; width: 320px; z-index: 30; }
 .ed-settings { max-width: 1280px; margin: 0 auto; padding: 0 16px 8px; }
-.ed-settings > summary { cursor: pointer; color: #bcd0ca; font-size: 13px; }
+.ed-settings > summary { cursor: pointer; color: #d6cfb4; font-size: 13px; }
 .ed-settings[open] > .ed-card { margin-top: 8px; }
 
 /* Forms inside the editor, dark or light page alike */
@@ -57,7 +57,7 @@ export const EDITOR_STYLESHEET = `
 .ed-block { position: relative; outline: 2px dashed transparent; outline-offset: -2px; transition: outline-color 120ms ease; }
 .ed-block:hover, .ed-block:focus-within { outline-color: rgba(226,110,40,.7); }
 .ed-block.is-hidden > :not(.ed-tools):not(.ed-panel) { opacity: .35; }
-.ed-tools { position: absolute; top: 8px; right: 8px; z-index: 5; display: flex; gap: 4px; align-items: center; background: #0f2a27; color: #f3ebdf; border-radius: 999px; padding: 4px 6px 4px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.25); font-size: 12px; opacity: 0; transition: opacity 120ms ease; }
+.ed-tools { position: absolute; top: 8px; right: 8px; z-index: 5; display: flex; gap: 4px; align-items: center; background: #2f3324; color: #fcf0dc; border-radius: 999px; padding: 4px 6px 4px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.25); font-size: 12px; opacity: 0; transition: opacity 120ms ease; }
 .ed-block:hover > .ed-tools, .ed-block:focus-within > .ed-tools { opacity: 1; }
 .ed-tools .ed-type { font-weight: 700; margin-right: 6px; }
 .ed-tools button { font: inherit; font-size: 12px; background: transparent; color: inherit; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 3px 9px; cursor: pointer; }
@@ -83,16 +83,16 @@ export const EDITOR_STYLESHEET = `
 
 /* Adjusting a photo in its frame */
 .ed-frameable { position: relative; }
-.ed-frame-btn { position: absolute; top: 10px; left: 10px; z-index: 3; font: inherit; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); background: rgba(15,42,39,.85); color: #f3ebdf; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
-.ed-frame-btn:hover, .ed-frame-btn:focus-visible { background: #0f2a27; }
-.hero > .ed-frame-btn { top: 16px; left: 16px; }
+.ed-frame-btn { position: absolute; top: 10px; left: 10px; z-index: 3; font: inherit; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); background: rgba(47,51,36,.88); color: #fcf0dc; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.ed-frame-btn:hover, .ed-frame-btn:focus-visible { background: #2f3324; }
+.hero-art > .ed-frame-btn { top: 16px; left: 16px; }
 .ed-framer { position: absolute; inset: 0; z-index: 4; cursor: grab; touch-action: none; outline: 3px solid #c84e06; outline-offset: -3px; }
 .ed-framer:focus-visible { outline-width: 4px; }
 .ed-framer.dragging { cursor: grabbing; }
 .ed-framer-hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.6); color: #fff; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; pointer-events: none; white-space: nowrap; }
 /* Floats at the foot of the screen, so the whole photo stays in view while it's moved. */
-.ed-framer-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 30; width: min(560px, calc(100vw - 32px)); display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: flex-end; padding: 10px 12px; border-radius: 14px; background: #0f2a27; color: #f3ebdf; font-size: 13px; cursor: default; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
-.ed-framer-bar label { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; flex: 1 1 160px; color: #f3ebdf; font-weight: 600; }
+.ed-framer-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 30; width: min(560px, calc(100vw - 32px)); display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: flex-end; padding: 10px 12px; border-radius: 14px; background: #2f3324; color: #fcf0dc; font-size: 13px; cursor: default; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+.ed-framer-bar label { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; flex: 1 1 160px; color: #fcf0dc; font-weight: 600; }
 .ed-framing-on .ed-fab { display: none; }
 .ed-framing-on .ed-toast { bottom: 96px; }
 .ed-framer-bar input[type="range"] { flex: 1; min-width: 80px; accent-color: #c84e06; }
@@ -114,7 +114,7 @@ export const EDITOR_STYLESHEET = `
 .ed-photo img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; }
 .ed-photo form { display: flex; gap: 6px; }
 .ed-photo input[type="text"] { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg-tint); border: 1px solid var(--line); border-radius: 8px; }
-.ed-toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 40; background: #0f2a27; color: #f3ebdf; padding: 8px 16px; border-radius: 999px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.ed-toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 40; background: #2f3324; color: #fcf0dc; padding: 8px 16px; border-radius: 999px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
 .ed-toast.bad { background: #7a2020; }
 
 @media (max-width: 760px) {

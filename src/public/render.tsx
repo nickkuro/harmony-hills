@@ -121,39 +121,82 @@ const Picture: FC<{
 };
 
 /**
- * The drawn landscape that stands in for a photo nobody has uploaded yet.
+ * The drawn view that stands in for a photo nobody has uploaded yet: the
+ * barn and silo on the hill, a fence, and rows running down to it under a
+ * morning sun.
  *
  * Deliberately handsome rather than a grey box: a site that goes live before
- * its photographs arrive should still look finished.
+ * its photographs arrive should still look finished. Composed around the
+ * middle, so it reads in the hero's tall arch and a section's wide frame
+ * alike.
  */
 const Scene: FC<{ id: string }> = ({ id }) => (
   <svg class="scene-art" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
       <linearGradient id={`sky-${id}`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#4a4d3e" />
-        <stop offset=".55" stop-color="#c84e06" />
-        <stop offset="1" stop-color="#ef9a5c" />
+        <stop offset="0" stop-color="#fdebcc" />
+        <stop offset=".65" stop-color="#f8cd97" />
+        <stop offset="1" stop-color="#f1b27a" />
       </linearGradient>
-      <linearGradient id={`field-${id}`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#3f7a4f" />
-        <stop offset="1" stop-color="#3f4433" />
-      </linearGradient>
+      <clipPath id={`field-${id}`}>
+        <path d="M0 640 C 300 596 600 604 900 622 C 1140 636 1300 612 1440 604 V900 H0Z" />
+      </clipPath>
     </defs>
     <rect width="1440" height="900" fill={`url(#sky-${id})`} />
-    <circle cx="1040" cy="330" r="110" fill="#ef9a5c" opacity=".95" />
-    <path d="M0 470 C 240 380 420 430 640 400 C 860 370 1060 430 1440 380 L1440 900 L0 900Z" fill="#55574a" opacity=".85" />
-    <path d="M0 540 C 300 480 520 520 760 500 C 1000 480 1200 530 1440 500 L1440 900 L0 900Z" fill={`url(#field-${id})`} />
-    {Array.from({ length: 14 }, (_, i) => (
-      <path class="row" d={`M${-200 + i * 130} 900 L ${520 + i * 32} 540`} stroke="#8fbf6a" stroke-width="6" opacity=".35" />
-    ))}
-    {/* The canopies carry a class each so a seasonal look can recolour them
-        from the stylesheet; the fill attributes are the everyday greens. */}
-    {Array.from({ length: 7 }, (_, i) => (
-      <g transform={`translate(${140 + i * 190} ${560 - (i % 2) * 14})`}>
-        <rect x="-4" y="0" width="8" height="46" fill="#2f2a20" />
-        <circle class={`crown t${i % 4}`} r="30" cy="-6" fill="#2f6b45" />
-        <circle class={`crown-side t${(i + 2) % 4}`} r="20" cx="-14" cy="8" fill="#3f7a4f" />
+    <circle cx="905" cy="235" r="150" fill="#fff4de" opacity=".5" />
+    <circle cx="905" cy="235" r="88" fill="#ef9a5c" />
+    <path d="M500 196 q15 -13 30 0 q15 -13 30 0 M592 150 q10 -9 20 0 q10 -9 20 0" stroke="#55574a" stroke-width="4" fill="none" stroke-linecap="round" />
+
+    {/* The hills: far, then the one the barn stands on. */}
+    <path d="M0 470 C 200 386 380 402 560 440 C 760 482 900 362 1100 380 C 1260 396 1360 430 1440 420 V900 H0Z" fill="#a4a777" />
+    <path d="M0 560 C 240 500 420 472 640 500 C 860 528 1040 472 1240 490 C 1340 500 1400 520 1440 515 V900 H0Z" fill="#6b7447" />
+
+    {/* The trees along the ridge. Their crowns carry a class each so the
+        autumn look can turn them from the stylesheet. */}
+    {[
+      [250, 528, 1],
+      [340, 512, 0.8],
+      [1090, 488, 1],
+      [1185, 494, 0.85],
+      [1300, 506, 0.95],
+    ].map(([x, y, size], i) => (
+      <g transform={`translate(${x} ${y}) scale(${size})`}>
+        <rect x="-5" y="-6" width="10" height="40" fill="#3f4433" />
+        <circle class={`crown t${i % 4}`} r="34" cy="-26" fill="#4f6a3a" />
+        <circle class={`crown-side t${(i + 2) % 4}`} r="22" cx="-18" cy="-8" fill="#5e7a44" />
       </g>
+    ))}
+
+    {/* The barn, gambrel-roofed, and its silo. */}
+    <g transform="translate(628 306)">
+      <path d="M-10 98 L16 40 L85 4 L154 40 L180 98 Z" fill="#3f4433" />
+      <rect x="62" y="44" width="46" height="36" fill="#fcf0dc" />
+      <rect x="69" y="50" width="32" height="30" fill="#a63f05" />
+      <rect x="0" y="92" width="170" height="122" fill="#c84e06" />
+      <rect x="0" y="92" width="170" height="7" fill="#fcf0dc" />
+      <rect x="52" y="130" width="66" height="84" fill="#a63f05" stroke="#fcf0dc" stroke-width="6" />
+      <path d="M52 130 L118 214 M118 130 L52 214" stroke="#fcf0dc" stroke-width="5" />
+      <rect x="14" y="120" width="24" height="22" fill="#fcf0dc" />
+      <rect x="132" y="120" width="24" height="22" fill="#fcf0dc" />
+    </g>
+    <g transform="translate(826 288)">
+      <rect x="0" y="44" width="58" height="188" fill="#e3d0ad" />
+      <path d="M0 44 A29 29 0 0 1 58 44 Z" fill="#55574a" />
+      <path d="M0 90 H58 M0 140 H58 M0 190 H58" stroke="#c9b48e" stroke-width="4" />
+    </g>
+
+    {/* The field in front, its rows running up to the barn. */}
+    <path d="M0 640 C 300 596 600 604 900 622 C 1140 636 1300 612 1440 604 V900 H0Z" fill="#55574a" />
+    <g clip-path={`url(#field-${id})`}>
+      {Array.from({ length: 18 }, (_, i) => (
+        <path d={`M${-560 + i * 150} 900 L ${560 + i * 20} 600`} stroke="#7d8650" stroke-width="12" opacity=".7" />
+      ))}
+    </g>
+
+    {/* A rail fence across the front. */}
+    <path d="M0 732 L1440 712 M0 762 L1440 742" stroke="#fcf0dc" stroke-width="6" opacity=".9" />
+    {Array.from({ length: 17 }, (_, i) => (
+      <rect x={i * 90 + 20} y={712 - i * 1.2} width="10" height="70" fill="#fcf0dc" opacity=".9" />
     ))}
   </svg>
 );
@@ -208,15 +251,12 @@ const Band: FC<{ block: Block; class?: string; children?: unknown }> = ({ block,
 // Blocks
 // ---------------------------------------------------------------------------
 
+/**
+ * The words on the left; the view through a barn-window arch on the right,
+ * with the market's stamp pressed over its corner.
+ */
 const Hero: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => (
   <section class="hero">
-    <div class="scene">
-      {typeof block.image === "number" && ctx.assets.has(block.image) ? (
-        <Picture ctx={ctx} id={block.image} class="scene-photo" eager frame={block.imageFrame} edit={{ block, path: "image" }} />
-      ) : (
-        <Scene id={block.id} />
-      )}
-    </div>
     {/* A few leaves for the autumn look. The stylesheet hides them in any
         other season, and for anybody who has asked for less motion. */}
     <div class="leaves" aria-hidden="true">
@@ -224,17 +264,43 @@ const Hero: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => (
         <i />
       ))}
     </div>
-    <div class="wrap">
-      {str(block.eyebrow) || ctx.editing ? (
-        <div class="eyebrow on-hero" {...mark(ctx, block, "eyebrow")}>
-          {str(block.eyebrow)}
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        {str(block.eyebrow) || ctx.editing ? (
+          <div class="eyebrow on-hero" {...mark(ctx, block, "eyebrow")}>
+            {str(block.eyebrow)}
+          </div>
+        ) : null}
+        <h1 {...mark(ctx, block, "heading")}>{str(block.heading)}</h1>
+        {str(block.body) || ctx.editing ? <p {...mark(ctx, block, "body")}>{str(block.body)}</p> : null}
+        <div class="ctas">
+          <Button link={block.primary} tone="primary" />
+          <Button link={block.secondary} tone="ghost" />
         </div>
-      ) : null}
-      <h1 {...mark(ctx, block, "heading")}>{str(block.heading)}</h1>
-      {str(block.body) || ctx.editing ? <p {...mark(ctx, block, "body")}>{str(block.body)}</p> : null}
-      <div class="ctas">
-        <Button link={block.primary} tone="primary" />
-        <Button link={block.secondary} tone="on-hero" />
+      </div>
+      <div class="hero-art">
+        <div class="arch scene">
+          {typeof block.image === "number" && ctx.assets.has(block.image) ? (
+            <Picture ctx={ctx} id={block.image} class="scene-photo" eager frame={block.imageFrame} edit={{ block, path: "image" }} />
+          ) : (
+            <Scene id={block.id} />
+          )}
+        </div>
+        <div class="stamp" aria-hidden="true">
+          <svg viewBox="0 0 140 140">
+            <defs>
+              <path id={`stamp-${block.id}`} d="M70 70 m-50 0 a50 50 0 1 1 100 0 a50 50 0 1 1 -100 0" />
+            </defs>
+            <circle class="stamp-disc" cx="70" cy="70" r="67" />
+            <circle class="stamp-ring" cx="70" cy="70" r="34" />
+            <text>
+              <textPath href={`#stamp-${block.id}`} textLength="304" lengthAdjust="spacing">
+                Local · Organic · Fresh ·
+              </textPath>
+            </text>
+            <path class="stamp-barn" fill-rule="evenodd" d="M52 84 V64 L70 51 L88 64 V84 Z M64 84 V72 H76 V84 Z" />
+          </svg>
+        </div>
       </div>
     </div>
   </section>

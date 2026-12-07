@@ -305,7 +305,7 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   {
     table: "guild_config",
     column: "site_season",
-    definition: "TEXT NOT NULL DEFAULT 'autumn'",
+    definition: "TEXT NOT NULL DEFAULT 'none'",
   },
   // Probation: when it began and ended, and a person's own terms where Human
   // Resources or management have set them. See `probation.ts`.
@@ -821,7 +821,7 @@ function migrate(database: DB): void {
       hotline                        TEXT    NOT NULL DEFAULT '',
       mail_domain                    TEXT    NOT NULL DEFAULT '',
       mail_guest_domain              TEXT    NOT NULL DEFAULT 'mail.sa',
-      site_season                    TEXT NOT NULL DEFAULT 'autumn',
+      site_season                    TEXT NOT NULL DEFAULT 'none',
       site_images_cdn                INTEGER NOT NULL DEFAULT 0,
       filled_positions               TEXT    NOT NULL DEFAULT '[]',
       -- Every position, most senior first, with its track and powers. Empty
