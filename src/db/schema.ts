@@ -1859,6 +1859,26 @@ function migrate(database: DB): void {
       PRIMARY KEY (guild_id, owner)
     );
 
+    -- Applications closed for a while on a schedule: the holidays, say. A
+    -- closure only ever closes the tracks it names, for its window; each
+    -- track's own open switch is left alone. state is what the sweep last
+    -- saw, so it notices a closure starting and ending once each.
+    CREATE TABLE IF NOT EXISTS application_closures (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id     TEXT    NOT NULL,
+      tracks       TEXT    NOT NULL,
+      starts_at    INTEGER NOT NULL,
+      ends_at      INTEGER NOT NULL,
+      reason       TEXT    NOT NULL,
+      yearly       INTEGER NOT NULL DEFAULT 0,
+      state        TEXT    NOT NULL DEFAULT 'upcoming',
+      created_by   TEXT    NOT NULL,
+      created_at   INTEGER NOT NULL,
+      cancelled_by TEXT,
+      cancelled_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_application_closures_guild ON application_closures (guild_id, ends_at);
+
     -- The timezone somebody gave /time, as they wrote it, so converting a
     -- time needs asking once. Discord can't tell the bot where anybody is.
     CREATE TABLE IF NOT EXISTS user_timezones (

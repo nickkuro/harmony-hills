@@ -1,5 +1,6 @@
 import { sweepRecordsDesk } from "./recordsDesk.js";
 import { sweepMail } from "./mail.js";
+import { sweepClosures } from "./closures.js";
 import { sweepChangelog } from "./changelog.js";
 import { Client, Events, GatewayIntentBits, Partials } from "discord.js";
 import { env } from "./config.js";
@@ -126,6 +127,7 @@ client.once(Events.ClientReady, (ready) => {
   const sweepNotes = guarded("changelog", () => sweepChangelog(ready));
   const sweepDesk = guarded("records", () => sweepRecordsDesk(ready));
   const sweepLetters = guarded("mail", () => sweepMail(ready));
+  const sweepShut = guarded("closures", () => sweepClosures(ready));
 
   sweepInterviews();
   sweepNotes();
@@ -150,6 +152,7 @@ client.once(Events.ClientReady, (ready) => {
     sweepNotes();
     sweepDesk();
     sweepLetters();
+    sweepShut();
     if (env.web) {
       store.pruneWebSessions(IDLE_MS);
       pruneMemberCache();

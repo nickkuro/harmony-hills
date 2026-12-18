@@ -1,5 +1,7 @@
 import { VOLUNTEER_POSTING, type GuildConfig, type Track } from "./types.js";
 import { paidPositions } from "./positions.js";
+import { activeClosureFor } from "./db/closureStore.js";
+import { formatMoment } from "./dates.js";
 
 /**
  * Per-track lookups.
@@ -21,7 +23,8 @@ export function trackLabel(track: Track): string {
   }
 }
 
-export function trackIsOpen(config: GuildConfig, track: Track): boolean {
+/** A track's own switch: open or closed by hand, before any scheduled closure. */
+export function trackSwitchOn(config: GuildConfig, track: Track): boolean {
   switch (track) {
     case "paid":
       return config.paidOpen === 1;
@@ -30,6 +33,28 @@ export function trackIsOpen(config: GuildConfig, track: Track): boolean {
     default:
       return config.volunteerOpen === 1;
   }
+}
+
+/**
+ * Whether a track is taking applications: its switch is on, and no scheduled
+ * closure (the holidays, say) has it shut right now. Every place that asks,
+ * the panel, the website and the start of an application, asks here.
+ */
+export function trackIsOpen(config: GuildConfig, track: Track, now = Date.now()): boolean {
+  return trackSwitchOn(config, track) && !activeClosureFor(config.guildId, track, now);
+}
+
+/** " for the holidays, until 02/JAN/2027 00:00 UTC", while a closure has the track shut; else empty. */
+export function closureNote(config: GuildConfig, track: Track, now = Date.now()): string {
+  const closure = activeClosureFor(config.guildId, track, now);
+  return closure ? ` for ${closure.reason}, until ${formatMoment(closure.endsAt)} UTC` : "";
+}
+
+/** Why a track won't take an application: a scheduled closure's reason and end, or the usual message. */
+export function closedMessageFor(config: GuildConfig, track: Track, now = Date.now()): string {
+  const closure = activeClosureFor(config.guildId, track, now);
+  if (!closure) return config.closedMessage;
+  return `Applications are closed for ${closure.reason} until **${formatMoment(closure.endsAt)} UTC**. Please come back then.`;
 }
 
 export function trackPingRoleIds(config: GuildConfig, track: Track): string[] {

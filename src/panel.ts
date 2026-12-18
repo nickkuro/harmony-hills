@@ -1,4 +1,4 @@
-import { isPositionFilled, openPaidPositions } from "./tracks.js";
+import { closureNote, isPositionFilled, openPaidPositions, trackIsOpen } from "./tracks.js";
 import {
   ButtonBuilder,
   ButtonStyle,
@@ -47,10 +47,10 @@ export function buildPanel(config: GuildConfig): ContainerBuilder {
     container.addSectionComponents(
       trackSection({
         heading: config.volunteerHeading,
-        statusLine: statusLine(config.volunteerHeading, config.volunteerOpen === 1, volunteersFull),
+        statusLine: statusLine(config.volunteerHeading, trackIsOpen(config, "volunteer"), volunteersFull, closureNote(config, "volunteer")),
         buttonLabel: config.volunteerButtonLabel,
         track: "volunteer",
-        open: config.volunteerOpen === 1 && !volunteersFull,
+        open: trackIsOpen(config, "volunteer") && !volunteersFull,
       }),
     );
 
@@ -77,17 +77,18 @@ export function buildPanel(config: GuildConfig): ContainerBuilder {
   const stillHiring = openPaidPositions(config);
   const filledPaid = paidPositions(config).filter((position) => isPositionFilled(config, position));
   const allFilled = stillHiring.length === 0;
+  const paidOpen = trackIsOpen(config, "paid");
   container.addSectionComponents(
     trackSection({
       heading: config.paidHeading,
       statusLine:
-        statusLine("Paid Applications", config.paidOpen === 1, allFilled) +
-        (config.paidOpen === 1 && !allFilled && filledPaid.length > 0
+        statusLine("Paid Applications", paidOpen, allFilled, closureNote(config, "paid")) +
+        (paidOpen && !allFilled && filledPaid.length > 0
           ? `\n-# Filled for now: ${filledPaid.join(", ")}`
           : ""),
       buttonLabel: config.paidButtonLabel,
       track: "paid",
-      open: config.paidOpen === 1 && !allFilled,
+      open: paidOpen && !allFilled,
     }),
   );
 
@@ -115,10 +116,10 @@ export function buildPanel(config: GuildConfig): ContainerBuilder {
     container.addSectionComponents(
       trackSection({
         heading: config.exemptHeading,
-        statusLine: statusLine("Exempt Applications", config.exemptOpen === 1),
+        statusLine: statusLine("Exempt Applications", trackIsOpen(config, "exempt"), false, closureNote(config, "exempt")),
         buttonLabel: config.exemptButtonLabel,
         track: "exempt",
-        open: config.exemptOpen === 1,
+        open: trackIsOpen(config, "exempt"),
       }),
     );
 
@@ -172,8 +173,9 @@ function trackSection(input: {
     );
 }
 
-function statusLine(subject: string, open: boolean, filled = false): string {
-  return `${subject} are currently ***${!open ? "CLOSED" : filled ? "FILLED" : "OPENED"}***.`;
+/** "Volunteer Applications are currently ***CLOSED*** for the holidays, until …". */
+function statusLine(subject: string, open: boolean, filled = false, closure = ""): string {
+  return `${subject} are currently ***${!open ? "CLOSED" : filled ? "FILLED" : "OPENED"}***${!open ? closure : ""}.`;
 }
 
 /** Joins non-empty blocks with a blank line between them. */

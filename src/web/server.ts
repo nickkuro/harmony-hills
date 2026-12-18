@@ -202,6 +202,10 @@ import { getBalance, isFleecaConfigured } from "../fleeca.js";
 import { SettingsLayout, SettingsSection } from "./routes/settings.js";
 import { SECTIONS } from "./configFields.js";
 import { AGENCY_PERIODS, AgenciesPage, AgencySetupPage } from "./routes/agencies.js";
+import * as closureOps from "../closures.js";
+import * as closureStore from "../db/closureStore.js";
+import type { Closure } from "../db/closureStore.js";
+import { ClosuresPage } from "./routes/closures.js";
 import * as mailOps from "../mail.js";
 import * as mailStore from "../db/mailStore.js";
 import { MailPage, MailSetup, MailboxOptions, NoMailbox, type MailPlace, type MailSide } from "./routes/mail.js";
@@ -2536,14 +2540,12 @@ export function createWebServer(
       ApplicationList({
         rows,
         counts: store.countByStatus(web.guildId, filters.archived ? "archived" : "current"),
-        tabs: {
-          current: tally(store.countByStatus(web.guildId, "current")),
-          archived: tally(store.countByStatus(web.guildId, "archived")),
-        },
+        tabs: applicationTabCounts(),
         filters,
         members: await memberNames(
           rows.map((row) => row.application.claimedBy),
         ),
+        closedNow: closuresRunning(),
       }),
       // Seven columns and a filter bar laid out across the top: this one wants
       // the window as much as the overview does.
@@ -2567,6 +2569,102 @@ export function createWebServer(
   app.get("/applications", gate("applications"), (c) => applicationList(c, listFilters(c, false)));
   // Ahead of /applications/:id, which would otherwise take "archived" for an id.
   app.get("/applications/archived", gate("applications"), (c) => applicationList(c, listFilters(c, true)));
+
+  // --- Scheduled closures: the Applications page's third tab. Ahead of
+  // /applications/:id, which would otherwise take "closures" for an id.
+
+  /** How many each Applications tab holds. */
+  function applicationTabCounts() {
+    return {
+      current: tally(store.countByStatus(web.guildId, "current")),
+      archived: tally(store.countByStatus(web.guildId, "archived")),
+      closures: closureStore.listClosures(web.guildId).length,
+    };
+  }
+
+  /** Closures shutting a track right now. */
+  function closuresRunning(): Closure[] {
+    const now = Date.now();
+    return closureStore.listClosures(web.guildId, { now }).filter((closure) => closureOps.stateAt(closure, now) === "active");
+  }
+
+  app.get("/applications/closures", gate("applications"), (c) => {
+    const viewer = c.get("viewer");
+    const now = Date.now();
+    return shell(
+      c,
+      "Application closures",
+      ClosuresPage({
+        tabs: applicationTabCounts(),
+        coming: closureStore.listClosures(web.guildId, { now }),
+        past: closureStore.pastClosures(web.guildId, 10, now),
+        manage: viewer.can("applications.manage")
+          ? {
+              csrf: viewer.session.csrfToken,
+              token: issueActionToken(viewer, "closures:new"),
+              cancelToken: issueActionToken(viewer, "closures:cancel"),
+              draft: drafts.take(viewer.session.id, "/applications/closures"),
+            }
+          : null,
+        now,
+      }),
+    );
+  });
+
+  /** A date and time from the form, in UTC; NaN when either can't be read. */
+  const utcFrom = (date: string, time: string): number => {
+    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+    const clock = /^(\d{1,2}):(\d{2})$/.exec(time.trim() || "00:00");
+    if (!day || !clock) return Number.NaN;
+    return Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]), Number(clock[1]), Number(clock[2]));
+  };
+
+  app.post("/applications/closures", gate("applications.manage"), async (c) => {
+    const viewer = c.get("viewer");
+    const body = await c.req.parseBody({ all: true });
+    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+    if (failure) {
+      c.status(403);
+      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/applications/closures" }));
+    }
+    if (!once(viewer, "closures:new", body)) {
+      setFlash(c, web, spent);
+      return c.redirect("/applications/closures");
+    }
+    const startsAt = utcFrom(field(body, "from_date"), field(body, "from_time"));
+    const endsAt = utcFrom(field(body, "until_date"), field(body, "until_time"));
+    const result = await closureOps.scheduleClosure(client, viewer.member.id, web.guildId, {
+      tracks: fields(body, "tracks").filter(isTrack),
+      startsAt,
+      endsAt,
+      reason: field(body, "reason"),
+      yearly: field(body, "yearly") === "1",
+    });
+    if (!result.ok) keepDraft(c, viewer, "/applications/closures", body);
+    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+    return c.redirect("/applications/closures");
+  });
+
+  app.post("/applications/closures/:id/cancel", gate("applications.manage"), async (c) => {
+    const viewer = c.get("viewer");
+    const body = await c.req.parseBody();
+    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+    if (failure) {
+      c.status(403);
+      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/applications/closures" }));
+    }
+    if (!once(viewer, "closures:cancel", body)) {
+      setFlash(c, web, spent);
+      return c.redirect("/applications/closures");
+    }
+    const closure = closureStore.getClosure(Number(c.req.param("id")));
+    const result =
+      closure && closure.guildId === web.guildId
+        ? await closureOps.cancelScheduledClosure(client, viewer.member.id, closure)
+        : ({ ok: false, reason: "That closure isn't here." } as const);
+    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+    return c.redirect("/applications/closures");
+  });
 
   /*
    * The old per-status address, kept working.

@@ -1,3 +1,5 @@
+import { ApplicationTabs, ClosureBanner } from "./closures.js";
+import type { Closure } from "../../db/closureStore.js";
 import {
   AUTHORISED_COMPANY,
   LSPD_RECORD_REQUEST_URL,
@@ -152,25 +154,26 @@ export const ApplicationList: FC<{
   /** By status, on the tab being shown. */
   counts: Map<string, number>;
   /** How many each tab holds, whatever the filters. */
-  tabs: { current: number; archived: number };
+  tabs: { current: number; archived: number; closures: number };
   filters: ApplicationFilters;
   /** Nicknames for whoever has claimed one, looked up as the page is drawn. */
   members: MemberNames;
-}> = ({ rows, counts, tabs, filters, members }) => (
+  /** Scheduled closures running now, said at the top while they last. */
+  closedNow: Closure[];
+}> = ({ rows, counts, tabs, filters, members, closedNow }) => (
   <>
     <h1>Applications</h1>
     <p class="sub">
       Showing: <strong>{showing(filters, rows.length)}</strong>
     </p>
 
-    <nav class="tabs" aria-label="Applications">
-      <a href={tabHref(filters, false)} aria-current={filters.archived ? undefined : "page"}>
-        Current ({tabs.current})
-      </a>
-      <a href={tabHref(filters, true)} aria-current={filters.archived ? "page" : undefined}>
-        Archived ({tabs.archived})
-      </a>
-    </nav>
+    <ApplicationTabs
+      on={filters.archived ? "archived" : "current"}
+      counts={tabs}
+      currentHref={tabHref(filters, false)}
+      archivedHref={tabHref(filters, true)}
+    />
+    <ClosureBanner active={closedNow} />
     {filters.archived ? (
       <p class="muted small">
         Accepted, denied and withdrawn applications move here {APPLICATION_ARCHIVE_DAYS} days after they were marked

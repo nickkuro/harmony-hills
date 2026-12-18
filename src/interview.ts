@@ -20,7 +20,7 @@ import {
 import * as store from "./db/store.js";
 import { keepDiscordReply } from "./db/publicStore.js";
 import { applicantRefusal, blockFor } from "./ops/hiringBlocks.js";
-import { filledReason, trackIsOpen, trackLabel, trackPingRoleIds } from "./tracks.js";
+import { closedMessageFor, filledReason, trackIsOpen, trackLabel, trackPingRoleIds } from "./tracks.js";
 import {
   helpTextFor,
   optionsForQuestion,
@@ -73,7 +73,7 @@ export function checkEligibility(
   track: Track,
 ): Eligibility {
   const open = trackIsOpen(config, track) ? 1 : 0;
-  if (!open) return { ok: false, reason: config.closedMessage };
+  if (!open) return { ok: false, reason: closedMessageFor(config, track) };
 
   // Banned out of character: whichever character they'd apply as.
   const banned = blockFor(guildId, { userId });

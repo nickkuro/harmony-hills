@@ -1,3 +1,4 @@
+import { closureNote, trackIsOpen } from "../tracks.js";
 import {
   ActionRowBuilder,
   ChannelType,
@@ -1522,11 +1523,12 @@ async function showConfig(
       {
         name: "Availability",
         value: [
-          `Volunteer: **${config.volunteerOpen ? "OPEN" : "CLOSED"}**${
+          // Closed on a schedule reads as closed, with what for and until when.
+          `Volunteer: **${trackIsOpen(config, "volunteer") ? "OPEN" : "CLOSED"}**${closureNote(config, "volunteer")}${
             config.volunteerHidden ? " · hidden from the panel" : ""
           }`,
-          `Paid: **${config.paidOpen ? "OPEN" : "CLOSED"}**`,
-          `Exempt: **${config.exemptOpen ? "OPEN" : "CLOSED"}**${
+          `Paid: **${trackIsOpen(config, "paid") ? "OPEN" : "CLOSED"}**${closureNote(config, "paid")}`,
+          `Exempt: **${trackIsOpen(config, "exempt") ? "OPEN" : "CLOSED"}**${closureNote(config, "exempt")}${
             config.exemptHidden ? " · hidden from the panel" : ""
           }`,
         ].join("\n"),

@@ -56,7 +56,8 @@ pantry and sponsorship features taken out.
 - **An edited reply is relayed again.** Somebody who sends a greeting and then
   edits it into a letter no longer has staff seeing only the greeting.
 - `/application open` and `/application close` toggle either track; the live
-  panel updates itself.
+  panel updates itself. **Closures can be scheduled ahead**, for the holidays,
+  and close and reopen applications on their own.
 - **Shifts, meetings and events** carry sign-ups, reminders and attendance, and
   attendance is what payroll pays on: rates are per shift, event, meeting and
   application closed, each with its own weekly ceiling.
@@ -677,6 +678,9 @@ staff-only and are refused for everyone else.
 |---------|---------|
 | `/application open track:` | Open Volunteer, Paid, or both. Refreshes the panel |
 | `/application close track:` | Close Volunteer, Paid, or both |
+| `/application closure schedule track: from: until: reason: [yearly:]` | Close applications for a while on a schedule. See [Scheduled closures](#scheduled-closures) |
+| `/application closure list` | Closures running now and still to come, with their numbers |
+| `/application closure cancel id:` | Call one off; a running one reopens applications now |
 | `/application filled position: [filled:]` | Mark one position filled, or `filled:False` to take applications for it again. The rest of its track stays open |
 | `/application panel [channel:]` | Post the panel (removes any previous one) |
 | `/application refresh` | Re-render the live panel |
@@ -688,6 +692,33 @@ staff-only and are refused for everyone else.
 | `/application interview-cancel id:` | Call one off and tell both sides |
 | `/application recording id:` | Get the link for filing the interview log on the dashboard |
 | `/application handler id: [user:]` | **Management** — put somebody on an application, or take them off when `user:` is left empty |
+
+### Scheduled closures
+
+For the holidays, a quiet week or a move, applications can be closed ahead of
+time, from one moment to another, and open again on their own. On the
+dashboard it's the **Closures** tab of **Applications**; in Discord,
+`/application closure schedule`. Both need **Open and close hiring**; anybody
+who can see applications can see what's scheduled.
+
+- **Pick the tracks, the times (UTC) and what it's for.** Applicants read
+  "Applications are closed for *the holidays* until 02/JAN/2027 00:00 UTC", on
+  the panel, on the website and when they press a button to apply. In Discord,
+  `from:` and `until:` take the same times as shifts (`24/DEC/2026 00:00`,
+  `in 2h`, a pasted `<t:…>`), and `until:` also takes a length, like `8d`.
+- **Nothing changes until it starts.** Then the panel redraws, the audit log
+  says so, and nobody can start an application on those tracks. Anybody partway
+  through one can still finish it. When it ends, the panel redraws again.
+- **A track's own open or closed setting is left alone.** One closed by hand
+  stays closed after a closure ends; one open stays open throughout, closed only
+  for the window.
+- **Repeat every year** puts it back on the same dates next year once it ends
+  (29 February becomes the 28th).
+- At most 60 days; close a track by hand for longer. Closures may overlap: the
+  one ending last decides when a track opens again. Cancelling a running one
+  reopens now.
+- While one runs, every Applications tab says so at the top, and
+  `/appconfig view` shows the tracks closed, with what for and until when.
 
 ### `/appconfig` — setup (Manage Server)
 

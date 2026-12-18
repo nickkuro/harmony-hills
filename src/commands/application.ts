@@ -7,6 +7,9 @@ import {
 } from "discord.js";
 import * as store from "./../db/store.js";
 import { trackLabel } from "../tracks.js";
+import * as closureOps from "../closures.js";
+import * as closureStore from "../db/closureStore.js";
+import { discordTime, parseAfter, parseShiftStart } from "../shiftTime.js";
 import { accessName, hasFeature, isManagement, type Access } from "../permissions.js";
 import { postPanel, refreshPanel } from "../panelManager.js";
 import { buildApplicationEmbed } from "../review.js";
@@ -27,6 +30,9 @@ import { outcomeReply } from "../retry.js";
 const SUBCOMMAND_ACCESS: Record<string, Access> = {
   open: "applications.manage",
   close: "applications.manage",
+  "closure:schedule": "applications.manage",
+  "closure:cancel": "applications.manage",
+  "closure:list": "applications.view",
   filled: "applications.manage",
   panel: "applications.manage",
   refresh: "applications.manage",
@@ -41,7 +47,9 @@ export async function handleApplicationCommand(
   if (!interaction.inCachedGuild()) return;
 
   const config = store.getConfig(interaction.guildId);
-  const subcommand = interaction.options.getSubcommand();
+  // A group's subcommands are kept apart by its name: `closure:schedule`.
+  const group = interaction.options.getSubcommandGroup(false);
+  const subcommand = group ? `${group}:${interaction.options.getSubcommand()}` : interaction.options.getSubcommand();
   const needs = SUBCOMMAND_ACCESS[subcommand] ?? "applications.work";
   if (!hasFeature(interaction.member, config, needs)) {
     await interaction.reply({
@@ -52,6 +60,15 @@ export async function handleApplicationCommand(
   }
 
   switch (subcommand) {
+    case "closure:schedule":
+      await scheduleClosureCommand(interaction);
+      return;
+    case "closure:list":
+      await listClosuresCommand(interaction);
+      return;
+    case "closure:cancel":
+      await cancelClosureCommand(interaction);
+      return;
     case "open":
       await setTrackOpen(interaction, true);
       return;
@@ -97,6 +114,73 @@ export async function handleApplicationCommand(
         flags: MessageFlags.Ephemeral,
       });
   }
+}
+
+// --- Scheduled closures ---------------------------------------------------
+
+/** `/application closure schedule`: closed from one time to another, then open again. */
+async function scheduleClosureCommand(interaction: ChatInputCommandInteraction<"cached">): Promise<void> {
+  const track = interaction.options.getString("track", true);
+  const from = parseShiftStart(interaction.options.getString("from", true));
+  if (!from.ok) {
+    await interaction.reply({ content: `**from:** ${from.error}`, flags: MessageFlags.Ephemeral });
+    return;
+  }
+  const until = parseAfter(interaction.options.getString("until", true), from.startsAt);
+  if (!until.ok) {
+    await interaction.reply({ content: `**until:** ${until.error}`, flags: MessageFlags.Ephemeral });
+    return;
+  }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const result = await closureOps.scheduleClosure(interaction.client, interaction.user.id, interaction.guildId, {
+    tracks: track === "both" ? closureOps.ALL_TRACKS : [track as Track],
+    startsAt: from.startsAt,
+    endsAt: until.startsAt,
+    reason: interaction.options.getString("reason", true),
+    yearly: interaction.options.getBoolean("yearly") === true,
+  });
+  if (!result.ok) {
+    await interaction.editReply({ content: result.reason });
+    return;
+  }
+  const closure = result.value;
+  await interaction.editReply({
+    content: [
+      ...result.notes,
+      `**Closure #${closure.id}:** ${discordTime(closure.startsAt)} → ${discordTime(closure.endsAt)} (${discordTime(closure.startsAt, "R")}).`,
+      "-# Anybody partway through an application can still finish it. Cancel with `/application closure cancel`.",
+    ].join("\n"),
+  });
+}
+
+/** `/application closure list`: what's running and what's coming. */
+async function listClosuresCommand(interaction: ChatInputCommandInteraction<"cached">): Promise<void> {
+  const now = Date.now();
+  const list = closureStore.listClosures(interaction.guildId, { now });
+  await interaction.reply({
+    content: list.length
+      ? [
+          "**Scheduled closures**",
+          ...list.map(
+            (closure) =>
+              `${closureOps.stateAt(closure, now) === "active" ? "🔒 **Now**" : "🗓️"} **#${closure.id}** ${closureOps.tracksLabel(closure.tracks)} for ${closure.reason}: ${discordTime(closure.startsAt)} → ${discordTime(closure.endsAt)}${closure.yearly ? " · every year" : ""}`,
+          ),
+        ].join("\n")
+      : "No closures scheduled. Add one with `/application closure schedule`.",
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+/** `/application closure cancel`: called off, and reopened now if it was running. */
+async function cancelClosureCommand(interaction: ChatInputCommandInteraction<"cached">): Promise<void> {
+  const closure = closureStore.getClosure(interaction.options.getInteger("id", true));
+  if (!closure || closure.guildId !== interaction.guildId) {
+    await interaction.reply({ content: "There's no closure with that number. See `/application closure list`.", flags: MessageFlags.Ephemeral });
+    return;
+  }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const result = await closureOps.cancelScheduledClosure(interaction.client, interaction.user.id, closure);
+  await interaction.editReply({ content: result.ok ? result.notes.join("\n") : result.reason });
 }
 
 async function setTrackOpen(

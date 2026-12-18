@@ -324,6 +324,57 @@ export const permissionsCommand = new SlashCommandBuilder()
           .setDescription("On = only positions count")
           .setRequired(true),
       ),
+  )
+  // Closing applications for a while, ahead of time: the holidays, say.
+  .addSubcommandGroup((group) =>
+    group
+      .setName("closure")
+      .setDescription("Close applications for a while, on a schedule")
+      .addSubcommand((sub) =>
+        sub
+          .setName("schedule")
+          .setDescription("Close applications from one time to another, then reopen them")
+          .addStringOption((option) =>
+            option
+              .setName("track")
+              .setDescription("Which applications to close")
+              .setRequired(true)
+              .addChoices(...TRACK_CHOICES),
+          )
+          .addStringOption((option) =>
+            option
+              .setName("from")
+              .setDescription("When it starts, in UTC: 24/DEC/2026 00:00, in 2h, or a <t:…>")
+              .setRequired(true)
+              .setMaxLength(60),
+          )
+          .addStringOption((option) =>
+            option
+              .setName("until")
+              .setDescription("When it ends, in UTC: 02/JAN/2027 00:00, or a length like 8d")
+              .setRequired(true)
+              .setMaxLength(60),
+          )
+          .addStringOption((option) =>
+            option
+              .setName("reason")
+              .setDescription('What for, as applicants read it: "the holidays"')
+              .setRequired(true)
+              .setMaxLength(80),
+          )
+          .addBooleanOption((option) =>
+            option.setName("yearly").setDescription("Close for the same dates every year"),
+          ),
+      )
+      .addSubcommand((sub) => sub.setName("list").setDescription("Closures running now and still to come"))
+      .addSubcommand((sub) =>
+        sub
+          .setName("cancel")
+          .setDescription("Call a closure off; a running one reopens applications now")
+          .addIntegerOption((option) =>
+            option.setName("id").setDescription("Its number, from /application closure list").setRequired(true).setMinValue(1),
+          ),
+      ),
   );
 
 export const appConfigCommand = new SlashCommandBuilder()

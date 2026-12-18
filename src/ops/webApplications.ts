@@ -12,7 +12,7 @@ import {
 } from "../interview.js";
 import { applyStatusChange, relayApplicantReply } from "../review.js";
 import { questionsForTrack, validateAnswer, optionsForQuestion, type Question } from "../questions.js";
-import { trackIsOpen } from "../tracks.js";
+import { closedMessageFor, trackIsOpen } from "../tracks.js";
 import { formatDay, formatMoment, today, formatDate } from "../dates.js";
 import { publicPosition, type PublicPosition } from "../public/live.js";
 import {
@@ -133,7 +133,9 @@ export function closedReason(config: GuildConfig, position: PublicPosition): str
   if (!config.webApplicationsOpen) {
     return "Applications on the website are paused for now. You can still apply in our Discord server.";
   }
-  if (!trackIsOpen(config, position.track)) return forWeb(config.closedMessage) || "This position isn't taking applications right now.";
+  if (!trackIsOpen(config, position.track)) {
+    return forWeb(closedMessageFor(config, position.track)) || "This position isn't taking applications right now.";
+  }
   if (position.filled) {
     return position.track === "volunteer"
       ? "We have all the volunteers we need for the moment, so we're not taking volunteer applications right now. Do check back with us."

@@ -908,6 +908,17 @@ th.pick input, td.pick input { margin: 2px 0 0; }
 .clock-face.quiet .face { font-size: 21px; color: var(--muted); letter-spacing: -0.01em; }
 .clock-face.quiet .on { font-size: 12.5px; }
 
+/* Scheduled closures: the line on every Applications tab while one runs, and the form. */
+.closure-banner p { margin: 0; }
+.closure-page .manage { margin-top: 24px; }
+.closure-banner p + p { margin-top: 6px; }
+.closure-tracks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; border: 0; }
+.closure-tracks legend { padding: 0; margin-bottom: 6px; font-weight: 600; color: var(--heading); }
+.closure-when { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.closure-pair { display: flex; gap: 8px; }
+.closure-pair input[type="date"] { flex: 1 1 60%; }
+.closure-pair input[type="time"] { flex: 1 1 40%; }
+
 /* The converter, under the clocks: a row each way, the answer under its inputs. */
 .converter { max-width: 860px; padding: 16px 20px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .converter h2 { margin: 0 0 4px; }
