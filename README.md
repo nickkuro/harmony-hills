@@ -2247,6 +2247,30 @@ Lab, whatever suits — and the list groups by it. Nothing else depends on it.
 It exists because a catalogue of fifty jobs in one flat table is unreadable,
 and the areas are yours to invent rather than ours to hardcode.
 
+### Editing many at once: the sheet
+
+**Farm jobs → Edit jobs in a sheet** puts the whole catalogue on one page, a
+row per job, the way a shop owner edits a page of products at once. Change as
+many cells as you like (name, area, where, urgency, pay, how it comes up,
+chance, time, interval, cooldown, weight, takeable, live) and **Save** them
+together. Filter by area or search by name to work on part of it.
+
+- **Changed cells are marked** and the save bar counts them. Enter and the
+  arrow keys move up and down a column. **Columns** hides the ones you don't
+  need, and the page remembers. Leaving with unsaved changes asks first.
+- **All or nothing.** If any row is wrong (a pay of "lots", an empty name),
+  nothing is saved. The sheet comes back with what you typed, and each bad row
+  is marked with why.
+- **Only changed rows are written**, with one audit entry for the save.
+- **A row somebody else changed** after you opened the sheet is refused rather
+  than overwritten. Reload to see their change.
+- Seasons, days of the week, agencies and the wording stay on each job's own
+  page, a click away from its `#` number.
+
+It changes many jobs at once, so it's held to the same rule as the other bulk
+tools: **Manage farm jobs** plus the **Mass editing** power (the Founder and
+Co-Founder to start with), or the Config permission.
+
 ### Keeping it sane
 
 Three things stop a full catalogue turning into a wall of pings:

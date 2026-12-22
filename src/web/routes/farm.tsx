@@ -125,6 +125,15 @@ export const JobList: FC<{
       simply passes.
     </p>
 
+    {canManage && pick ? (
+      <p class="farm-sheet-link">
+        <a class="btn ghost small" href="/farm/sheet">
+          ▦ Edit jobs in a sheet
+        </a>{" "}
+        <span class="muted small">Every job a row: pay, area, timing and more, changed in place and saved together.</span>
+      </p>
+    ) : null}
+
     {proofsWaiting > 0 ? (
       <div class="callout">
         📸 <strong>{proofsWaiting === 1 ? "1 job's proof is" : `${proofsWaiting} jobs' proof is`}</strong> waiting to be

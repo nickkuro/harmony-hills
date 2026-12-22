@@ -24,11 +24,8 @@ import {
 import {
   FARM_TASK_TRIGGER_META,
   FARM_TASK_URGENCY_META,
-  formatSeasonBound,
-  matchSeasonPreset,
   type FarmTaskRow,
   type FarmTaskRunRow,
-  type SeasonRange,
 } from "../types.js";
 import { outcomeReply } from "../retry.js";
 
@@ -385,24 +382,7 @@ export async function handleTaskModal(
  * slash options to three: the dashboard is where a job wants several odd
  * stretches of the year.
  */
-function seasonInputFrom(seasons: SeasonRange[]): Partial<farmOps.TaskInput> {
-  const names: string[] = [];
-  let custom: SeasonRange | null = null;
-
-  for (const range of seasons) {
-    const preset = matchSeasonPreset(range);
-    if (preset) names.push(preset);
-    else custom ??= range;
-  }
-
-  if (custom) names.push("custom");
-
-  return {
-    seasons: names,
-    seasonFrom: custom ? formatSeasonBound(custom.from) : null,
-    seasonUntil: custom ? formatSeasonBound(custom.until) : null,
-  };
-}
+const seasonInputFrom = farmOps.seasonInputFrom;
 
 /** Reads `spring,summer` or `Spring Summer`. Unknown names are left in. */
 export function parseSeasonNames(raw: string): string[] {
@@ -412,10 +392,7 @@ export function parseSeasonNames(raw: string): string[] {
     .filter((part) => part && part !== "all");
 }
 
-function minuteToClock(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  return `${String(hours).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-}
+const minuteToClock = farmOps.minuteToClock;
 
 /** The mechanics, as options. Wording stays where it was. */
 async function editTask(

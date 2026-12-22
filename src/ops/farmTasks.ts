@@ -22,6 +22,8 @@ import {
   parseMinuteOfDay,
   parseSeasonBound,
   SEASON_PRESETS,
+  formatSeasonBound,
+  matchSeasonPreset,
   type SeasonRange,
   triggerUses,
   type FarmTaskRow,
@@ -32,6 +34,7 @@ import { proofHowTo } from "./farmPay.js";
 import { formatMoney } from "../treasury.js";
 import { dropMessage } from "./discordCleanup.js";
 import { rolesForAgency } from "../agencies.js";
+import { mayMassEdit } from "../permissions.js";
 
 /**
  * Farm jobs: the catalogue, and raising one.
@@ -956,4 +959,176 @@ function warnings(guildId: string, task: FarmTaskRow): string[] {
   }
 
   return notes;
+}
+
+// ---------------------------------------------------------------------------
+// The sheet: many jobs edited at once, a row each
+// ---------------------------------------------------------------------------
+
+/** `14:05`, from minutes past midnight. The end of the day reads as midnight. */
+export function minuteToClock(minutes: number): string {
+  const day = minutes >= 1440 ? 0 : minutes;
+  const hours = Math.floor(day / 60);
+  return `${String(hours).padStart(2, "0")}:${String(day % 60).padStart(2, "0")}`;
+}
+
+/** A job's seasons as the form takes them: named ones, and one custom pair. */
+export function seasonInputFrom(seasons: SeasonRange[]): Partial<TaskInput> {
+  const names: string[] = [];
+  let custom: SeasonRange | null = null;
+  for (const range of seasons) {
+    const preset = matchSeasonPreset(range);
+    if (preset) names.push(preset);
+    else custom ??= range;
+  }
+  if (custom) names.push("custom");
+  return {
+    seasons: names,
+    seasonFrom: custom ? formatSeasonBound(custom.from) : null,
+    seasonUntil: custom ? formatSeasonBound(custom.until) : null,
+  };
+}
+
+/** A job as it stands, written back out as input, so a change to part of it keeps the rest. */
+export function inputFromTask(task: FarmTaskRow): TaskInput {
+  return {
+    title: task.title,
+    body: task.body,
+    location: task.location,
+    category: task.category,
+    urgency: task.urgency,
+    positions: task.positions,
+    agencies: task.agencies,
+    assignment: task.assignment,
+    trigger: task.trigger,
+    chancePercent: task.chancePercent,
+    dailyAt: task.dailyMinute === null ? null : minuteToClock(task.dailyMinute),
+    monthDay: task.monthDay,
+    intervalMinutes: task.intervalMinutes,
+    activeFrom: minuteToClock(task.activeFrom),
+    // A window running to the end of the day is the same as no window: 00:00 to 00:00.
+    activeUntil: minuteToClock(task.activeUntil >= 1440 ? task.activeFrom : task.activeUntil),
+    weekdays: task.weekdays,
+    ...seasonInputFrom(task.seasons),
+    cooldownMinutes: task.cooldownMinutes,
+    weight: task.weight,
+    claimable: task.claimable === 1,
+    pay: task.pay,
+    enabled: task.enabled === 1,
+  };
+}
+
+/** One row of the sheet, as typed. */
+export interface SheetRow {
+  id: number;
+  /** The job's `updatedAt` when the sheet was opened, so a change made elsewhere since isn't trodden on. */
+  rev: number;
+  title: string;
+  category: string;
+  location: string;
+  urgency: string;
+  pay: string;
+  trigger: string;
+  chance: string;
+  at: string;
+  every: string;
+  cooldown: string;
+  weight: string;
+  claimable: boolean;
+  enabled: boolean;
+}
+
+/** The fields the sheet edits, to tell whether a row changed. */
+const SHEET_FIELDS = [
+  "title",
+  "category",
+  "location",
+  "urgency",
+  "pay",
+  "trigger",
+  "chancePercent",
+  "dailyMinute",
+  "intervalMinutes",
+  "cooldownMinutes",
+  "weight",
+  "claimable",
+  "enabled",
+] as const;
+
+export type SheetResult =
+  | { ok: true; saved: number; notes: string[] }
+  | { ok: false; reason: string; rowErrors: Record<number, string> };
+
+/**
+ * Saves the sheet: every row that changed, checked by the same rules as the
+ * job's own page. All or nothing: if any row is wrong, none is saved, and
+ * each wrong row says why, so the sheet can come back as it was typed.
+ */
+export async function saveSheet(client: Client, actorId: string, guildId: string, rows: SheetRow[]): Promise<SheetResult> {
+  const guild = await client.guilds.fetch(guildId).catch(() => null);
+  const actor = guild ? await guild.members.fetch(actorId).catch(() => null) : null;
+  if (!actor || !mayMassEdit(actor, store.getConfig(guildId))) {
+    return { ok: false, reason: "Editing jobs in a sheet is for the Founder, the Co-Founder, and anybody with the Config permission.", rowErrors: {} };
+  }
+  const rowErrors: Record<number, string> = {};
+  const changes: { task: FarmTaskRow; patch: Parameters<typeof store.updateFarmTask>[1] }[] = [];
+  for (const row of rows) {
+    const task = store.getFarmTask(row.id);
+    if (!task || task.guildId !== guildId) {
+      rowErrors[row.id] = "That job has been deleted since the sheet was opened.";
+      continue;
+    }
+    const parsed = parseTask({
+      ...inputFromTask(task),
+      title: row.title,
+      category: row.category,
+      location: row.location,
+      urgency: row.urgency,
+      pay: row.pay.replace(/[$,\s]/g, "") || "0",
+      trigger: row.trigger,
+      chancePercent: row.chance,
+      dailyAt: row.at || (task.dailyMinute === null ? null : minuteToClock(task.dailyMinute)),
+      intervalMinutes: row.every,
+      cooldownMinutes: row.cooldown,
+      weight: row.weight,
+      claimable: row.claimable,
+      enabled: row.enabled,
+    });
+    if (!parsed.ok) {
+      rowErrors[row.id] = parsed.reason;
+      continue;
+    }
+    const value = parsed.value as Record<string, unknown>;
+    const current = task as unknown as Record<string, unknown>;
+    const changed = SHEET_FIELDS.filter((field) => (value[field] ?? null) !== (current[field] ?? null));
+    if (changed.length === 0) continue;
+    if (task.updatedAt !== row.rev) {
+      rowErrors[row.id] = "Somebody changed this job since you opened the sheet. Reload it to see their change.";
+      continue;
+    }
+    changes.push({ task, patch: Object.fromEntries(changed.map((field) => [field, value[field]])) });
+  }
+
+  const wrong = Object.keys(rowErrors).length;
+  if (wrong > 0) {
+    return {
+      ok: false,
+      reason: `Nothing was saved: ${wrong === 1 ? "one row needs" : `${wrong} rows need`} another look.`,
+      rowErrors,
+    };
+  }
+  if (changes.length === 0) return { ok: true, saved: 0, notes: ["Nothing had changed."] };
+
+  for (const change of changes) store.updateFarmTask(change.task.id, change.patch);
+  if (client) {
+    logAction(client, {
+      guildId,
+      actorId,
+      action: "farmtask.sheet",
+      summary: `Changed ${changes.length === 1 ? "a job" : `${changes.length} jobs`} in the sheet`,
+      level: "important",
+      details: [{ name: "Jobs", value: changes.map((change) => change.task.title).join(", ").slice(0, 1000) }],
+    });
+  }
+  return { ok: true, saved: changes.length, notes: [`Saved ${changes.length === 1 ? "1 job" : `${changes.length} jobs`}.`] };
 }

@@ -209,6 +209,7 @@ import { ClosuresPage } from "./routes/closures.js";
 import * as farmPay from "../ops/farmPay.js";
 import * as farmProofs from "../db/farmProofStore.js";
 import { ProofQueue, type ProofCard } from "./routes/farmProofs.js";
+import { FarmSheet } from "./routes/farmSheet.js";
 import { trackIsPaid } from "../tracks.js";
 import * as mailOps from "../mail.js";
 import * as mailStore from "../db/mailStore.js";
@@ -6760,6 +6761,111 @@ export function createWebServer(
     const result = await farmOps.clearUntakenRuns(client, viewer.member.id, web.guildId, Number(field(body, "hours")));
     setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
     return c.redirect("/farm");
+  });
+
+  // The sheet: every job a row, edited together. Ahead of /farm/:id too.
+
+  /** The jobs the sheet shows: one area, or a search, or all of them. */
+  function sheetTasks(area: string, query: string) {
+    const all = store.getFarmTasks(web.guildId);
+    const wanted = query.trim().toLowerCase();
+    return {
+      all,
+      shown: all
+        .filter((task) => !area || (task.category ?? "") === area)
+        .filter((task) => !wanted || task.title.toLowerCase().includes(wanted))
+        .sort((a, b) => (a.category ?? "").localeCompare(b.category ?? "") || a.title.localeCompare(b.title)),
+    };
+  }
+
+  function sheetPage(c: Context, area: string, query: string, refused?: { typed: Map<number, farmOps.SheetRow>; rowErrors: Record<number, string> }) {
+    const viewer = c.get("viewer");
+    const { all, shown } = sheetTasks(area, query);
+    return shell(
+      c,
+      "Farm jobs sheet",
+      FarmSheet({
+        tasks: shown,
+        areas: [...new Set(all.map((task) => task.category).filter((name): name is string => Boolean(name)))].sort(),
+        filter: { area, query },
+        csrf: viewer.session.csrfToken,
+        token: issueActionToken(viewer, "farm:sheet"),
+        typed: refused?.typed,
+        rowErrors: refused?.rowErrors,
+        total: all.length,
+      }),
+      { wide: true },
+    );
+  }
+
+  /** The sheet changes many jobs at once, so it's held to the same rule as the bulk tools. */
+  const SHEET_REFUSED = "Editing jobs in a sheet is for the Founder, the Co-Founder, and anybody with the Config permission.";
+
+  app.get("/farm/sheet", gate("farmtasks.manage"), (c) => {
+    if (!c.get("viewer").mayMassEdit()) {
+      setFlash(c, web, { tone: "bad", lines: [SHEET_REFUSED] });
+      return c.redirect("/farm");
+    }
+    return sheetPage(c, (c.req.query("area") ?? "").slice(0, 60), (c.req.query("q") ?? "").slice(0, 60));
+  });
+
+  app.post("/farm/sheet", gate("farmtasks.manage"), async (c) => {
+    const viewer = c.get("viewer");
+    const body = await c.req.parseBody({ all: true });
+    const back = field(body, "back").startsWith("/farm/sheet") ? field(body, "back") : "/farm/sheet";
+    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+    if (failure) {
+      c.status(403);
+      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back }));
+    }
+    if (!viewer.mayMassEdit()) {
+      setFlash(c, web, { tone: "bad", lines: [SHEET_REFUSED] });
+      return c.redirect("/farm");
+    }
+    if (!once(viewer, "farm:sheet", body)) {
+      setFlash(c, web, spent);
+      return c.redirect(back);
+    }
+    // A tick box sends a hidden 0 and then, ticked, a 1: the last one says.
+    const ticked = (name: string) => fields(body, name).at(-1) === "1";
+    const rows: farmOps.SheetRow[] = [...new Set(fields(body, "rows").map(Number))]
+      .filter((id) => id > 0)
+      .map((id) => {
+        const cell = (name: string) => field(body, `r${id}_${name}`);
+        return {
+          id,
+          rev: Number(cell("rev")),
+          title: cell("title"),
+          category: cell("category"),
+          location: cell("location"),
+          urgency: cell("urgency"),
+          pay: cell("pay"),
+          trigger: cell("trigger"),
+          chance: cell("chance"),
+          at: cell("at"),
+          every: cell("every"),
+          cooldown: cell("cooldown"),
+          weight: cell("weight"),
+          claimable: ticked(`r${id}_claimable`),
+          enabled: ticked(`r${id}_enabled`),
+        };
+      });
+    const result = await farmOps.saveSheet(client, viewer.member.id, web.guildId, rows);
+    if (!result.ok && Object.keys(result.rowErrors).length === 0) {
+      setFlash(c, web, { tone: "bad", lines: [result.reason] });
+      return c.redirect("/farm");
+    }
+    if (!result.ok) {
+      // Straight back, every cell as typed and every wrong row marked.
+      c.status(400);
+      const url = new URL(back, "http://x");
+      return sheetPage(c, url.searchParams.get("area") ?? "", url.searchParams.get("q") ?? "", {
+        typed: new Map(rows.map((row) => [row.id, row])),
+        rowErrors: result.rowErrors,
+      });
+    }
+    setFlash(c, web, { tone: "ok", lines: result.notes });
+    return c.redirect(back);
   });
 
   // Proof of paid jobs. Ahead of /farm/:id, which would take "proof" for an id.

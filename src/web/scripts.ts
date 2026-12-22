@@ -604,6 +604,121 @@ export const SCRIPT = `
   rememberSectionFold();
   syncJobForm();
   rememberFolds();
+  /**
+   * The farm jobs sheet. Marks each changed cell and counts them on the save
+   * bar; Enter and the up and down arrows move along a column the way a
+   * spreadsheet does; the column picker hides columns, remembered here; and
+   * leaving with unsaved changes asks first. The form works without any of it.
+   */
+  function farmSheet() {
+    var form = document.querySelector("form[data-sheet]");
+    var page = document.querySelector(".farm-sheet");
+    if (!page) return;
+
+    var picker = document.querySelector("[data-sheet-cols]");
+    if (picker) {
+      picker.hidden = false;
+      var hidden = [];
+      try {
+        hidden = JSON.parse(localStorage.getItem("sheet:hidden") || "[]") || [];
+      } catch (error) {
+        hidden = [];
+      }
+      var boxes = picker.querySelectorAll("input[type=checkbox]");
+      for (var b = 0; b < boxes.length; b += 1) {
+        (function (box) {
+          var key = box.value;
+          if (hidden.indexOf(key) >= 0) {
+            box.checked = false;
+            page.classList.add("hide-" + key);
+          }
+          box.addEventListener("change", function () {
+            page.classList.toggle("hide-" + key, !box.checked);
+            var now = [];
+            for (var k = 0; k < boxes.length; k += 1) if (!boxes[k].checked) now.push(boxes[k].value);
+            try {
+              localStorage.setItem("sheet:hidden", JSON.stringify(now));
+            } catch (error) {
+              // Not remembered, but hidden for now all the same.
+            }
+          });
+        })(boxes[b]);
+      }
+    }
+
+    if (!form) return;
+    var count = form.querySelector("[data-sheet-count]");
+    var bar = form.querySelector(".sheet-bar");
+    var leaving = false;
+
+    function isChanged(input) {
+      var was = input.getAttribute("data-was");
+      if (input.type === "checkbox") return input.checked !== (was === "1");
+      return input.value !== was;
+    }
+
+    function tally() {
+      var cells = form.querySelectorAll("[data-was]");
+      var changed = 0;
+      var rows = {};
+      for (var i = 0; i < cells.length; i += 1) {
+        var on = isChanged(cells[i]);
+        cells[i].classList.toggle("changed", on);
+        if (on) {
+          changed += 1;
+          var tr = cells[i].closest("tr");
+          if (tr) rows[tr.getAttribute("data-row")] = true;
+        }
+      }
+      var jobs = Object.keys(rows).length;
+      if (count) {
+        count.textContent = changed === 0
+          ? "No unsaved changes."
+          : changed + (changed === 1 ? " unsaved change" : " unsaved changes") + " in " + jobs + (jobs === 1 ? " job." : " jobs.");
+      }
+      if (bar) bar.classList.toggle("dirty", changed > 0);
+      return changed;
+    }
+
+    form.addEventListener("input", tally);
+    form.addEventListener("change", tally);
+    if (form.querySelector(".changed")) tally();
+
+    form.addEventListener("keydown", function (event) {
+      var input = event.target;
+      if (!input || input.tagName !== "INPUT" || (input.type !== "text" && input.type !== "time")) return;
+      var step = 0;
+      if (event.key === "Enter" || event.key === "ArrowDown") step = event.shiftKey && event.key === "Enter" ? -1 : 1;
+      else if (event.key === "ArrowUp") step = -1;
+      if (!step) return;
+      var cell = input.closest("td");
+      var row = input.closest("tr");
+      if (!cell || !row) return;
+      var name = input.name.replace(/^r\\d+_/, "");
+      var next = step > 0 ? row.nextElementSibling : row.previousElementSibling;
+      while (next && !next.hasAttribute("data-row")) next = step > 0 ? next.nextElementSibling : next.previousElementSibling;
+      // Enter never sends the form from the sheet: Save does that.
+      if (event.key === "Enter") event.preventDefault();
+      if (!next) return;
+      var target = next.querySelector('input[name="r' + next.getAttribute("data-row") + "_" + name + '"]:not([type=hidden])');
+      if (target) {
+        event.preventDefault();
+        target.focus();
+        if (target.select) target.select();
+      }
+    });
+
+    form.addEventListener("submit", function () {
+      leaving = true;
+    });
+    window.addEventListener("beforeunload", function (event) {
+      if (leaving || form.querySelectorAll(".changed").length === 0) return;
+      event.preventDefault();
+      event.returnValue = "";
+    });
+  }
+
   frameEditors();
+  farmSheet();
 })();
 `.trim();
