@@ -2323,6 +2323,45 @@ knows when the crew can be there — which is what the form asks for.
 | `/farmtask remove id:` | Delete the template. Jobs already called out stay |
 | `/farmtask history` | What has been called out lately, and who took it |
 | `/farmtask refresh-posts` | Redraw every job still on the board, so older posts gain the buttons added since |
+| `/farmtask edit id: pay:` | What a job pays, once proof is approved. `0` is unpaid |
+| `/farmtask pick job:` | Anybody on the books: pick a job to do yourself. See [Paid farm jobs](#paid-farm-jobs) |
+| `/farmtask proof job: screenshot: [note:] [helper:]…` | Send proof a job is done, with up to two screenshots and four helpers |
+| `/farmtask mine` | Your jobs on the go, and how your proof is getting on |
+| `/farmtask putback job:` | Put back a job you picked |
+
+### Paid farm jobs
+
+Jobs can pay. Give one a price (**Pays** on its page, or `/farmtask edit id:
+pay:`) and it's paid to whoever does it, once their proof is approved. Jobs
+still come up on their own exactly as before; on top of that, anybody on our
+books can pick one to do themselves.
+
+- **Picking:** `/farmtask pick` in Discord, or **Your employment → Farm jobs** on
+  the dashboard, offers every live, takeable, in-season job with its pay. A
+  picked job is theirs for 24 hours, then goes back; three at a time at most.
+  The same job can't be picked again by the same person inside its cooldown
+  (an hour at least). Picking doesn't touch the caller: no cooldown, no count,
+  nothing against the day's allowance.
+- **Proof:** a screenshot or up to four (PNG, JPEG, WebP or GIF, 4 MB each), a
+  line about it, and who came along, from `/farmtask proof` or the same page.
+  Screenshots are kept by the bot, as Discord's links stop working after a day.
+  **Done** on a paid job that came up on the board asks for proof the same way;
+  an unpaid job is still marked done with a press.
+- **Review:** **Farm jobs → Proof of paid jobs** (badged on the menu) shows each
+  one with its screenshots, note, helpers and what it comes to. Anybody with
+  **Manage farm jobs** approves or rejects it, with a note; a rejection needs
+  one. Nobody can approve their own. Whoever did it is DMed either way, and paid
+  helpers are told their bonus.
+- **Pay:** approved jobs go on the next payroll run as **Farm jobs** and **Farm
+  job bonuses** lines, in the period the proof was approved in. The pay and
+  bonus are as they stood when the proof was sent, so repricing a job later
+  changes nothing already earned. They count whatever the attendance floor, and
+  on top of an agreed personal rate.
+- **Bringing others along:** set **Bonus for bringing others along** under
+  Settings → Farm jobs. With anybody named as helping, the one who did the job
+  gets it once, and so does each paid employee they brought. Volunteers can be
+  named and count toward it, but payroll never pays volunteers, so they draw
+  nothing; the same goes for a volunteer doing a job themselves.
 
 | Setting | Default | Meaning |
 |---------|---------|---------|

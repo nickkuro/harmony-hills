@@ -1851,6 +1851,11 @@ export interface GuildConfig {
   farmTaskQuietMinutes: number;
   /** Most posts in one UTC day, counting every trigger. 0 means no limit. */
   farmTaskDailyCap: number;
+  /**
+   * Whole dollars for bringing others along on a paid farm job: to the one who
+   * did it, and to each paid employee they brought. 0 is no bonus.
+   */
+  farmHelperBonus: number;
   /** Pinged when a job names no positions of its own. */
   farmTaskPingRoleIds: string[];
 
@@ -2198,6 +2203,11 @@ export interface FarmTaskRow {
   weight: number;
   /** Whether the post carries a button to take it on. */
   claimable: number;
+  /**
+   * Whole dollars paid for doing it, once proof is approved. 0 is unpaid, and
+   * an unpaid job is marked done with a press, as it always was.
+   */
+  pay: number;
   enabled: number;
   lastFiredAt: number | null;
   fireCount: number;

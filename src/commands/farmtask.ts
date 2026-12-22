@@ -12,6 +12,8 @@ import {
 import * as store from "./../db/store.js";
 import { hasFeature } from "../permissions.js";
 import * as farmOps from "../ops/farmTasks.js";
+import * as farmPay from "../ops/farmPay.js";
+import * as farmProofs from "../db/farmProofStore.js";
 import * as scheduleOps from "../ops/schedule.js";
 import {
   describeMinutes,
@@ -40,6 +42,21 @@ export async function handleFarmTaskCommand(
   if (!interaction.inCachedGuild()) return;
 
   const config = store.getConfig(interaction.guildId);
+  // Doing jobs is for anybody on the books: the rules are in farmPay.
+  switch (interaction.options.getSubcommand()) {
+    case "pick":
+      await pickCommand(interaction);
+      return;
+    case "proof":
+      await proofCommand(interaction);
+      return;
+    case "mine":
+      await mineCommand(interaction);
+      return;
+    case "putback":
+      await putBackCommand(interaction);
+      return;
+  }
   const reading = ["list", "show", "history"].includes(interaction.options.getSubcommand());
   const needs = reading ? "farmtasks.view" : "farmtasks.manage";
   if (!hasFeature(interaction.member, config, needs)) {
@@ -87,6 +104,104 @@ export async function handleFarmTaskCommand(
         flags: MessageFlags.Ephemeral,
       });
   }
+}
+
+// ---------------------------------------------------------------------------
+// Doing a job yourself: picking it, sending proof, putting it back
+// ---------------------------------------------------------------------------
+
+async function pickCommand(interaction: ChatInputCommandInteraction<"cached">): Promise<void> {
+  const taskId = Number(interaction.options.getString("job", true));
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const result = await farmPay.pickJob(interaction.client, interaction.user.id, interaction.guildId, taskId);
+  await interaction.editReply({ content: outcomeReply(interaction, result), allowedMentions: { users: [] } });
+}
+
+/** One of their jobs on the go, by its number, or a word about why not. */
+async function ownRun(interaction: ChatInputCommandInteraction<"cached">): Promise<FarmTaskRunRow | null> {
+  const run = store.getFarmTaskRun(interaction.options.getInteger("job", true));
+  if (!run || run.guildId !== interaction.guildId) {
+    await interaction.reply({ content: "There's no job with that number. See `/farmtask mine`.", flags: MessageFlags.Ephemeral });
+    return null;
+  }
+  return run;
+}
+
+/** Why an attachment can't be proof, before fetching it: the wrong sort, or too big. */
+function attachmentProblem(attachment: { contentType: string | null; size: number }): string | null {
+  const contentType = (attachment.contentType ?? "").split(";")[0]!.trim();
+  if (!farmPay.PROOF_TYPES.includes(contentType)) return "Screenshots need to be PNG, JPEG, WebP or GIF.";
+  if (attachment.size > 4 * 1024 * 1024) return "Each screenshot can be 4 MB at most.";
+  return null;
+}
+
+/** A Discord attachment, fetched while its link still works, for keeping as proof. */
+async function download(attachment: { url: string; contentType: string | null }): Promise<{ contentType: string; data: Buffer }> {
+  const response = await fetch(attachment.url);
+  if (!response.ok) throw new Error(`fetching the screenshot failed: ${response.status}`);
+  return { contentType: (attachment.contentType ?? "").split(";")[0]!.trim(), data: Buffer.from(await response.arrayBuffer()) };
+}
+
+async function proofCommand(interaction: ChatInputCommandInteraction<"cached">): Promise<void> {
+  const run = await ownRun(interaction);
+  if (!run) return;
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const attachments = [interaction.options.getAttachment("screenshot"), interaction.options.getAttachment("screenshot2")].filter(
+    (attachment): attachment is NonNullable<typeof attachment> => attachment !== null,
+  );
+  const problem = attachments.map(attachmentProblem).find(Boolean);
+  if (problem) {
+    await interaction.editReply({ content: problem });
+    return;
+  }
+  let images: { contentType: string; data: Buffer }[];
+  try {
+    images = await Promise.all(attachments.map(download));
+  } catch {
+    await interaction.editReply({ content: "I couldn't fetch that screenshot from Discord. Try sending it again." });
+    return;
+  }
+  const helpers = ["helper", "helper2", "helper3", "helper4"]
+    .map((name) => interaction.options.getUser(name)?.id)
+    .filter((id): id is string => Boolean(id));
+  const result = await farmPay.submitProof(interaction.client, interaction.user.id, run, {
+    note: interaction.options.getString("note") ?? "",
+    helpers,
+    images,
+  });
+  await interaction.editReply({ content: outcomeReply(interaction, result), allowedMentions: { users: [] } });
+}
+
+async function putBackCommand(interaction: ChatInputCommandInteraction<"cached">): Promise<void> {
+  const run = await ownRun(interaction);
+  if (!run) return;
+  const result = await farmPay.putBack(interaction.user.id, run);
+  await interaction.reply({ content: outcomeReply(interaction, result), flags: MessageFlags.Ephemeral });
+}
+
+async function mineCommand(interaction: ChatInputCommandInteraction<"cached">): Promise<void> {
+  const open = farmProofs.openJobsFor(interaction.guildId, interaction.user.id);
+  const sent = farmProofs.proofsBy(interaction.guildId, interaction.user.id, 8);
+  const title = (taskId: number) => store.getFarmTask(taskId)?.title ?? "A job no longer in the catalogue";
+  const lines = [
+    "**On the go**",
+    ...(open.length
+      ? open.map((run) => {
+          const task = store.getFarmTask(run.taskId);
+          return `• **#${run.id}** ${title(run.taskId)} · ${farmPay.payLabel(task?.pay ?? 0)}`;
+        })
+      : ["Nothing. Pick one with `/farmtask pick`."]),
+    "",
+    "**Proof sent**",
+    ...(sent.length
+      ? sent.map((proof) => {
+          const run = store.getFarmTaskRun(proof.runId);
+          const mark = proof.state === "approved" ? "✅ Approved" : proof.state === "rejected" ? "❌ Not approved" : "⏳ With staff";
+          return `• **#${proof.runId}** ${run ? title(run.taskId) : "A job"} · ${farmPay.payLabel(farmPay.proofValue(proof).doer)} · ${mark}${proof.reviewNote ? `: ${proof.reviewNote}` : ""}`;
+        })
+      : ["None yet."]),
+  ];
+  await interaction.reply({ content: lines.join("\n").slice(0, 1900), flags: MessageFlags.Ephemeral, allowedMentions: { users: [] } });
 }
 
 // ---------------------------------------------------------------------------
@@ -365,6 +480,7 @@ async function editTask(
     weight: interaction.options.getInteger("weight") ?? task.weight,
     claimable:
       interaction.options.getBoolean("claimable") ?? task.claimable === 1,
+    pay: interaction.options.getInteger("pay") ?? task.pay,
     enabled: task.enabled === 1,
   };
 

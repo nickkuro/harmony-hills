@@ -28,6 +28,8 @@ import {
   type FarmTaskRunRow,
 } from "../types.js";
 import { fail, ok, type OpResult } from "./types.js";
+import { proofHowTo } from "./farmPay.js";
+import { formatMoney } from "../treasury.js";
 import { dropMessage } from "./discordCleanup.js";
 import { rolesForAgency } from "../agencies.js";
 
@@ -65,6 +67,8 @@ export interface TaskInput {
   cooldownMinutes?: string | number | null;
   weight?: string | number | null;
   claimable?: boolean;
+  /** Whole dollars, paid once proof is approved. Left out, a job keeps what it pays. */
+  pay?: string | number | null;
   enabled?: boolean;
 }
 
@@ -196,6 +200,14 @@ export function parseTask(input: TaskInput): OpResult<Parsed> {
   const seasons = parseSeasons(input);
   if (!seasons.ok) return seasons;
 
+  // Only when it was given: an edit that doesn't mention pay mustn't zero it.
+  let pay: number | undefined;
+  if (input.pay !== undefined) {
+    const read = readNumber(input.pay, 0, { min: 0, max: 1_000_000 }, "Pay");
+    if (typeof read === "string") return fail(read);
+    pay = read;
+  }
+
   return ok({
     title,
     body,
@@ -217,6 +229,7 @@ export function parseTask(input: TaskInput): OpResult<Parsed> {
     cooldownMinutes,
     weight,
     claimable: input.claimable === false ? 0 : 1,
+    ...(pay !== undefined ? { pay } : {}),
     enabled: input.enabled === false ? 0 : 1,
   });
 }
@@ -847,6 +860,12 @@ export async function completeRun(
 
   const task = store.getFarmTask(run.taskId);
   if (!task) return fail("That job's template has been removed.");
+
+  // A paid job is finished by sending proof, so it can be paid.
+  if (task.pay > 0) {
+    if (run.claimedBy && run.claimedBy !== actorId) return fail(`That job is <@${run.claimedBy}>'s.`);
+    return fail(`**${task.title}** pays **${formatMoney(task.pay)}**. ${proofHowTo(run.id)}`);
+  }
 
   // Whoever finishes it gets the credit, even if somebody else claimed it and
   // wandered off. The point is that the work happened.

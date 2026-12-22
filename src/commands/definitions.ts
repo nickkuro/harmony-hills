@@ -2450,6 +2450,13 @@ export const farmTaskCommand = new SlashCommandBuilder()
         option
           .setName("claimable")
           .setDescription("Whether the post carries a button to take it on"),
+      )
+      .addIntegerOption((option) =>
+        option
+          .setName("pay")
+          .setDescription("Whole dollars paid once proof is approved. 0 is unpaid")
+          .setMinValue(0)
+          .setMaxValue(1000000),
       ),
   )
   .addSubcommand((sub) =>
@@ -2492,6 +2499,41 @@ export const farmTaskCommand = new SlashCommandBuilder()
     sub
       .setName("refresh-posts")
       .setDescription("Put the current buttons back on every job still on the board"),
+  )
+  // Anybody on the books: picking a job to do, and sending proof it's done.
+  .addSubcommand((sub) =>
+    sub
+      .setName("pick")
+      .setDescription("Pick a farm job to do yourself, and be paid for it once it's done")
+      .addStringOption((option) =>
+        option.setName("job").setDescription("Which job").setRequired(true).setAutocomplete(true),
+      ),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName("proof")
+      .setDescription("Send proof a farm job is done, so it can be paid")
+      .addIntegerOption((option) =>
+        option.setName("job").setDescription("Which of your jobs").setRequired(true).setAutocomplete(true),
+      )
+      .addAttachmentOption((option) =>
+        option.setName("screenshot").setDescription("A screenshot of the job done (needed for a paid job)"),
+      )
+      .addAttachmentOption((option) => option.setName("screenshot2").setDescription("Another screenshot"))
+      .addStringOption((option) => option.setName("note").setDescription("What you did, in a line").setMaxLength(500))
+      .addUserOption((option) => option.setName("helper").setDescription("Somebody who helped (a bonus for you both)"))
+      .addUserOption((option) => option.setName("helper2").setDescription("Somebody else who helped"))
+      .addUserOption((option) => option.setName("helper3").setDescription("Somebody else who helped"))
+      .addUserOption((option) => option.setName("helper4").setDescription("Somebody else who helped")),
+  )
+  .addSubcommand((sub) => sub.setName("mine").setDescription("Your farm jobs on the go, and how your proof is getting on"))
+  .addSubcommand((sub) =>
+    sub
+      .setName("putback")
+      .setDescription("Put back a job you picked and can't do after all")
+      .addIntegerOption((option) =>
+        option.setName("job").setDescription("Which of your jobs").setRequired(true).setAutocomplete(true),
+      ),
   );
 
 export const commandDefinitions = [

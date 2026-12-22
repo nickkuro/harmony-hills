@@ -908,6 +908,25 @@ th.pick input, td.pick input { margin: 2px 0 0; }
 .clock-face.quiet .face { font-size: 21px; color: var(--muted); letter-spacing: -0.01em; }
 .clock-face.quiet .on { font-size: 12.5px; }
 
+/* Paid farm jobs: proof cards for staff, and somebody's own jobs on their employment page. */
+.proof-list { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); margin-bottom: 18px; }
+.proof-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+.proof-card header h3 { margin: 0; font-size: 16px; color: var(--heading); }
+.proof-card header p { margin: 2px 0 0; }
+.proof-card p { margin: 0; }
+.proof-shots { display: flex; flex-wrap: wrap; gap: 8px; }
+.proof-shots img { display: block; width: 140px; height: 100px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+.proof-note { font-style: italic; color: var(--text); }
+.proof-review { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.proof-review input[type="text"] { flex: 1 1 180px; margin-top: 0; }
+.proof-actions { display: flex; gap: 8px; }
+.farm-pick { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 6px 0 18px; }
+.farm-pick label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 280px; }
+.your-farm select[multiple] { width: 100%; }
+.your-farm form.stacked { display: flex; flex-direction: column; gap: 10px; }
+.your-farm form.stacked label { display: flex; flex-direction: column; gap: 4px; }
+.your-farm input[type="file"] { max-width: 100%; }
+
 /* Scheduled closures: the line on every Applications tab while one runs, and the form. */
 .closure-banner p { margin: 0; }
 .closure-page .manage { margin-top: 24px; }

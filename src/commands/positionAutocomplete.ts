@@ -8,6 +8,8 @@ import {
 } from "../positions.js";
 import { isTrack } from "../types.js";
 import { categorySuggestions } from "../ops/budget.js";
+import { payLabel, pickableFor } from "../ops/farmPay.js";
+import { openJobsFor } from "../db/farmProofStore.js";
 
 /**
  * Suggestions for any `position:` option.
@@ -27,6 +29,28 @@ export async function handlePositionAutocomplete(
 
   const focused = interaction.options.getFocused(true);
   const config = store.getConfig(interaction.guildId);
+
+  // A farm job: from the catalogue to pick, or one of their own on the go.
+  if (interaction.commandName === "farmtask" && focused.name === "job") {
+    const typed = String(focused.value).trim().toLowerCase();
+    if (interaction.options.getSubcommand() === "pick") {
+      const jobs = pickableFor(interaction.guildId, interaction.user.id).filter((task) => task.title.toLowerCase().includes(typed));
+      await interaction.respond(
+        jobs.slice(0, 25).map((task) => ({ name: `${task.title} · ${payLabel(task.pay)}`.slice(0, 100), value: String(task.id) })),
+      );
+    } else {
+      const open = openJobsFor(interaction.guildId, interaction.user.id).filter((run) =>
+        (store.getFarmTask(run.taskId)?.title ?? "").toLowerCase().includes(typed),
+      );
+      await interaction.respond(
+        open.slice(0, 25).map((run) => {
+          const task = store.getFarmTask(run.taskId);
+          return { name: `#${run.id} ${task?.title ?? "A job"} · ${payLabel(task?.pay ?? 0)}`.slice(0, 100), value: run.id };
+        }),
+      );
+    }
+    return;
+  }
 
   // A spending category, for /treasury expense and /employment reimburse.
   if (focused.name === "category") {

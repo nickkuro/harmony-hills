@@ -206,6 +206,10 @@ import * as closureOps from "../closures.js";
 import * as closureStore from "../db/closureStore.js";
 import type { Closure } from "../db/closureStore.js";
 import { ClosuresPage } from "./routes/closures.js";
+import * as farmPay from "../ops/farmPay.js";
+import * as farmProofs from "../db/farmProofStore.js";
+import { ProofQueue, type ProofCard } from "./routes/farmProofs.js";
+import { trackIsPaid } from "../tracks.js";
 import * as mailOps from "../mail.js";
 import * as mailStore from "../db/mailStore.js";
 import { MailPage, MailSetup, MailboxOptions, NoMailbox, type MailPlace, type MailSide } from "./routes/mail.js";
@@ -552,6 +556,7 @@ export function createWebServer(
       orders: viewer.can("orders") ? partnerStore.countOpenOrders(web.guildId) : 0,
       reimbursements:
         viewer.can("treasury.manage") || viewer.can("treasury.pay") ? reimbursementStore.countOpen(web.guildId) : 0,
+      proofs: viewer.can("farmtasks.manage") ? farmProofs.countPendingProofs(web.guildId) : 0,
       mail: mailStore.unreadInboxes(mailOps.mailboxesFor(web.guildId, mailReader(viewer)).map((box) => box.id)),
     };
   }
@@ -648,6 +653,20 @@ export function createWebServer(
     },
   });
 
+  /* Proof of a farm job: up to four screenshots of 4 MB, refused as the photos are. */
+  const limitProofUpload = bodyLimit({
+    maxSize: 16 * 1024 * 1024 + 64 * 1024,
+    onError: async (c) => {
+      const declared = Number(c.req.header("content-length") ?? 0);
+      if (!declared || declared <= UPLOAD_DRAIN_LIMIT) await drainBody(c.req.raw, UPLOAD_DRAIN_LIMIT);
+      setFlash(c, web, {
+        tone: "bad",
+        lines: ["Those screenshots were over 16 MB altogether, so nothing was sent. Save them smaller, as JPEG or WebP, and try again."],
+      });
+      return c.redirect("/employment#farm-jobs");
+    },
+  });
+
   /* A post to Facebrowser with its photos: up to 25 MB in one go, as above. */
   const limitSocialUpload = bodyLimit({
     maxSize: 25 * 1024 * 1024 + 64 * 1024,
@@ -678,6 +697,9 @@ export function createWebServer(
 
     // The other: a finished background check, against its application.
     if (/^\/applications\/\d+\/check-files$/.test(path)) return limitCheckUpload(c, next);
+
+    // Screenshots as proof that a farm job was done.
+    if (/^\/employment\/farm\/\d+\/proof$/.test(path)) return limitProofUpload(c, next);
 
     // And a post to Facebrowser, with its photos.
     if (path === "/social/posts") return limitSocialUpload(c, next);
@@ -2039,8 +2061,94 @@ export function createWebServer(
         },
         characters: characterChoices(viewer, 2),
         notices: deskStore.listNotices(web.guildId, { applicationId: record.id, limit: 20 }),
+        farm: yourFarm(viewer),
       }),
     );
+  });
+
+  // --- Paid farm jobs: picking and proof on Your employment, review on Farm jobs.
+
+  /** A proof, with names, for the page. */
+  function proofCard(proof: farmProofs.FarmProof): ProofCard {
+    const run = store.getFarmTaskRun(proof.runId);
+    const task = run ? store.getFarmTask(run.taskId) : null;
+    const name = (userId: string | null) => (userId ? farmPay.workerName(web.guildId, userId).replace(/^<@\d+>$/, "Somebody") : null);
+    return {
+      proof,
+      title: task?.title ?? "A job no longer in the catalogue",
+      doer: name(proof.doerId) ?? "Somebody",
+      helpers: proof.helpers.map((id) => {
+        const record = store.getPersonnelRecord(web.guildId, id);
+        return { name: name(id) ?? "Somebody", paid: record ? trackIsPaid(record.track) : false };
+      }),
+      imageIds: farmProofs.imageIdsFor(proof.runId),
+      reviewer: name(proof.reviewedBy),
+    };
+  }
+
+  /** The farm jobs section of somebody's employment page. */
+  function yourFarm(viewer: Viewer) {
+    const userId = viewer.session.userId;
+    const open = farmProofs.openJobsFor(web.guildId, userId);
+    const people = store
+      .getRoster(web.guildId)
+      .filter((record) => record.userId !== userId && !EMPLOYMENT_STATUS_META[record.employmentStatus].former)
+      .map((record) => ({ userId: record.userId, name: recordName(record) || `Record #${record.sequence}` }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return {
+      jobs: farmPay.pickableFor(web.guildId, userId),
+      open: open.map((run) => ({ run, task: store.getFarmTask(run.taskId) })),
+      sent: farmProofs.proofsBy(web.guildId, userId, 10).map(proofCard),
+      people,
+      csrf: viewer.session.csrfToken,
+      bonus: store.getConfig(web.guildId).farmHelperBonus,
+      maxOpen: farmPay.MAX_OPEN_JOBS,
+    };
+  }
+
+  /** A farm form on somebody's own employment page: checked, done, back to it. */
+  function employmentFarmAction(path: string, run: (c: Context, viewer: Viewer, body: FormBody) => Promise<OpResult<unknown>>) {
+    app.post(path, async (c) => {
+      const viewer = c.get("viewer");
+      const body = await c.req.parseBody({ all: true });
+      const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+      if (failure) {
+        c.status(403);
+        return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/employment#farm-jobs" }));
+      }
+      const result = await run(c, viewer, body);
+      setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+      return c.redirect("/employment#farm-jobs");
+    });
+  }
+
+  employmentFarmAction("/employment/farm/pick", (_c, viewer, body) =>
+    farmPay.pickJob(client, viewer.session.userId, web.guildId, Number(field(body, "task"))),
+  );
+
+  /** A run of theirs, by the number in the path. */
+  const farmRunOf = (c: Context) => {
+    const run = store.getFarmTaskRun(Number(c.req.param("run")));
+    return run && run.guildId === web.guildId ? run : null;
+  };
+
+  employmentFarmAction("/employment/farm/:run/putback", async (c, viewer) => {
+    const run = farmRunOf(c);
+    return run ? farmPay.putBack(viewer.session.userId, run) : { ok: false as const, reason: "That job isn't here." };
+  });
+
+  employmentFarmAction("/employment/farm/:run/proof", async (c, viewer, body) => {
+    const run = farmRunOf(c);
+    if (!run) return { ok: false as const, reason: "That job isn't here." };
+    const files = ([] as unknown[]).concat(body.screenshots ?? []).filter((value): value is File => value instanceof File && value.size > 0);
+    const images = await Promise.all(
+      files.map(async (file) => ({ contentType: file.type, data: Buffer.from(await file.arrayBuffer()) })),
+    );
+    return farmPay.submitProof(client, viewer.session.userId, run, {
+      note: field(body, "note"),
+      helpers: fields(body, "helpers").filter(Boolean),
+      images,
+    });
   });
 
   /**
@@ -6433,6 +6541,7 @@ export function createWebServer(
       cooldownMinutes: field(body, "cooldown_minutes"),
       weight: field(body, "weight"),
       claimable: field(body, "claimable") === "1",
+      pay: field(body, "pay").replace(/[$,\s]/g, "") || "0",
       enabled: field(body, "enabled") === "1",
     };
   }
@@ -6473,6 +6582,7 @@ export function createWebServer(
             bulkToken: issueActionToken(viewer, "farm:all"),
             pick: viewer.can("farmtasks.manage") ? bulkFor(viewer, "/farm") : null,
             canManage: viewer.can("farmtasks.manage"),
+            proofsWaiting: farmProofs.countPendingProofs(web.guildId),
           }),
           JobRunList({
             runs: store.getFarmTaskRuns(web.guildId, 30),
@@ -6650,6 +6760,70 @@ export function createWebServer(
     const result = await farmOps.clearUntakenRuns(client, viewer.member.id, web.guildId, Number(field(body, "hours")));
     setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
     return c.redirect("/farm");
+  });
+
+  // Proof of paid jobs. Ahead of /farm/:id, which would take "proof" for an id.
+  app.get("/farm/proof", gate("farmtasks"), (c) => {
+    const viewer = c.get("viewer");
+    return shell(
+      c,
+      "Proof of paid jobs",
+      ProofQueue({
+        pending: farmProofs.listProofs(web.guildId, "pending").map(proofCard),
+        decided: [...farmProofs.listProofs(web.guildId, "approved", 10), ...farmProofs.listProofs(web.guildId, "rejected", 10)]
+          .sort((a, b) => (b.reviewedAt ?? 0) - (a.reviewedAt ?? 0))
+          .slice(0, 12)
+          .map(proofCard),
+        review: viewer.can("farmtasks.manage")
+          ? { csrf: viewer.session.csrfToken, token: issueActionToken(viewer, "farm:proof") }
+          : null,
+      }),
+    );
+  });
+
+  app.post("/farm/proof/:run", gate("farmtasks.manage"), async (c) => {
+    const viewer = c.get("viewer");
+    const body = await c.req.parseBody();
+    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+    if (failure) {
+      c.status(403);
+      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/farm/proof" }));
+    }
+    if (!once(viewer, "farm:proof", body)) {
+      setFlash(c, web, spent);
+      return c.redirect("/farm/proof");
+    }
+    const result = await farmPay.reviewProof(
+      client,
+      viewer.member.id,
+      web.guildId,
+      Number(c.req.param("run")),
+      field(body, "decision") === "approve",
+      field(body, "note"),
+    );
+    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+    return c.redirect("/farm/proof");
+  });
+
+  /*
+   * A proof screenshot: for whoever looks after farm jobs, and for the one who
+   * sent it. Nobody else, so it isn't a picture anybody can find by number.
+   */
+  app.get("/farm/proof/image/:id", (c) => {
+    const viewer = c.get("viewer");
+    const image = farmProofs.getImage(Number(c.req.param("id")));
+    const proof = image ? farmProofs.getProof(image.runId) : null;
+    if (!image || !proof || proof.guildId !== web.guildId || !(viewer.can("farmtasks") || proof.doerId === viewer.session.userId)) {
+      c.status(404);
+      return shell(c, "Not found", NotFound({}));
+    }
+    return new Response(new Uint8Array(image.data), {
+      headers: {
+        "Content-Type": image.contentType,
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   });
 
   app.get("/farm/new", gate("farmtasks.manage"), (c) =>

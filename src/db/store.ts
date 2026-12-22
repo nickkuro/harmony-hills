@@ -189,6 +189,7 @@ interface ConfigDbRow {
   farm_task_enabled: number;
   farm_task_quiet_minutes: number;
   farm_task_daily_cap: number;
+  farm_helper_bonus: number;
   farm_task_ping_role_ids: string;
   agency_role_ids: string;
 }
@@ -518,6 +519,7 @@ function toConfig(row: ConfigDbRow): GuildConfig {
     farmTaskEnabled: row.farm_task_enabled,
     farmTaskQuietMinutes: row.farm_task_quiet_minutes,
     farmTaskDailyCap: row.farm_task_daily_cap,
+    farmHelperBonus: row.farm_helper_bonus ?? 0,
     farmTaskPingRoleIds: parseIdList(row.farm_task_ping_role_ids),
     agencyRoleIds: parseRoleListMap(row.agency_role_ids),
   };
@@ -700,6 +702,7 @@ const CONFIG_COLUMNS: Record<keyof Omit<GuildConfig, "guildId">, string> = {
   farmTaskEnabled: "farm_task_enabled",
   farmTaskQuietMinutes: "farm_task_quiet_minutes",
   farmTaskDailyCap: "farm_task_daily_cap",
+  farmHelperBonus: "farm_helper_bonus",
   farmTaskPingRoleIds: "farm_task_ping_role_ids",
   agencyRoleIds: "agency_role_ids",
 };
@@ -4187,6 +4190,7 @@ interface FarmTaskDbRow {
   cooldown_minutes: number;
   weight: number;
   claimable: number;
+  pay: number;
   enabled: number;
   last_fired_at: number | null;
   fire_count: number;
@@ -4236,6 +4240,7 @@ function toFarmTask(row: FarmTaskDbRow): FarmTaskRow {
     cooldownMinutes: row.cooldown_minutes,
     weight: row.weight,
     claimable: row.claimable,
+    pay: row.pay ?? 0,
     enabled: row.enabled,
     lastFiredAt: row.last_fired_at,
     fireCount: row.fire_count,
@@ -4284,6 +4289,7 @@ const FARM_TASK_COLUMNS: Record<string, string> = {
   cooldownMinutes: "cooldown_minutes",
   weight: "weight",
   claimable: "claimable",
+  pay: "pay",
   enabled: "enabled",
 };
 
@@ -4312,6 +4318,7 @@ export type FarmTaskInput = Pick<
       | "cooldownMinutes"
       | "weight"
       | "claimable"
+      | "pay"
       | "enabled"
     >
   >;
@@ -4326,14 +4333,14 @@ export function createFarmTask(input: FarmTaskInput): FarmTaskRow {
          assignment, trigger_kind, chance_percent, daily_minute, month_day,
          interval_minutes, active_from, active_until, weekdays,
          seasons,
-         cooldown_minutes, weight, claimable, enabled, created_by,
+         cooldown_minutes, weight, claimable, pay, enabled, created_by,
          created_at, updated_at
        ) VALUES (
          @guildId, @title, @body, @location, @category, @urgency, @positions, @agencies,
          @assignment, @trigger, @chancePercent, @dailyMinute, @monthDay,
          @intervalMinutes, @activeFrom, @activeUntil, @weekdays,
          @seasons,
-         @cooldownMinutes, @weight, @claimable, @enabled, @createdBy,
+         @cooldownMinutes, @weight, @claimable, @pay, @enabled, @createdBy,
          @createdAt, @updatedAt
        )`,
     )
@@ -4359,6 +4366,7 @@ export function createFarmTask(input: FarmTaskInput): FarmTaskRow {
       cooldownMinutes: input.cooldownMinutes ?? 720,
       weight: input.weight ?? 1,
       claimable: input.claimable ?? 1,
+      pay: input.pay ?? 0,
       enabled: input.enabled ?? 1,
       createdBy: input.createdBy,
       createdAt: now,
@@ -4611,7 +4619,9 @@ export function countFarmTaskRunsSince(
 ): number {
   const row = getDatabase()
     .prepare(
-      "SELECT COUNT(*) AS n FROM farm_task_runs WHERE guild_id = ? AND posted_at >= ?",
+      // A job somebody picked for themselves isn't a call-out, so it never
+      // uses up the day's allowance of posts.
+      "SELECT COUNT(*) AS n FROM farm_task_runs WHERE guild_id = ? AND posted_at >= ? AND reason <> 'picked'",
     )
     .get(guildId, sinceMs) as { n: number };
   return row.n;

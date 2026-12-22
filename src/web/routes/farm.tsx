@@ -1,3 +1,4 @@
+import { formatMoney } from "../../treasury.js";
 import type { FC } from "hono/jsx";
 import { Empty, Tag, When } from "../layout.js";
 import {
@@ -75,6 +76,12 @@ const JobRow: FC<{
     </td>
     <td>
       {FARM_TASK_URGENCY_META[task.urgency].emoji} {task.title}
+      {task.pay > 0 ? (
+        <>
+          {" "}
+          <Tag tone="ok">{formatMoney(task.pay)}</Tag>
+        </>
+      ) : null}
       {task.enabled === 1 ? null : (
         <>
           {" "}
@@ -107,7 +114,9 @@ export const JobList: FC<{
   pick?: { csrf: string; draft?: Draft | null } | null;
   /** Whether they may change jobs, or only read them. */
   canManage?: boolean;
-}> = ({ tasks, config, csrf, bulkToken, pick, canManage = true }) => (
+  /** Proof of paid jobs waiting on staff. */
+  proofsWaiting?: number;
+}> = ({ tasks, config, csrf, bulkToken, pick, canManage = true, proofsWaiting = 0 }) => (
   <>
     <h1>Farm jobs</h1>
     <p class="sub">
@@ -115,6 +124,17 @@ export const JobList: FC<{
       They're roleplay prompts, so nothing here is binding: a job nobody takes
       simply passes.
     </p>
+
+    {proofsWaiting > 0 ? (
+      <div class="callout">
+        📸 <strong>{proofsWaiting === 1 ? "1 job's proof is" : `${proofsWaiting} jobs' proof is`}</strong> waiting to be
+        looked over. <a href="/farm/proof">Review proof</a>
+      </div>
+    ) : (
+      <p class="muted small">
+        <a href="/farm/proof">Proof of paid jobs</a>: nothing waiting.
+      </p>
+    )}
 
     <div class={config.farmTaskEnabled === 1 ? "callout" : "callout warn"}>
       {config.farmTaskEnabled === 1 ? (
@@ -622,6 +642,17 @@ export const JobForm: FC<{
               autocomplete="off"
               maxlength={100}
               value={was("location", task?.location ?? "")}
+            />
+          </label>
+
+          <label>
+            Pays ($) <span class="muted">(once proof is approved; 0 is unpaid, and marked done with a press)</span>
+            <input
+              type="text"
+              name="pay"
+              autocomplete="off"
+              inputmode="numeric"
+              value={was("pay", String(task?.pay ?? 0))}
             />
           </label>
 

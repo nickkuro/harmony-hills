@@ -594,6 +594,14 @@ export const SECTIONS: Section[] = [
         picks: "role",
         hint: "The role the Ping me for jobs button hands out. Jobs ping this and nothing else, so one role is usually all you want.",
       },
+      {
+        key: "farmHelperBonus",
+        label: "Bonus for bringing others along on a paid job ($)",
+        kind: "number",
+        min: 0,
+        max: 100000,
+        hint: "Paid once the proof is approved, to whoever did the job and to each paid employee they brought. Volunteers count toward it but aren't paid. 0 means no bonus. Each job's own pay is set on the job.",
+      },
     ],
   },
   {

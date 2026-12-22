@@ -720,6 +720,10 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   // organisation's website), and the one after everybody else's.
   { table: "guild_config", column: "mail_domain", definition: "TEXT NOT NULL DEFAULT ''" },
   { table: "guild_config", column: "mail_guest_domain", definition: "TEXT NOT NULL DEFAULT 'mail.sa'" },
+  // Farm jobs that pay: each job's own pay, and the flat bonus for bringing
+  // others along, to the one who did it and each paid employee they brought.
+  { table: "farm_tasks", column: "pay", definition: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "guild_config", column: "farm_helper_bonus", definition: "INTEGER NOT NULL DEFAULT 0" },
   // When a farm job nobody took was cleared off the board, its post taken down.
   { table: "farm_task_runs", column: "cleared_at", definition: "INTEGER" },
 ];
@@ -917,6 +921,7 @@ function migrate(database: DB): void {
       farm_task_enabled              INTEGER NOT NULL DEFAULT 0,
       farm_task_quiet_minutes        INTEGER NOT NULL DEFAULT 90,
       farm_task_daily_cap            INTEGER NOT NULL DEFAULT 6,
+      farm_helper_bonus              INTEGER NOT NULL DEFAULT 0,
       farm_task_ping_role_ids        TEXT    NOT NULL DEFAULT '[]',
       agency_role_ids                TEXT    NOT NULL DEFAULT '{}'
     );
@@ -1441,6 +1446,39 @@ function migrate(database: DB): void {
       ON farm_task_runs (guild_id, posted_at);
     CREATE INDEX IF NOT EXISTS idx_farm_task_runs_task
       ON farm_task_runs (task_id, posted_at);
+
+    -- Proof that a paying farm job was done, waiting on staff or decided.
+    -- One per run. Pay and bonus are as they stood when it was sent in, so a
+    -- job repriced later doesn't change what was earned. helpers are the
+    -- Discord accounts of anybody they brought along.
+    CREATE TABLE IF NOT EXISTS farm_job_proofs (
+      run_id       INTEGER PRIMARY KEY
+        REFERENCES farm_task_runs (id) ON DELETE CASCADE,
+      guild_id     TEXT    NOT NULL,
+      doer_id      TEXT    NOT NULL,
+      helpers      TEXT    NOT NULL DEFAULT '[]',
+      note         TEXT,
+      pay          INTEGER NOT NULL DEFAULT 0,
+      bonus        INTEGER NOT NULL DEFAULT 0,
+      state        TEXT    NOT NULL DEFAULT 'pending',
+      submitted_at INTEGER NOT NULL,
+      reviewed_by  TEXT,
+      reviewed_at  INTEGER,
+      review_note  TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_farm_job_proofs_guild ON farm_job_proofs (guild_id, state, reviewed_at);
+
+    -- The screenshots sent as proof, kept here: a Discord attachment link
+    -- stops working after a day, and staff may not get to it that fast.
+    CREATE TABLE IF NOT EXISTS farm_proof_images (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_id       INTEGER NOT NULL
+        REFERENCES farm_task_runs (id) ON DELETE CASCADE,
+      content_type TEXT    NOT NULL,
+      data         BLOB    NOT NULL,
+      created_at   INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_farm_proof_images_run ON farm_proof_images (run_id);
 
     -- Interest in a public event post. Not an RSVP: see EventInterestRow.
     CREATE TABLE IF NOT EXISTS event_interest (

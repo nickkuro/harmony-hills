@@ -8,6 +8,7 @@ import {
   type GuildTextBasedChannel,
 } from "discord.js";
 import * as store from "./db/store.js";
+import { formatMoney } from "./treasury.js";
 import { mentionRoles } from "./permissions.js";
 import { rolesForAgency } from "./agencies.js";
 import {
@@ -311,6 +312,11 @@ export function buildTaskEmbed(
     embed.addFields({ name: "Who", value: called.join(", "), inline: true });
   }
 
+  // What it pays, while it's still to do.
+  if (task.pay > 0 && !run.doneAt) {
+    embed.addFields({ name: "Pays", value: `${formatMoney(task.pay)}, once proof is approved`, inline: true });
+  }
+
   if (run.assignedTo) {
     embed.addFields({
       name: "Asked of",
@@ -322,7 +328,7 @@ export function buildTaskEmbed(
   if (run.doneAt) {
     embed.addFields({
       name: "Done",
-      value: `<@${run.claimedBy ?? run.assignedTo ?? "?"}> saw to it <t:${Math.floor(run.doneAt / 1000)}:R>.`,
+      value: `<@${run.claimedBy ?? run.assignedTo ?? "?"}> saw to it <t:${Math.floor(run.doneAt / 1000)}:R>.${task.pay > 0 ? " Proof is with staff." : ""}`,
     });
   } else if (run.claimedBy) {
     embed.addFields({
