@@ -2,7 +2,8 @@ import { sweepRecordsDesk } from "./recordsDesk.js";
 import { sweepMail } from "./mail.js";
 import { sweepClosures } from "./closures.js";
 import { sweepChangelog } from "./changelog.js";
-import { Client, Events, GatewayIntentBits, Partials } from "discord.js";
+import { Client, Events, GatewayIntentBits, MessageType, Partials } from "discord.js";
+import { clearThreadNotice } from "./threadNotices.js";
 import { env } from "./config.js";
 import { closeDatabase, openDatabase } from "./db/schema.js";
 import * as store from "./db/store.js";
@@ -173,6 +174,14 @@ client.on(Events.InteractionCreate, (interaction) => {
 });
 
 client.on(Events.MessageCreate, (message) => {
+  // "Harmony Hills started a thread": gone once the thread is confirmed.
+  if (message.type === MessageType.ThreadCreated) {
+    void clearThreadNotice(message).catch((error: unknown) => {
+      console.error("[threads] failed to tidy a thread notice", error);
+    });
+    return;
+  }
+
   void handleAnswerMessage(message).catch((error: unknown) => {
       console.error("[message] failed to handle answer", error);
     });

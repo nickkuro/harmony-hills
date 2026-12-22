@@ -1469,6 +1469,11 @@ is posted — something nobody is reminded about shouldn't leave an empty thread
 hanging off its message. Its id is then remembered, so every later reminder for
 that shift lands in the same place.
 
+Discord's own "Sustainable Horizons started a thread" line, which it posts in
+the channel whenever the bot opens a thread under a message, is deleted as soon
+as the thread is confirmed to exist: the thread already shows on the post. If
+the thread can't be found, the line stays. Members' own threads are left alone.
+
 Three things that happen in a live server, and what each does:
 
 | | |
