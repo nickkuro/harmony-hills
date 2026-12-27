@@ -12,7 +12,8 @@ import { SiteLayout, type SiteFlash, type SiteUser } from "./layout.js";
 import { RenderBlock, type RenderContext } from "./render.js";
 import { imagesIn, readBlocks, type Block } from "./blocks.js";
 import { ensureSite } from "./seed.js";
-import { publicPosition } from "./live.js";
+import { profileKey, publicPosition, type PublicPosition } from "./live.js";
+import * as profiles from "../db/positionProfileStore.js";
 import { EditBar, editUrl } from "./editor.js";
 import { EDITOR_STYLESHEET } from "./editorStyles.js";
 import { EDITOR_SCRIPT } from "./editorScript.js";
@@ -249,8 +250,25 @@ export function registerPublicSite(app: Hono<any>, deps: SiteDeps): SiteKit {
     // first sight if the position is newer than the site.
     // Neither address belongs to the dashboard, so an unknown one is the
     // site's own "nothing here" rather than the staff sign-in.
-    if (!publicPosition(guildId, slug)) return kit.notFound(c);
-    return kit.renderPage(c, `positions/${slug}`, next);
+    const position = publicPosition(guildId, slug);
+    if (!position) return kit.notFound(c);
+    // Built from the dashboard's Positions page, not the site editor: the
+    // words from there, and the pay, hiring and the apply button live.
+    return kit.renderPage(c, `positions/${slug}`, next, {
+      blocks: positionBlocks(position, profiles.getProfile(guildId, profileKey(position))),
+      editBar: (
+        <div class="ed-bar">
+          <div class="ed-wrap">
+            <span class="ed-dot" aria-hidden="true" />
+            <span>This page is written on the dashboard, on the Positions page.</span>
+            <span class="ed-spacer" />
+            <a class="ed-btn primary" href={`/settings/positions#website-${position.slug}`}>
+              Edit on the dashboard
+            </a>
+          </div>
+        </div>
+      ),
+    });
   });
 
   registerAccount(app, deps, kit);
@@ -271,7 +289,7 @@ export function registerPublicSite(app: Hono<any>, deps: SiteDeps): SiteKit {
 /** The pieces other public routes — the editor, applying — build their pages from. */
 export interface SiteKit {
   frame: (c: Context, frame: Frame, body: unknown) => Promise<Response>;
-  renderPage: (c: Context, slug: string, next: Next | null) => Promise<Response>;
+  renderPage: (c: Context, slug: string, next: Next | null, built?: { blocks: Block[]; editBar: unknown }) => Promise<Response>;
   /** The site's own "nothing here", with a 404. */
   notFound: (c: Context) => Promise<Response>;
   assetsFor: (blocks: Block[]) => Map<number, site.SiteAssetRow>;
@@ -337,16 +355,21 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
     );
   };
 
-  const renderPage = async (c: Context, slug: string, next: Next | null): Promise<Response> => {
+  const renderPage = async (
+    c: Context,
+    slug: string,
+    next: Next | null,
+    built?: { blocks: Block[]; editBar: unknown },
+  ): Promise<Response> => {
     ensureSite(guildId);
     const found = site.getSitePage(guildId, slug);
     const viewer = found ? await deps.staffViewer(c) : null;
     const editor = viewer?.mayEditSite() ?? false;
 
     // A page nobody has published yet is the editor's business alone.
-    if (found && found.published === null && editor) return c.redirect(editUrl(found));
+    if (!built && found && found.published === null && editor) return c.redirect(editUrl(found));
 
-    if (!found || found.published === null) {
+    if (!found || (found.published === null && !built)) {
       if (next) {
         await next();
         return c.res;
@@ -355,7 +378,7 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
     }
 
     const visitor = readVisitor(c, deps.web);
-    const blocks = readBlocks(found.published);
+    const blocks = built?.blocks ?? readBlocks(found.published);
     const ctx: RenderContext = {
       guildId,
       page: found,
@@ -379,10 +402,15 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
       {
         title: found.title,
         path: slug ? `/${slug}` : "/",
-        editBar: editor
-          ? EditBar({ page: found, hidden: getCookie(c, EDIT_BAR_COOKIE) === "hidden", path: slug ? `/${slug}` : "/" })
-          : null,
-        styles: editor ? EDITOR_CSS : null,
+        // A built page is changed where its words are kept, by whoever can change those.
+        editBar: built
+          ? viewer?.can("config")
+            ? built.editBar
+            : null
+          : editor
+            ? EditBar({ page: found, hidden: getCookie(c, EDIT_BAR_COOKIE) === "hidden", path: slug ? `/${slug}` : "/" })
+            : null,
+        styles: editor || (built && viewer?.can("config")) ? EDITOR_CSS : null,
       },
       <>
         {blocks.map((block) => (
@@ -393,4 +421,29 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
   };
 
   return { frame, renderPage, notFound, assetsFor };
+}
+
+/**
+ * A position's own page: what the dashboard says about it, then the facts and
+ * the way to apply. Sections with nothing written are left out.
+ */
+function positionBlocks(position: PublicPosition, profile: profiles.PositionProfile | null): Block[] {
+  const about = profile?.about || profile?.summary || "";
+  return readBlocks([
+    {
+      id: "intro",
+      type: "intro",
+      eyebrow: position.track === "volunteer" ? "Volunteering" : "Paid position",
+      heading: position.name,
+      body: about,
+    },
+    ...(profile?.duties ? [{ id: "duties", type: "text", heading: "What you'll do", body: profile.duties }] : []),
+    ...(profile?.requirements ? [{ id: "requirements", type: "text", heading: "Requirements", body: profile.requirements }] : []),
+    {
+      id: "apply",
+      type: "position",
+      heading: "Interested?",
+      body: "Sign in with GTA:World and choose which of your characters is applying.",
+    },
+  ]);
 }

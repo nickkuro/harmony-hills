@@ -158,6 +158,8 @@ export function registerEditor(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
 
     const page = site.getSitePage(guildId, c.req.query("page") ?? "");
     if (!page) return c.redirect("/site/pages");
+    // A position's page is written on the dashboard now.
+    if (page.slug.startsWith("positions/")) return c.redirect(`/settings/positions#website-${page.slug.slice("positions/".length)}`);
 
     const blocks = siteOps.workingBlocks(page);
     const ctx: RenderContext = { guildId, page, editing: true, assets: kit.assetsFor(blocks), signedIn: false, organisation: store.getConfig(guildId).organisationName };
@@ -184,6 +186,8 @@ export function registerEditor(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
     if (viewer instanceof Response) return viewer;
     const page = site.getSitePage(guildId, c.req.query("page") ?? "");
     if (!page) return c.redirect("/site/pages");
+    // A position's page is written on the dashboard now.
+    if (page.slug.startsWith("positions/")) return c.redirect(`/settings/positions#website-${page.slug.slice("positions/".length)}`);
 
     const blocks = siteOps.workingBlocks(page);
     const ctx: RenderContext = { guildId, page, editing: false, assets: kit.assetsFor(blocks), signedIn: false, organisation: store.getConfig(guildId).organisationName };

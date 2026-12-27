@@ -488,7 +488,7 @@ export const PageList: FC<{ pages: SitePageRow[]; csrf: string }> = ({ pages, cs
       visitors until you publish it.
     </p>
     <div class="ed-table">
-      {pages.map((page) => (
+      {pages.filter((page) => !page.slug.startsWith("positions/")).map((page) => (
         <div class="ed-tr">
           <div>
             <strong>{page.title}</strong>
@@ -528,6 +528,11 @@ export const PageList: FC<{ pages: SitePageRow[]; csrf: string }> = ({ pages, cs
         </div>
       ))}
     </div>
+
+    <p class="muted small">
+      Each position's own page is written on the dashboard, under <a href="/settings/positions">Settings → Positions</a>,
+      with the line on its card. The Positions page here lists them by itself.
+    </p>
 
     <h2>Start a new page</h2>
     <form method="post" action="/site/pages/new" class="ed-card ed-new">

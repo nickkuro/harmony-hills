@@ -1,5 +1,7 @@
 import { exemptPositions, hireablePostings, paidPositions, volunteerPositions, positionNames, positionRank, positionsOf } from "../positions.js";
 import * as positionOps from "../ops/positions.js";
+import * as positionProfiles from "../db/positionProfileStore.js";
+import { savePositionWords } from "../ops/positionProfiles.js";
 import * as changelogOps from "../ops/changelog.js";
 import * as partnerOps from "../ops/partners.js";
 import * as partnerStore from "../db/partnerStore.js";
@@ -6256,6 +6258,8 @@ export function createWebServer(
           roles: choicesFor(client.guilds.cache.get(web.guildId) ?? null, "role"),
           csrf: viewer.session.csrfToken,
           draftName: drafts.text(drafts.valuesFor(drafts.take(viewer.session.id, "/settings/positions"), "/settings/positions/new"), "name"),
+          profiles: positionProfiles.profilesFor(web.guildId),
+          publicUrl: web.publicUrl,
         }) as never,
       }),
     );
@@ -6285,7 +6289,9 @@ export function createWebServer(
       if (!result.ok && path === "/settings/positions/new") {
         keepDraft(c, viewer, "/settings/positions", body);
       }
-      return c.redirect("/settings/positions");
+      // Back to the form that was sent, where it says which.
+      const anchor = field(body, "anchor");
+      return c.redirect(`/settings/positions${/^[a-z0-9-]{1,80}$/.test(anchor) ? `#${anchor}` : ""}`);
     });
 
   const trackFrom = (body: Record<string, unknown>): "paid" | "exempt" | "volunteer" => {
@@ -6338,6 +6344,15 @@ export function createWebServer(
         .flatMap((one) => one.split(/\s+/))
         .map((one) => one.trim())
         .filter(Boolean),
+    }),
+  );
+
+  positionsPost("/settings/positions/website", async (viewer, body) =>
+    savePositionWords(client, viewer.member.id, web.guildId, field(body, "position"), {
+      summary: field(body, "summary"),
+      about: typeof body.about === "string" ? body.about : "",
+      duties: typeof body.duties === "string" ? body.duties : "",
+      requirements: typeof body.requirements === "string" ? body.requirements : "",
     }),
   );
 

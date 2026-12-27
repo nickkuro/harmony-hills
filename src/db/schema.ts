@@ -2221,6 +2221,21 @@ function migrate(database: DB): void {
 
     CREATE INDEX IF NOT EXISTS idx_registration_payments_entry ON registration_payments (entry_id, created_at);
 
+    -- What the website says about a position: the line on its card, and its own
+    -- page's words. Written on the dashboard's Positions page; the pay, whether
+    -- it's hiring and the rest come live from the position itself.
+    CREATE TABLE IF NOT EXISTS position_profiles (
+      guild_id     TEXT    NOT NULL,
+      position     TEXT    NOT NULL,
+      summary      TEXT    NOT NULL DEFAULT '',
+      about        TEXT    NOT NULL DEFAULT '',
+      duties       TEXT    NOT NULL DEFAULT '',
+      requirements TEXT    NOT NULL DEFAULT '',
+      updated_at   INTEGER NOT NULL,
+      updated_by   TEXT,
+      PRIMARY KEY (guild_id, position)
+    );
+
     -- The questions a registration's form asks, in order. "kind" is text,
     -- long, choice, multi, number, yesno or image; "options" is a JSON list for
     -- the pick kinds. A removed question keeps its answers on record.

@@ -1,6 +1,7 @@
 import type { Client } from "discord.js";
 import * as store from "../db/store.js";
 import { getDatabase } from "../db/schema.js";
+import { renameProfile } from "../db/positionProfileStore.js";
 import { logAction } from "../audit.js";
 import { FEATURE_META, PERMISSIONS, expandGrants, isPermission, permissionMeta } from "../permissions.js";
 import { findPosition, orderPowers, positionsOf } from "../positions.js";
@@ -259,6 +260,9 @@ function renameEverywhere(guildId: string, from: string, to: string): void {
        WHERE question_id = 'position' AND value = ?
          AND application_id IN (SELECT id FROM applications WHERE guild_id = ?)`,
     ).run(to, to, from, guildId);
+
+    // What the website says about it goes with it.
+    renameProfile(guildId, from, to);
 
     for (const task of store.getFarmTasks(guildId, 10_000)) {
       if (!task.positions.includes(from)) continue;

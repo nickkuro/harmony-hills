@@ -1,6 +1,7 @@
 import * as site from "../db/siteStore.js";
 import { readBlocks, type BlockType } from "./blocks.js";
-import { publicPositions, type PublicPosition } from "./live.js";
+import { profileKey, publicPositions, type PublicPosition } from "./live.js";
+import * as profiles from "../db/positionProfileStore.js";
 
 /**
  * The pages the site starts with.
@@ -221,7 +222,43 @@ export function ensureSite(guildId: string): void {
     if (!site.getSitePage(guildId, slug)) {
       write(guildId, slug, position.name, null, positionSeed(position), `${PLACEHOLDER}a line on this role.`);
     }
+    importPositionWords(guildId, position);
   }
+}
+
+/** Text with the seed's placeholder lines taken out: what's left is somebody's own words. */
+function ownWords(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !line.trim().startsWith(PLACEHOLDER))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * A position's words moved to the dashboard, once: whatever somebody wrote on
+ * its page in the site editor (the summary, the intro, what you'll do and the
+ * requirements) becomes the start of what the dashboard edits from now on.
+ * Placeholders are left behind.
+ */
+function importPositionWords(guildId: string, position: PublicPosition): void {
+  const key = profileKey(position);
+  if (profiles.getProfile(guildId, key)) return;
+  const page = site.getSitePage(guildId, `positions/${position.slug}`);
+  const blocks = page ? readBlocks(page.draft ?? page.published ?? "[]") : [];
+  const about = ownWords(String(blocks.find((block) => block.type === "intro")?.body ?? ""));
+  const text = blocks
+    .filter((block) => block.type === "text")
+    .map((block) => String(block.body ?? ""))
+    .join("\n\n");
+  const [before, after = ""] = text.split(/\*\*Requirements\*\*/);
+  profiles.saveProfile(
+    guildId,
+    key,
+    { summary: ownWords(page?.summary ?? ""), about, duties: ownWords(before ?? ""), requirements: ownWords(after) },
+    null,
+  );
 }
 
 /** The pages the site can't do without, which the editor won't delete. */

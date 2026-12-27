@@ -1,5 +1,5 @@
 import * as store from "../db/store.js";
-import * as site from "../db/siteStore.js";
+import * as profiles from "../db/positionProfileStore.js";
 import { formatMoney } from "../treasury.js";
 import { isPositionFilled, trackIsOpen, trackMinAge } from "../tracks.js";
 import { recordName } from "../characters.js";
@@ -33,8 +33,13 @@ export interface PublicPosition {
   /** "up to $33,000 a week", where the pay scale has a ceiling. */
   ceiling: string | null;
   minAge: number | null;
-  /** The position page's own summary, where somebody has written one. */
+  /** The line on its card, written on the dashboard's Positions page. */
   summary: string;
+}
+
+/** The key a position's words are kept under: its name, or "Volunteer" for the volunteer listing. */
+export function profileKey(position: Pick<PublicPosition, "track" | "name">): string {
+  return position.track === "volunteer" ? VOLUNTEER_POSTING : position.name;
 }
 
 /** "Farmhand/Worker" → "farmhand-worker". */
@@ -76,7 +81,7 @@ export function publicPositions(guildId: string): PublicPosition[] {
       pay: rate > 0 ? `${formatMoney(rate)} ${per}` : "Paid",
       ceiling: pay && pay.attendanceCap > 0 ? `up to ${formatMoney(pay.attendanceCap)} a ${period}` : null,
       minAge: config.enforceAge ? trackMinAge(config, "paid") : null,
-      summary: summaryFor(guildId, positionSlug(name)),
+      summary: summaryFor(guildId, name),
     };
   });
 
@@ -89,7 +94,7 @@ export function publicPositions(guildId: string): PublicPosition[] {
     pay: "Unpaid",
     ceiling: null,
     minAge: config.enforceAge ? trackMinAge(config, "volunteer") : null,
-    summary: summaryFor(guildId, "volunteer"),
+    summary: summaryFor(guildId, VOLUNTEER_POSTING),
   };
 
   // Volunteering is left off while its track is hidden from the panel, which
@@ -103,8 +108,8 @@ export function publicPosition(guildId: string, slug: string): PublicPosition | 
   return publicPositions(guildId).find((position) => position.slug === slug) ?? null;
 }
 
-function summaryFor(guildId: string, slug: string): string {
-  return site.getSitePage(guildId, `positions/${slug}`)?.summary ?? "";
+function summaryFor(guildId: string, key: string): string {
+  return profiles.getProfile(guildId, key)?.summary ?? "";
 }
 
 /**

@@ -718,7 +718,28 @@ export const SCRIPT = `
     });
   }
 
+  /**
+   * A link to something inside a closed fold (a position's website words, say)
+   * opens the folds around it and brings it into view.
+   */
+  function openHashTarget() {
+    var id = location.hash ? decodeURIComponent(location.hash.slice(1)) : "";
+    if (!id) return;
+    var target = document.getElementById(id);
+    if (!target) return;
+    var opened = false;
+    for (var node = target; node; node = node.parentElement) {
+      if (node.tagName === "DETAILS" && !node.open) {
+        node.open = true;
+        opened = true;
+      }
+    }
+    if (opened && target.scrollIntoView) target.scrollIntoView({ block: "start" });
+  }
+
   frameEditors();
   farmSheet();
+  openHashTarget();
+  window.addEventListener("hashchange", openHashTarget);
 })();
 `.trim();

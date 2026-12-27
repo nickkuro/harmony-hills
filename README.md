@@ -4268,6 +4268,25 @@ is shown, so they can't go out of date:
 - **Figures**: a figure can be `{staff}`, `{shifts}` or `{events}` for the live
   count.
 
+### Positions on the website
+
+What the website says about each position is written on the dashboard, under
+**Settings → Positions**, in the position's own card under **On the website**:
+the line on its card on the positions page, what the role is, what you'll do and
+the requirements (the last two in Markdown). Volunteering is one card on the
+website, so its words are in their own box beside the positions.
+
+Each position's page, `/positions/<name>`, is built from those words, with the
+pay, the hours ceiling, the minimum age, whether it's hiring and the way to
+apply added live. A section with nothing written is left off. These pages aren't
+in the site editor; staff who can change positions get an **Edit on the
+dashboard** bar on them instead, which opens the right card. Renaming a position
+carries its words with it. The positions page itself stays in the site editor,
+and lists the positions by itself.
+
+Words written on a position's page in the site editor before this were moved to
+the dashboard once, placeholders left behind.
+
 ### Signing in, and who you are
 
 **Sign in with GTA:World** in the top corner is the only way in, as the

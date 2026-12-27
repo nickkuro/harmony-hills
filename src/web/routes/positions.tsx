@@ -3,7 +3,65 @@ import { Tag } from "../layout.js";
 import type { Choice } from "../guildChoices.js";
 import { FEATURES, FEATURE_META, expandGrants, permissionMeta, permissionsOf } from "../../permissions.js";
 import { isSeniorPosition } from "../../positions.js";
-import { POSITION_TRACK_LABEL, POWERS, POWER_META, type GuildConfig, type PositionDef } from "../../types.js";
+import { POSITION_TRACK_LABEL, POWERS, POWER_META, VOLUNTEER_POSTING, type GuildConfig, type PositionDef } from "../../types.js";
+import type { PositionProfile } from "../../db/positionProfileStore.js";
+import { positionSlug } from "../../public/live.js";
+import { PROFILE_LIMITS } from "../../ops/positionProfiles.js";
+
+/**
+ * What the website says about a position: the line on its card on the
+ * positions page, and the words on its own page. The pay, whether it's hiring
+ * and the apply button come from the position itself.
+ */
+const WebsiteWords: FC<{
+  name: string;
+  /** "Farmhand/Worker", or "Volunteer" for the volunteer listing. */
+  keyName: string;
+  slug: string;
+  profile: PositionProfile | undefined;
+  publicUrl: string;
+  csrf: string;
+}> = ({ name, keyName, slug, profile, publicUrl, csrf }) => (
+  <form method="post" action="/settings/positions/website" class="stacked position-website" id={`website-${slug}`}>
+    <input type="hidden" name="_csrf" value={csrf} />
+    <input type="hidden" name="position" value={keyName} />
+    <input type="hidden" name="anchor" value={`website-${slug}`} />
+    <h3>On the website</h3>
+    <p class="muted small">
+      What visitors read about {name}: the line on its card on the positions page, and its own page,{" "}
+      <a href={`${publicUrl}/positions/${slug}`} target="_blank" rel="noopener">
+        /positions/{slug}
+      </a>
+      . The pay, whether it's hiring and the way to apply are added by themselves.
+    </p>
+    <label>
+      The line on its card
+      <input type="text" name="summary" maxlength={PROFILE_LIMITS.summary} value={profile?.summary ?? ""} placeholder="One sentence: who it suits, what it's like" />
+    </label>
+    <label>
+      What the role is <span class="muted">(top of its page; the line above is used if this is empty)</span>
+      <textarea name="about" rows={3} maxlength={PROFILE_LIMITS.about}>
+        {profile?.about ?? ""}
+      </textarea>
+    </label>
+    <label>
+      What you'll do <span class="muted">(Markdown: **bold**, - lists)</span>
+      <textarea name="duties" rows={5} maxlength={PROFILE_LIMITS.duties}>
+        {profile?.duties ?? ""}
+      </textarea>
+    </label>
+    <label>
+      Requirements <span class="muted">(Markdown)</span>
+      <textarea name="requirements" rows={4} maxlength={PROFILE_LIMITS.requirements}>
+        {profile?.requirements ?? ""}
+      </textarea>
+    </label>
+    <p class="muted small">A section with nothing written is left off the page.</p>
+    <button class="btn" type="submit">
+      Save what the website says
+    </button>
+  </form>
+);
 
 /**
  * The positions page: every post the organisation has, in order of seniority,
@@ -44,7 +102,9 @@ const PositionCard: FC<{
   holders: PositionHolder[];
   roles: Choice[];
   csrf: string;
-}> = ({ position, index, count, config, holders, roles, csrf }) => {
+  profile: PositionProfile | undefined;
+  publicUrl: string;
+}> = ({ position, index, count, config, holders, roles, csrf, profile, publicUrl }) => {
   const held = expandGrants(config.positionFeatures[position.name] ?? []);
   const roleIds = new Set(config.positionRoleIds[position.name] ?? []);
   const strayRoles = [...roleIds].filter((id) => !roles.some((role) => role.id === id));
@@ -59,7 +119,7 @@ const PositionCard: FC<{
   });
 
   return (
-    <details class="position-card">
+    <details class="position-card" id={position.track === "paid" ? `position-${positionSlug(position.name)}` : undefined}>
       <summary>
         <span class="rank mono">{index + 1}</span>
         <span class="position-name">{position.name}</span>
@@ -96,6 +156,17 @@ const PositionCard: FC<{
             </button>
           </form>
         </div>
+
+        {position.track === "paid" ? (
+          <WebsiteWords
+            name={position.name}
+            keyName={position.name}
+            slug={positionSlug(position.name)}
+            profile={profile}
+            publicUrl={publicUrl}
+            csrf={csrf}
+          />
+        ) : null}
 
         <form method="post" action="/settings/positions/edit" class="stacked">
           <input type="hidden" name="_csrf" value={csrf} />
@@ -229,6 +300,7 @@ const PositionCard: FC<{
           </button>
         </form>
 
+
         {occupied ? (
           <div>
             <h3>Held by</h3>
@@ -266,7 +338,9 @@ export const PositionsPage: FC<{
   roles: Choice[];
   csrf: string;
   draftName?: string;
-}> = ({ config, positions, holders, roles, csrf, draftName }) => (
+  profiles: Map<string, PositionProfile>;
+  publicUrl: string;
+}> = ({ config, positions, holders, roles, csrf, draftName, profiles, publicUrl }) => (
   <>
     <h1>Positions</h1>
     <p class="sub">
@@ -294,11 +368,29 @@ export const PositionsPage: FC<{
           holders={holders.get(position.name) ?? []}
           roles={roles}
           csrf={csrf}
+          profile={profiles.get(position.name)}
+          publicUrl={publicUrl}
         />
       ))}
     </section>
     </div>
     <div class="col">
+
+    <section class="manage">
+      <h2>Volunteering, on the website</h2>
+      <p class="muted small">
+        The website lists volunteering as one card, whatever volunteer positions there are. Paid positions have their words in
+        their own card on the left, under <strong>On the website</strong>.
+      </p>
+      <WebsiteWords
+        name="volunteering"
+        keyName={VOLUNTEER_POSTING}
+        slug="volunteer"
+        profile={profiles.get(VOLUNTEER_POSTING)}
+        publicUrl={publicUrl}
+        csrf={csrf}
+      />
+    </section>
 
     <section class="manage">
       <h2>Server admins</h2>
