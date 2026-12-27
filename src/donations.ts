@@ -4,6 +4,8 @@ import { settlePayLinkPayments } from "./ops/payLinks.js";
 import { anyRecentUnpaid } from "./db/payLinkStore.js";
 import { settleRegistrationPayments } from "./ops/registrations.js";
 import { anyRecentUnpaidEntries } from "./db/registrationStore.js";
+import { anyRecentUnpaidVoteLinks } from "./db/registrationFormStore.js";
+import { settleVotePayments } from "./ops/registrationJudging.js";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -115,7 +117,8 @@ export async function sweepDonations(client: Client): Promise<void> {
     watching.length === 0 &&
     !anyUnpaidLinks() &&
     !anyRecentUnpaid() &&
-    !anyRecentUnpaidEntries()
+    !anyRecentUnpaidEntries() &&
+    !anyRecentUnpaidVoteLinks()
   ) {
     return;
   }
@@ -137,6 +140,12 @@ export async function sweepDonations(client: Client): Promise<void> {
   const sales = settlePayLinkPayments(client, result.data);
   // And entry fees, settled with their registration.
   const entries = settleRegistrationPayments(client, result.data);
+  // Votes bought are marked paid but left on the Sales list: a paid vote is a sale.
+  try {
+    settleVotePayments(client, result.data);
+  } catch (error) {
+    console.error("[sales] couldn't settle bought votes", error);
+  }
 
   for (const config of watching) {
     const firstSync = config.donationSyncedAt === null;

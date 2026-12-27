@@ -6,6 +6,9 @@ import type { Registration, RegistrationEntry } from "../db/registrationStore.js
 import { logAction } from "../audit.js";
 import { answerText } from "../registrationQuestions.js";
 import { fail, ok, type OpResult } from "./types.js";
+import { linkToPay, newlyPaid, type LinkOutcome } from "./fleecaLinks.js";
+import type { FleecaPayment } from "../fleeca.js";
+import { formatMoney } from "../treasury.js";
 
 /**
  * Choosing winners: staff picking them, or the public voting on the website.
@@ -68,10 +71,22 @@ export function hideEntry(client: Client, actorId: string, entry: RegistrationEn
   const hidden = registrations.setEntryHidden(entry.id, actorId)!;
   if (entry.place !== null) registrations.setEntryPlace(entry.id, null);
   const cleared = forms.clearVotesFor(entry.id);
-  log(client, actorId, registration, "entry-hidden", `Hid ${entry.name}'s entry #${entry.number ?? entry.id} in ${registration.title}`, "minor", entry.userId);
+  const bought = forms.paidVotesForEntry(entry.id);
+  log(
+    client,
+    actorId,
+    registration,
+    "entry-hidden",
+    `Hid ${entry.name}'s entry #${entry.number ?? entry.id} in ${registration.title}${bought.votes > 0 ? `, which had ${bought.votes} paid votes (${formatMoney(bought.amount)})` : ""}`,
+    bought.votes > 0 ? "important" : "minor",
+    entry.userId,
+  );
   return ok(hidden, [
     `Hid entry #${entry.number ?? entry.id}: it's off the website, the ballot and the results.`,
     ...(cleared > 0 ? [`${cleared} vote${cleared === 1 ? "" : "s"} for it ${cleared === 1 ? "was" : "were"} taken back, so those voters can choose again.`] : []),
+    ...(bought.votes > 0
+      ? [`${bought.votes} paid vote${bought.votes === 1 ? " was" : "s were"} for it (${formatMoney(bought.amount)}). They no longer count: refund them by hand, or keep the money.`]
+      : []),
   ]);
 }
 
@@ -120,7 +135,7 @@ export function openVotingNow(client: Client, actorId: string, registration: Reg
 export function closeVotingNow(client: Client, actorId: string, registration: Registration): OpResult<Registration> {
   if (voteState(registration) !== "open") return fail("Voting isn't open.");
   const updated = registrations.setVoting(registration.id, registration.voteOpensAt, Date.now())!;
-  log(client, actorId, registration, "voting-closed", `Closed voting for ${registration.title}: ${forms.totalVotes(registration.id)} votes`);
+  log(client, actorId, registration, "voting-closed", `Closed voting for ${registration.title}: ${totalVotesCast(registration)} votes`);
   return ok(updated, [`Closed voting. Check the count, then **Announce results**.`]);
 }
 
@@ -135,6 +150,7 @@ export function castVote(guildId: string, slug: string, voter: Voter, entryId: n
   if (!registration) return fail("There's nothing by that name to vote in.");
   const state = voteState(registration);
   if (state !== "open") return fail(state === "closed" ? "Voting has closed." : "Voting isn't open.");
+  if (registration.voteFee > 0) return fail(`Votes here are ${formatMoney(registration.voteFee)} each: choose how many to buy.`);
   const entry = registrations.getEntry(entryId);
   if (!entry || entry.registrationId !== registration.id || !standing(entry)) return fail("That entry isn't on the ballot.");
   if (entry.gtawId === voter.gtawId) return fail("You can't vote for your own entry.");
@@ -143,9 +159,21 @@ export function castVote(guildId: string, slug: string, voter: Voter, entryId: n
   return ok(entry, [before && before.entryId !== entry.id ? "Changed your vote." : "Thanks for voting."]);
 }
 
+/** Votes per entry, free and paid together. */
+export function voteTotals(registration: Registration): Map<number, number> {
+  const totals = new Map(forms.voteCounts(registration.id));
+  for (const [entryId, n] of forms.paidVoteCounts(registration.id)) totals.set(entryId, (totals.get(entryId) ?? 0) + n);
+  return totals;
+}
+
+/** Every vote that counts, free and paid. */
+export function totalVotesCast(registration: Registration): number {
+  return [...voteTotals(registration).values()].reduce((sum, n) => sum + n, 0);
+}
+
 /** Votes per standing entry, most first: for staff while voting runs, and everybody once the results are out. */
 export function tally(registration: Registration): { entry: RegistrationEntry; votes: number }[] {
-  const counts = forms.voteCounts(registration.id);
+  const counts = voteTotals(registration);
   return ballot(registration)
     .map((entry) => ({ entry, votes: counts.get(entry.id) ?? 0 }))
     .sort((a, b) => b.votes - a.votes || (a.entry.number ?? 0) - (b.entry.number ?? 0));
@@ -250,4 +278,111 @@ export function withdrawResults(client: Client, actorId: string, registration: R
   const updated = registrations.setResults(registration.id, null)!;
   log(client, actorId, registration, "results-withdrawn", `Took down the results of ${registration.title}`, "important");
   return ok(updated, ["Took the results down. The places are kept, to change and announce again."]);
+}
+
+// --- Paid votes -----------------------------------------------------------------------------
+
+/** The most votes one lot can buy. */
+export const VOTES_PER_BUY = 100;
+
+export interface PaidVoter extends Voter {
+  userId: string | null;
+}
+
+/**
+ * Votes bought for an entry, and a Fleeca link to pay for them. The money is
+ * a sale, like an entry fee, and is settled by the payment watcher.
+ */
+export async function buyVotes(
+  guildId: string,
+  slug: string,
+  voter: PaidVoter,
+  entryId: number,
+  votesTyped: string,
+  // Kept for the callers: the market has no large-donation form to agree to.
+  _understood?: boolean,
+): Promise<OpResult<LinkOutcome>> {
+  const registration = registrations.registrationBySlug(guildId, slug);
+  if (!registration) return fail("There's nothing by that name to vote in.");
+  if (registration.voteFee === 0) return fail("Votes here are free: one each.");
+  const state = voteState(registration);
+  if (state !== "open") return fail(state === "closed" ? "Voting has closed." : "Voting isn't open.");
+  const entry = registrations.getEntry(entryId);
+  if (!entry || entry.registrationId !== registration.id || !standing(entry)) return fail("That entry isn't on the ballot.");
+  if (entry.gtawId === voter.gtawId) return fail("You can't vote for your own entry.");
+  const votes = Number(votesTyped.trim() || "1");
+  if (!Number.isInteger(votes) || votes < 1 || votes > VOTES_PER_BUY) return fail(`Buy from 1 to ${VOTES_PER_BUY} votes at a time.`);
+  const amount = votes * registration.voteFee;
+
+  const buy = forms.addVoteBuy({
+    registrationId: registration.id,
+    guildId,
+    entryId: entry.id,
+    gtawId: voter.gtawId,
+    characterId: voter.characterId,
+    name: voter.name,
+    userId: voter.userId,
+    votes,
+    amount,
+  });
+  return ok(await voteLink(registration, entry, buy), []);
+}
+
+/** A lot not yet paid for, sent to the bank again. */
+export async function payVotes(guildId: string, slug: string, gtawId: number, buyId: number): Promise<OpResult<LinkOutcome>> {
+  const registration = registrations.registrationBySlug(guildId, slug);
+  const buy = forms.getVoteBuy(buyId);
+  if (!registration || !buy || buy.registrationId !== registration.id || buy.gtawId !== gtawId) return fail("Those votes aren't yours to pay for.");
+  if (buy.status !== "unpaid") return fail("Those votes are already paid for.");
+  if (voteState(registration) !== "open") return fail("Voting has closed, so those votes can't be bought now.");
+  const entry = registrations.getEntry(buy.entryId);
+  if (!entry || !standing(entry)) return fail("That entry isn't on the ballot any more.");
+  return ok(await voteLink(registration, entry, buy), []);
+}
+
+async function voteLink(registration: Registration, entry: RegistrationEntry, buy: forms.VoteBuy): Promise<LinkOutcome> {
+  const organisation = store.getConfig(registration.guildId).organisationName;
+  return linkToPay({
+    amount: buy.amount,
+    description: `${buy.votes} vote${buy.votes === 1 ? "" : "s"} for #${entry.number} in ${registration.title} — ${organisation}`,
+    latest: forms.latestVotePayment(buy.id),
+    keep: (made) => {
+      forms.addVotePayment({ ...made, buyId: buy.id, guildId: registration.guildId, amount: buy.amount });
+    },
+    what: `votes ${buy.id}`,
+  });
+}
+
+/**
+ * Marks bought votes paid from what Fleeca reports. They count if paid while
+ * voting was open; paid after it closed, the money's kept but the votes
+ * don't count, said in the audit log. These stay on the Sales list.
+ */
+export function settleVotePayments(client: Client, payments: FleecaPayment[]): void {
+  const { paid: newly } = newlyPaid(payments, forms.votePaymentsWithIds, (made, paidAt, payment) =>
+    forms.markVotePaymentPaid(made.paymentId, paidAt, payment.amount),
+  );
+  for (const { made, payment, paidAt } of newly) {
+    const buy = forms.getVoteBuy(made.buyId);
+    const registration = buy ? registrations.getRegistration(buy.registrationId) : null;
+    if (!buy || !registration) continue;
+    if (buy.status !== "unpaid") {
+      log(client, client.user?.id ?? "fleeca", registration, "votes-paid-twice", `${buy.name} paid twice for ${buy.votes} votes in ${registration.title}: ${formatMoney(payment.amount)} more, kept unless refunded`, "important", buy.userId);
+      continue;
+    }
+    const counted = registration.resultsAt === null && (registration.voteClosesAt === null || paidAt < registration.voteClosesAt);
+    forms.markVoteBuyPaid(buy.id, { at: paidAt, amount: payment.amount, payerName: payment.payerName, counted });
+    const entry = registrations.getEntry(buy.entryId);
+    log(
+      client,
+      client.user?.id ?? "fleeca",
+      registration,
+      counted ? "votes-paid" : "votes-paid-late",
+      counted
+        ? `${buy.name} bought ${buy.votes} vote${buy.votes === 1 ? "" : "s"} for #${entry?.number ?? "?"} in ${registration.title}: ${formatMoney(payment.amount)}`
+        : `${buy.name} paid ${formatMoney(payment.amount)} for ${buy.votes} votes in ${registration.title} after voting closed: they don't count, and the money's kept unless refunded`,
+      counted ? "minor" : "important",
+      buy.userId,
+    );
+  }
 }

@@ -5,6 +5,7 @@ import type { Registration, RegistrationEntry } from "../../db/registrationStore
 import { QUESTION_KINDS, type RegistrationQuestion } from "../../db/registrationFormStore.js";
 import { KIND_META } from "../../registrationQuestions.js";
 import { PLACE_EMOJI, PLACE_LABEL, voteState } from "../../ops/registrationJudging.js";
+import { formatMoney } from "../../treasury.js";
 
 /**
  * A registration's own form, built on its dashboard page, and the panel that
@@ -188,10 +189,12 @@ export const JudgingPanel: FC<{
   /** Votes per standing entry, most first, while it's judged by vote. */
   count: { entry: RegistrationEntry; votes: number; headline: string | null }[];
   winners: { entry: RegistrationEntry; headline: string | null }[];
+  /** What bought votes have raised, where votes cost money. */
+  money: { raised: number; votes: number; late: number; lateVotes: number } | null;
   canManage: boolean;
   csrf: string;
   draft: Draft | null;
-}> = ({ registration, count, winners, canManage, csrf, draft }) => {
+}> = ({ registration, count, winners, money, canManage, csrf, draft }) => {
   if (registration.judging === "none") return null;
   const base = `/registrations/${registration.id}`;
   const state = voteState(registration);
@@ -231,7 +234,20 @@ export const JudgingPanel: FC<{
         )}
       </p>
 
-      {winners.length > 0 ? (
+      {money ? (
+        <p>
+          {formatMoney(registration.voteFee)} a vote, as a donation. <strong>{formatMoney(money.raised)}</strong> raised from{" "}
+          {money.votes} paid {money.votes === 1 ? "vote" : "votes"}.
+          {money.late > 0 ? (
+            <span class="muted small">
+              {" "}
+              {formatMoney(money.late)} for {money.lateVotes} more was paid after voting closed: those didn't count, and the money is kept as
+              donations unless refunded.
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+            {winners.length > 0 ? (
         <ul class="reg-winners">
           {winners.map(({ entry, headline }) => (
             <li>

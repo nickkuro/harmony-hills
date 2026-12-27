@@ -7,7 +7,19 @@ import * as forms from "../db/registrationFormStore.js";
 import type { RegistrationQuestion } from "../db/registrationFormStore.js";
 import type { Registration, RegistrationEntry } from "../db/registrationStore.js";
 import { closedReason, editEntry, enter, isFull, pay, withdraw, type EnterOutcome, type Entrant } from "../ops/registrations.js";
-import { castVote, PLACE_EMOJI, PLACE_LABEL, ballot, standing, tally, voteState, winners } from "../ops/registrationJudging.js";
+import {
+  ballot,
+  buyVotes,
+  castVote,
+  payVotes,
+  PLACE_EMOJI,
+  PLACE_LABEL,
+  standing,
+  tally,
+  VOTES_PER_BUY,
+  voteState,
+  winners,
+} from "../ops/registrationJudging.js";
 import { answerText, ENTRY_IMAGE_BYTES, fieldName, pickedOf } from "../registrationQuestions.js";
 import { At } from "./times.js";
 import { formatMoney } from "../treasury.js";
@@ -80,7 +92,13 @@ const Facts: FC<{ registration: Registration }> = ({ registration }) => {
           <b>{paid}</b>
         </div>
       )}
-      {vote === "open" && registration.voteClosesAt !== null ? (
+      {registration.judging === "vote" && registration.voteFee > 0 && registration.resultsAt === null ? (
+        <div>
+          <span class="muted small">A vote</span>
+          <b>{formatMoney(registration.voteFee)}</b>
+        </div>
+      ) : null}
+            {vote === "open" && registration.voteClosesAt !== null ? (
         <div>
           <span class="muted small">Voting closes</span>
           <b><At ms={registration.voteClosesAt} /></b>
@@ -362,7 +380,11 @@ const Ballot: FC<{
   hidden: unknown;
 }> = ({ registration, viewer, here, hidden }) => {
   const entries = ballot(registration);
-  const mine = viewer?.gtawId ? forms.voteOf(registration.id, viewer.gtawId) : null;
+  const paid = registration.voteFee > 0;
+  const mine = viewer?.gtawId && !paid ? forms.voteOf(registration.id, viewer.gtawId) : null;
+  const bought = viewer?.gtawId && paid ? forms.voteBuysOf(registration.id, viewer.gtawId) : [];
+  const fee = formatMoney(registration.voteFee);
+  const until = registration.voteClosesAt ? <>, until <At ms={registration.voteClosesAt} /></> : null;
   const signIn = !viewer ? (
     <a class="btn gtaw" href={`/auth/login?for=site&next=${encodeURIComponent(`${here}#${REGISTER_ANCHOR}`)}`}>
       <span class="pip">GW</span> Sign in with GTA:World to vote
@@ -372,14 +394,52 @@ const Ballot: FC<{
       Choose which character is voting
     </a>
   ) : null;
+  const titles = new Map(entries.map((entry) => [entry.id, headlineOf(registration, entry) ?? `#${entry.number}`]));
   return (
     <div class="reg-vote">
-      <p>
-        <strong>🗳️ Voting is open.</strong> One vote each{registration.voteClosesAt ? <>, until <At ms={registration.voteClosesAt} /></> : null}.
-        You can change it until voting closes. The count stays hidden until the results are out.
-      </p>
+      {paid ? (
+        <>
+          <p>
+            <strong>🗳️ Voting is open{until}.</strong> Each vote costs <strong>{fee}</strong>. Buy as many as you like, for any
+            entry. The count stays hidden until the results are out.
+          </p>
+        </>
+      ) : (
+        <p>
+          <strong>🗳️ Voting is open.</strong> One vote each{until}. You can change it until voting closes. The count stays hidden until
+          the results are out.
+        </p>
+      )}
       {signIn}
       {mine ? <p class="muted small">You've voted. Pick another to change your vote.</p> : null}
+      {bought.length > 0 ? (
+        <div class="reg-mine">
+          <h4>Your votes</h4>
+          <ul class="reg-bought">
+            {bought.map((buy) => (
+              <li>
+                {buy.votes} vote{buy.votes === 1 ? "" : "s"} for {titles.get(buy.entryId) ?? "an entry no longer on the ballot"} ·{" "}
+                {formatMoney(buy.amount)} ·{" "}
+                {buy.status === "paid" ? (
+                  <span class="reg-ok">✅ counted</span>
+                ) : buy.status === "late" ? (
+                  <span class="muted">paid after voting closed, so not counted</span>
+                ) : (
+                  <>
+                    <span class="muted">⏳ waiting for the bank</span>{" "}
+                    <form method="post" action={`/register/${registration.slug}/votes/${buy.id}/pay`} class="inline-form">
+                      {hidden}
+                      <button class="btn ghost small" type="submit">
+                        Pay
+                      </button>
+                    </form>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {entries.length === 0 ? (
         <p class="muted">There's nothing on the ballot yet.</p>
       ) : (
@@ -387,15 +447,28 @@ const Ballot: FC<{
           {entries.map((entry) => {
             const own = viewer?.gtawId !== undefined && entry.gtawId === viewer.gtawId;
             const chosen = mine?.entryId === entry.id;
+            const backed = bought.filter((buy) => buy.entryId === entry.id && buy.status === "paid").reduce((sum, buy) => sum + buy.votes, 0);
             return (
-              <div class={`reg-card${chosen ? " chosen" : ""}`}>
+              <div class={`reg-card${chosen || backed > 0 ? " chosen" : ""}`}>
                 <span class="muted small">#{entry.number}</span>
                 <PublicAnswers registration={registration} entry={entry} />
-                {chosen ? (
-                  <p class="reg-voted">✓ Your vote</p>
-                ) : own ? (
+                {chosen ? <p class="reg-voted">✓ Your vote</p> : null}
+                {backed > 0 ? <p class="reg-voted">✓ Your {backed} vote{backed === 1 ? "" : "s"}</p> : null}
+                {own ? (
                   <p class="muted small">Your entry</p>
-                ) : viewer?.character ? (
+                ) : !viewer?.character || chosen ? null : paid ? (
+                  <form method="post" action={`/register/${registration.slug}/vote`} class="reg-buy">
+                    {hidden}
+                    <input type="hidden" name="entry" value={String(entry.id)} />
+                    <label class="reg-buy-n">
+                      Votes
+                      <input type="number" name="votes" min={1} max={VOTES_PER_BUY} value="1" inputmode="numeric" />
+                    </label>
+                    <button class="btn primary small" type="submit">
+                      Vote, {fee} each
+                    </button>
+                  </form>
+                ) : (
                   <form method="post" action={`/register/${registration.slug}/vote`}>
                     {hidden}
                     <input type="hidden" name="entry" value={String(entry.id)} />
@@ -403,7 +476,7 @@ const Ballot: FC<{
                       Vote for this
                     </button>
                   </form>
-                ) : null}
+                )}
               </div>
             );
           })}
@@ -435,6 +508,11 @@ const Results: FC<{ registration: Registration }> = ({ registration }) => {
           </div>
         ))}
       </div>
+      {registration.voteFee > 0 && forms.voteMoney(registration.id).raised > 0 ? (
+        <p class="reg-raised">
+          Votes raised <strong>{formatMoney(forms.voteMoney(registration.id).raised)}</strong>. Thank you.
+        </p>
+      ) : null}
       {counts.length > 0 ? (
         <details class="reg-count">
           <summary>Every entry's votes</summary>
@@ -650,7 +728,12 @@ export function registerRegistrations(app: Hono<any>, deps: SiteDeps): void {
     setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
 
   /** To the bank, in, or back to the page saying why not. */
-  const outcome = (c: Context, back: string, result: { ok: true; value: EnterOutcome; notes: string[] } | { ok: false; reason: string }) => {
+  const outcome = (
+    c: Context,
+    back: string,
+    result: { ok: true; value: EnterOutcome; notes: string[] } | { ok: false; reason: string },
+    saved = "Your entry is saved, but not paid yet.",
+  ) => {
     if (!result.ok) {
       setFlash(c, web, { tone: "bad", lines: [result.reason] });
       return c.redirect(back);
@@ -665,7 +748,7 @@ export function registerRegistrations(app: Hono<any>, deps: SiteDeps): void {
       setFlash(c, web, { tone: "ok", lines: result.notes });
       return c.redirect(back);
     }
-    setFlash(c, web, { tone: "bad", lines: ["Your entry is saved, but not paid yet.", value.why] });
+    setFlash(c, web, { tone: "bad", lines: [saved, value.why] });
     return c.redirect(back);
   };
 
@@ -701,8 +784,21 @@ export function registerRegistrations(app: Hono<any>, deps: SiteDeps): void {
     const sent = await sender(c);
     if ("response" in sent) return sent.response;
     const who = entrant(sent.visitor);
-    flash(c, castVote(guildId, c.req.param("slug"), { gtawId: who.gtawId, characterId: who.characterId, name: who.name }, Number(field(sent.body, "entry"))));
+    const slug = c.req.param("slug");
+    const entry = Number(field(sent.body, "entry"));
+    if ((registrations.registrationBySlug(guildId, slug)?.voteFee ?? 0) > 0) {
+      const bought = await buyVotes(guildId, slug, who, entry, field(sent.body, "votes"), field(sent.body, "understood") === "1");
+      return outcome(c, sent.back, bought, "Your votes are saved, but not paid for yet.");
+    }
+    flash(c, castVote(guildId, slug, { gtawId: who.gtawId, characterId: who.characterId, name: who.name }, entry));
     return c.redirect(sent.back);
+  });
+
+  app.post("/register/:slug{[a-z0-9-]+}/votes/:id{[0-9]+}/pay", async (c) => {
+    const sent = await sender(c);
+    if ("response" in sent) return sent.response;
+    const paying = await payVotes(guildId, c.req.param("slug"), sent.visitor.session.gtawId, Number(c.req.param("id")));
+    return outcome(c, sent.back, paying, "Your votes are saved, but not paid for yet.");
   });
 
   // Pages opened before entries had their own buttons: these act on the one waiting to pay.

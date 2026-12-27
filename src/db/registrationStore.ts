@@ -48,6 +48,8 @@ export interface Registration {
   voteClosesAt: number | null;
   /** When the results were announced, or null while they haven't been. */
   resultsAt: number | null;
+  /** Dollars a vote, as a donation, or 0 for one free vote each. */
+  voteFee: number;
   createdBy: string;
   createdAt: number;
   updatedAt: number;
@@ -71,6 +73,7 @@ interface RegistrationDbRow {
   vote_opens_at: number | null;
   vote_closes_at: number | null;
   results_at: number | null;
+  vote_fee: number;
   created_by: string;
   created_at: number;
   updated_at: number;
@@ -95,6 +98,7 @@ function toRegistration(row: RegistrationDbRow): Registration {
     voteOpensAt: row.vote_opens_at,
     voteClosesAt: row.vote_closes_at,
     resultsAt: row.results_at,
+    voteFee: row.vote_fee ?? 0,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -115,6 +119,10 @@ export interface RegistrationFields {
   booths: number | null;
   maxEntries: number;
   judging: Judging;
+  /** The public vote's window and price; nulls and 0 unless judged by vote. */
+  voteOpensAt: number | null;
+  voteClosesAt: number | null;
+  voteFee: number;
 }
 
 export function createRegistration(input: RegistrationFields & { guildId: string; createdBy: string }): Registration {
@@ -123,8 +131,8 @@ export function createRegistration(input: RegistrationFields & { guildId: string
     .prepare(
       `INSERT INTO registrations
          (guild_id, slug, title, fee, capacity, shift_id, open, sponsors_open, sponsor_min, booths, max_entries, judging,
-          created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          vote_opens_at, vote_closes_at, vote_fee, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.guildId,
@@ -139,6 +147,9 @@ export function createRegistration(input: RegistrationFields & { guildId: string
       input.booths,
       input.maxEntries,
       input.judging,
+      input.voteOpensAt,
+      input.voteClosesAt,
+      input.voteFee,
       input.createdBy,
       now,
       now,
@@ -182,7 +193,7 @@ export function updateRegistration(id: number, fields: RegistrationFields): Regi
     .prepare(
       `UPDATE registrations
          SET slug = ?, title = ?, fee = ?, capacity = ?, shift_id = ?, open = ?, sponsors_open = ?, sponsor_min = ?,
-             booths = ?, max_entries = ?, judging = ?, updated_at = ?
+             booths = ?, max_entries = ?, judging = ?, vote_opens_at = ?, vote_closes_at = ?, vote_fee = ?, updated_at = ?
        WHERE id = ?`,
     )
     .run(
@@ -197,6 +208,9 @@ export function updateRegistration(id: number, fields: RegistrationFields): Regi
       fields.booths,
       fields.maxEntries,
       fields.judging,
+      fields.voteOpensAt,
+      fields.voteClosesAt,
+      fields.voteFee,
       Date.now(),
       id,
     );

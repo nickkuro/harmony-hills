@@ -2776,6 +2776,7 @@ table.sheet tr.sheet-error td { padding: 6px 10px; color: var(--bad-text); backg
 /* Registrations: the templates to start from, the form's questions, answers
    in the entries list, and the judging panel. */
 .manage label.inline.reg-judging-choice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 6px 0; }
+.reg-vote-fields { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
 .reg-templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 0 0 14px; }
 .reg-template { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); text-decoration: none; }
 .reg-template:hover { border-color: var(--accent); }

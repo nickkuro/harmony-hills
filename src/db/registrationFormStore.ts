@@ -1,4 +1,5 @@
 import { getDatabase } from "./schema.js";
+import { rowsWithIds } from "./byIds.js";
 
 /**
  * What a registration asks, what each entry answered, the pictures sent in
@@ -345,4 +346,219 @@ export function totalVotes(registrationId: number): number {
       n: number;
     }
   ).n;
+}
+
+// --- Votes bought -------------------------------------------------------------------
+
+export type VoteBuyStatus = "unpaid" | "paid" | "late";
+
+export interface VoteBuy {
+  id: number;
+  registrationId: number;
+  guildId: string;
+  entryId: number;
+  gtawId: number;
+  characterId: number;
+  name: string;
+  userId: string | null;
+  votes: number;
+  amount: number;
+  status: VoteBuyStatus;
+  paidAt: number | null;
+  paidAmount: number | null;
+  payerName: string | null;
+  createdAt: number;
+}
+
+interface VoteBuyDbRow {
+  id: number;
+  registration_id: number;
+  guild_id: string;
+  entry_id: number;
+  gtaw_id: number;
+  character_id: number;
+  name: string;
+  user_id: string | null;
+  votes: number;
+  amount: number;
+  status: string;
+  paid_at: number | null;
+  paid_amount: number | null;
+  payer_name: string | null;
+  created_at: number;
+}
+
+function toVoteBuy(row: VoteBuyDbRow): VoteBuy {
+  return {
+    id: row.id,
+    registrationId: row.registration_id,
+    guildId: row.guild_id,
+    entryId: row.entry_id,
+    gtawId: row.gtaw_id,
+    characterId: row.character_id,
+    name: row.name,
+    userId: row.user_id,
+    votes: row.votes,
+    amount: row.amount,
+    status: row.status === "paid" || row.status === "late" ? row.status : "unpaid",
+    paidAt: row.paid_at,
+    paidAmount: row.paid_amount,
+    payerName: row.payer_name,
+    createdAt: row.created_at,
+  };
+}
+
+export function addVoteBuy(input: {
+  registrationId: number;
+  guildId: string;
+  entryId: number;
+  gtawId: number;
+  characterId: number;
+  name: string;
+  userId: string | null;
+  votes: number;
+  amount: number;
+}): VoteBuy {
+  const result = getDatabase()
+    .prepare(
+      `INSERT INTO registration_vote_buys
+         (registration_id, guild_id, entry_id, gtaw_id, character_id, name, user_id, votes, amount, created_at)
+       VALUES (@registrationId, @guildId, @entryId, @gtawId, @characterId, @name, @userId, @votes, @amount, @now)`,
+    )
+    .run({ ...input, now: Date.now() });
+  return getVoteBuy(Number(result.lastInsertRowid))!;
+}
+
+export function getVoteBuy(id: number): VoteBuy | null {
+  const row = getDatabase().prepare("SELECT * FROM registration_vote_buys WHERE id = ?").get(id) as VoteBuyDbRow | undefined;
+  return row ? toVoteBuy(row) : null;
+}
+
+/** This account's votes bought in a registration, newest first. */
+export function voteBuysOf(registrationId: number, gtawId: number): VoteBuy[] {
+  return (
+    getDatabase()
+      .prepare("SELECT * FROM registration_vote_buys WHERE registration_id = ? AND gtaw_id = ? ORDER BY id DESC")
+      .all(registrationId, gtawId) as VoteBuyDbRow[]
+  ).map(toVoteBuy);
+}
+
+/** Every lot bought in a registration, newest first. */
+export function voteBuysFor(registrationId: number): VoteBuy[] {
+  return (
+    getDatabase().prepare("SELECT * FROM registration_vote_buys WHERE registration_id = ? ORDER BY id DESC").all(registrationId) as VoteBuyDbRow[]
+  ).map(toVoteBuy);
+}
+
+export function markVoteBuyPaid(
+  id: number,
+  paid: { at: number; amount: number; payerName: string | null; counted: boolean },
+): VoteBuy | null {
+  getDatabase()
+    .prepare("UPDATE registration_vote_buys SET status = ?, paid_at = ?, paid_amount = ?, payer_name = ? WHERE id = ?")
+    .run(paid.counted ? "paid" : "late", paid.at, paid.amount, paid.payerName, id);
+  return getVoteBuy(id);
+}
+
+/** Paid votes that count, per entry. */
+export function paidVoteCounts(registrationId: number): Map<number, number> {
+  const rows = getDatabase()
+    .prepare(
+      "SELECT entry_id, SUM(votes) AS n FROM registration_vote_buys WHERE registration_id = ? AND status = 'paid' GROUP BY entry_id",
+    )
+    .all(registrationId) as { entry_id: number; n: number }[];
+  return new Map(rows.map((row) => [row.entry_id, row.n]));
+}
+
+/** What votes have raised: counted, and paid too late to count. */
+export function voteMoney(registrationId: number): { raised: number; votes: number; late: number; lateVotes: number } {
+  const row = getDatabase()
+    .prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN status = 'paid' THEN paid_amount END), 0) AS raised,
+         COALESCE(SUM(CASE WHEN status = 'paid' THEN votes END), 0) AS votes,
+         COALESCE(SUM(CASE WHEN status = 'late' THEN paid_amount END), 0) AS late,
+         COALESCE(SUM(CASE WHEN status = 'late' THEN votes END), 0) AS lateVotes
+       FROM registration_vote_buys WHERE registration_id = ?`,
+    )
+    .get(registrationId) as { raised: number; votes: number; late: number; lateVotes: number };
+  return row;
+}
+
+/** Paid votes and money for one entry: what hiding it would strand. */
+export function paidVotesForEntry(entryId: number): { votes: number; amount: number } {
+  return getDatabase()
+    .prepare(
+      "SELECT COALESCE(SUM(votes), 0) AS votes, COALESCE(SUM(paid_amount), 0) AS amount FROM registration_vote_buys WHERE entry_id = ? AND status = 'paid'",
+    )
+    .get(entryId) as { votes: number; amount: number };
+}
+
+export interface VotePayment {
+  paymentId: string;
+  buyId: number;
+  guildId: string;
+  link: string;
+  amount: number;
+  createdAt: number;
+  paidAt: number | null;
+}
+
+interface VotePaymentDbRow {
+  payment_id: string;
+  buy_id: number;
+  guild_id: string;
+  link: string;
+  amount: number;
+  created_at: number;
+  paid_at: number | null;
+}
+
+const toVotePayment = (row: VotePaymentDbRow): VotePayment => ({
+  paymentId: row.payment_id,
+  buyId: row.buy_id,
+  guildId: row.guild_id,
+  link: row.link,
+  amount: row.amount,
+  createdAt: row.created_at,
+  paidAt: row.paid_at,
+});
+
+export function addVotePayment(input: { paymentId: string; buyId: number; guildId: string; link: string; amount: number }): void {
+  getDatabase()
+    .prepare(
+      `INSERT OR IGNORE INTO registration_vote_payments (payment_id, buy_id, guild_id, link, amount, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .run(input.paymentId, input.buyId, input.guildId, input.link, input.amount, Date.now());
+}
+
+export function latestVotePayment(buyId: number): VotePayment | null {
+  const row = getDatabase()
+    .prepare("SELECT * FROM registration_vote_payments WHERE buy_id = ? ORDER BY created_at DESC LIMIT 1")
+    .get(buyId) as VotePaymentDbRow | undefined;
+  return row ? toVotePayment(row) : null;
+}
+
+export function votePaymentsWithIds(ids: readonly string[]): Map<string, VotePayment> {
+  return new Map(
+    rowsWithIds<VotePaymentDbRow>("registration_vote_payments", "payment_id", ids).map((row) => [row.payment_id, toVotePayment(row)]),
+  );
+}
+
+export function markVotePaymentPaid(paymentId: string, paidAt: number, amount: number): boolean {
+  return (
+    getDatabase()
+      .prepare("UPDATE registration_vote_payments SET paid_at = ?, amount = ? WHERE payment_id = ? AND paid_at IS NULL")
+      .run(paidAt, amount, paymentId).changes > 0
+  );
+}
+
+/** Whether a vote link made in the last week is still unpaid: worth reading the bank for. */
+export function anyRecentUnpaidVoteLinks(): boolean {
+  return Boolean(
+    getDatabase()
+      .prepare("SELECT 1 FROM registration_vote_payments WHERE paid_at IS NULL AND created_at > ? LIMIT 1")
+      .get(Date.now() - 7 * 24 * 60 * 60 * 1000),
+  );
 }

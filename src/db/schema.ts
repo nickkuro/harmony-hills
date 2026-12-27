@@ -738,6 +738,8 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: "registrations", column: "vote_opens_at", definition: "INTEGER" },
   { table: "registrations", column: "vote_closes_at", definition: "INTEGER" },
   { table: "registrations", column: "results_at", definition: "INTEGER" },
+  // A vote can cost money, as a donation: buy as many as you like.
+  { table: "registrations", column: "vote_fee", definition: "INTEGER NOT NULL DEFAULT 0" },
   { table: "registration_entries", column: "hidden_at", definition: "INTEGER" },
   { table: "registration_entries", column: "hidden_by", definition: "TEXT" },
   { table: "registration_entries", column: "place", definition: "INTEGER" },
@@ -2189,6 +2191,7 @@ function migrate(database: DB): void {
       vote_opens_at INTEGER,
       vote_closes_at INTEGER,
       results_at    INTEGER,
+      vote_fee      INTEGER NOT NULL DEFAULT 0,
       created_by TEXT    NOT NULL,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
@@ -2270,6 +2273,42 @@ function migrate(database: DB): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_registration_votes_entry ON registration_votes (entry_id);
+
+    -- Votes bought, where voting costs money: as many as somebody likes, each
+    -- lot paid through a Fleeca link of its own. The money is a gift, so it's
+    -- left in the donations and counted to the voter's giving. "status" is
+    -- unpaid, paid (counted), or late (paid after voting closed: not counted).
+    CREATE TABLE IF NOT EXISTS registration_vote_buys (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      registration_id INTEGER NOT NULL REFERENCES registrations (id),
+      guild_id        TEXT    NOT NULL,
+      entry_id        INTEGER NOT NULL REFERENCES registration_entries (id),
+      gtaw_id         INTEGER NOT NULL,
+      character_id    INTEGER NOT NULL,
+      name            TEXT    NOT NULL,
+      user_id         TEXT,
+      votes           INTEGER NOT NULL,
+      amount          INTEGER NOT NULL,
+      status          TEXT    NOT NULL DEFAULT 'unpaid',
+      paid_at         INTEGER,
+      paid_amount     INTEGER,
+      payer_name      TEXT,
+      created_at      INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_registration_vote_buys ON registration_vote_buys (registration_id, status);
+
+    CREATE TABLE IF NOT EXISTS registration_vote_payments (
+      payment_id TEXT    PRIMARY KEY,
+      buy_id     INTEGER NOT NULL REFERENCES registration_vote_buys (id),
+      guild_id   TEXT    NOT NULL,
+      link       TEXT    NOT NULL,
+      amount     INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      paid_at    INTEGER
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_registration_vote_payments_buy ON registration_vote_payments (buy_id, created_at);
 
     -- A business asking to sponsor a registration: it gives money and gets a
     -- booth at the event. "status" is pending, approved, paid, declined or

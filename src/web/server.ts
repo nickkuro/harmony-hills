@@ -7534,6 +7534,9 @@ export function createWebServer(
         booths: "",
         maxEntries: field(body, "maxEntries"),
         judging: field(body, "judging"),
+        voteOpensAt: field(body, "opens_date") ? utcFrom(field(body, "opens_date"), field(body, "opens_time")) : null,
+        voteClosesAt: field(body, "closes_date") ? utcFrom(field(body, "closes_date"), field(body, "closes_time")) : null,
+        voteFee: field(body, "voteFee"),
       },
       except,
     );
@@ -7609,7 +7612,7 @@ export function createWebServer(
         questions,
         answers: registrationForms.answersForRegistration(registration.id),
         images: registrationForms.imageIdsForRegistration(registration.id),
-        votes: registrationForms.voteCounts(registration.id),
+        votes: judging.voteTotals(registration),
         formSection: QuestionsEditor({
           registration,
           questions,
@@ -7621,6 +7624,7 @@ export function createWebServer(
         judgingSection: JudgingPanel({
           registration,
           count: judging.tally(registration).map((row) => ({ ...row, headline: headline(row.entry) })),
+          money: registration.voteFee > 0 ? registrationForms.voteMoney(registration.id) : null,
           winners: judging.winners(registration).map((entry) => ({ entry, headline: headline(entry) })),
           canManage,
           csrf: viewer.session.csrfToken,

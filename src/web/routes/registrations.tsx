@@ -24,6 +24,13 @@ import type { ShiftRow } from "../../types.js";
 
 const feeText = (fee: number) => (fee === 0 ? "Free" : formatMoney(fee));
 
+/** A UTC moment split for a date input and a time input. */
+const splitUtc = (ms: number | null) => {
+  if (ms === null) return { date: "", time: "" };
+  const iso = new Date(ms).toISOString();
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+};
+
 export const NEW_FORM = "/registrations/new";
 
 /** Open, closed or full, as a tag. */
@@ -49,6 +56,11 @@ const Fields: FC<{
     open: boolean;
     maxEntries: string;
     judging: string;
+    opensDate: string;
+    opensTime: string;
+    closesDate: string;
+    closesTime: string;
+    voteFee: string;
   };
   events: ShiftRow[];
   renaming?: boolean;
@@ -94,6 +106,32 @@ const Fields: FC<{
           <span class="muted small"> · {JUDGING_META[judging].blurb}</span>
         </label>
       ))}
+      <div class="reg-vote-fields">
+        <p class="muted small">For a public vote:</p>
+        <label>
+          Voting opens (UTC) <span class="muted">(optional: leave empty to open it by hand)</span>
+          <span class="closure-pair">
+            <input type="date" name="opens_date" value={values.opensDate} />
+            <input type="time" name="opens_time" value={values.opensTime} />
+          </span>
+          <span class="muted">Entries close when voting opens.</span>
+        </label>
+        <label>
+          Voting closes (UTC) <span class="muted">(optional: leave empty to close it by hand)</span>
+          <span class="closure-pair">
+            <input type="date" name="closes_date" value={values.closesDate} />
+            <input type="time" name="closes_time" value={values.closesTime} />
+          </span>
+        </label>
+        <label>
+          A vote costs
+          <input type="text" name="voteFee" inputmode="numeric" autocomplete="off" value={values.voteFee} placeholder="0 for one free vote each" />
+          <span class="muted">
+            Whole dollars. 0, or empty, is one free vote each. With a price, each vote is a donation and people buy as many as they like;
+            it counts toward their giving for the year, and the donation form follows it as usual.
+          </span>
+        </label>
+      </div>
     </fieldset>
     <label>
       Places <span class="muted">(optional)</span>
@@ -216,6 +254,11 @@ export const RegistrationsPage: FC<{
                   open: isDraft(kept) ? text(kept, "open") === "1" : true,
                   maxEntries: text(kept, "maxEntries") ?? String(start.maxEntries),
                   judging: text(kept, "judging") ?? start.judging,
+                  opensDate: text(kept, "opens_date") ?? "",
+                  opensTime: text(kept, "opens_time") ?? "",
+                  closesDate: text(kept, "closes_date") ?? "",
+                  closesTime: text(kept, "closes_time") ?? "",
+                  voteFee: text(kept, "voteFee") ?? "",
                 }}
                 events={events}
               />
@@ -287,7 +330,8 @@ export const RegistrationDetail: FC<{
         <State registration={registration} counts={counts} /> ·{" "}
         {registration.fee === 0 ? "Free to enter" : `${formatMoney(registration.fee)} an entry`}
         {registration.maxEntries > 1 ? ` · up to ${registration.maxEntries} each` : ""}
-        {registration.judging !== "none" ? ` · ${JUDGING_META[registration.judging].label}` : ""} ·{" "}
+        {registration.judging !== "none" ? ` · ${JUDGING_META[registration.judging].label}` : ""}
+        {registration.judging === "vote" && registration.voteFee > 0 ? ` at ${formatMoney(registration.voteFee)} a vote` : ""} ·{" "}
         <span class="mono">{registration.slug}</span>
         {event ? (
           <>
@@ -533,6 +577,11 @@ export const RegistrationDetail: FC<{
                   open: isDraft(kept) ? text(kept, "open") === "1" : registration.open,
                   maxEntries: text(kept, "maxEntries") ?? String(registration.maxEntries),
                   judging: text(kept, "judging") ?? registration.judging,
+                  opensDate: text(kept, "opens_date") ?? splitUtc(registration.voteOpensAt).date,
+                  opensTime: text(kept, "opens_time") ?? splitUtc(registration.voteOpensAt).time,
+                  closesDate: text(kept, "closes_date") ?? splitUtc(registration.voteClosesAt).date,
+                  closesTime: text(kept, "closes_time") ?? splitUtc(registration.voteClosesAt).time,
+                  voteFee: text(kept, "voteFee") ?? (registration.voteFee ? String(registration.voteFee) : ""),
                 }}
                 events={event && !events.some((one) => one.id === event.id) ? [event, ...events] : events}
                 renaming

@@ -676,6 +676,16 @@ main input[type="file"] { display: block; width: 100%; margin-top: 6px; padding:
 .reg-voted { color: var(--accent); font-weight: 700; margin-top: auto !important; }
 .reg-photo { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 4px; border: 2px solid var(--ink-line); }
 .reg-count { margin-top: 16px; }
+.reg-warning { border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: var(--radius-sm); padding: 10px 14px; }
+.reg-bought { margin: 0; padding-left: 20px; font-size: 14px; }
+.reg-bought li { margin: 4px 0; }
+.reg-bought .inline-form { display: inline; }
+.reg-ok { color: var(--ok-text); }
+.reg-buy { display: grid; gap: 8px; }
+main label.reg-buy-n { display: flex; align-items: center; gap: 10px; margin: 0; }
+main .reg-buy-n input { width: 6em; margin: 0; padding: 7px 10px; font: inherit; color: var(--text); background: var(--bg-tint); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.reg-buy .btn { justify-self: start; }
+.reg-raised { font-size: 18px; color: var(--heading); }
 .reg-count summary { cursor: pointer; color: var(--muted); }
 .reg-count ol { margin: 8px 0 0; padding-left: 22px; }
 ` + FRAME_RULES;

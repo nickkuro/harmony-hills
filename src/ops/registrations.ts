@@ -45,6 +45,10 @@ export function readRegistrationFields(
     booths: string;
     maxEntries: string;
     judging: string;
+    /** Already read as UTC ms by the form: null for empty, NaN for unreadable. */
+    voteOpensAt: number | null;
+    voteClosesAt: number | null;
+    voteFee: string;
   },
   except?: Registration,
 ): OpResult<RegistrationFields> {
@@ -76,6 +80,36 @@ export function readRegistrationFields(
 
   const judging = (JUDGING as readonly string[]).includes(raw.judging) ? (raw.judging as Judging) : "none";
 
+  // The vote: when it opens and closes, and what a vote costs. Only for a public vote.
+  let voteOpensAt: number | null = null;
+  let voteClosesAt: number | null = null;
+  let voteFee = 0;
+  if (judging === "vote") {
+    // The form shows times to the minute, so one in the same minute as before is the same time.
+    const same = (typed: number | null, was: number | null) =>
+      typed !== null && was !== null && !Number.isNaN(typed) && Math.floor(typed / 60_000) === Math.floor(was / 60_000) ? was : typed;
+    voteOpensAt = same(raw.voteOpensAt, except?.voteOpensAt ?? null);
+    voteClosesAt = same(raw.voteClosesAt, except?.voteClosesAt ?? null);
+    if (Number.isNaN(voteOpensAt) || Number.isNaN(voteClosesAt)) return fail("The voting dates and times couldn't be read.");
+    if (voteOpensAt !== null && voteClosesAt !== null && voteClosesAt <= voteOpensAt) return fail("Voting has to close after it opens.");
+    const closesChanged = voteClosesAt !== (except?.voteClosesAt ?? null);
+    if (closesChanged && voteClosesAt !== null && voteClosesAt <= Date.now()) return fail("The time voting closes has already passed.");
+    const feeTyped = raw.voteFee.trim().replace(/^\$/, "").replace(/[, ]/g, "");
+    const fee = feeTyped === "" || /^0+$/.test(feeTyped) ? 0 : parseAmount(raw.voteFee);
+    if (typeof fee === "string") return fail("The vote fee should be a whole number of dollars, like 100, or 0 for one free vote each.");
+    voteFee = fee;
+  }
+  if (except) {
+    const voteChanged =
+      judging !== except.judging || voteOpensAt !== except.voteOpensAt || voteClosesAt !== except.voteClosesAt || voteFee !== except.voteFee;
+    if (voteChanged && except.resultsAt !== null) return fail("The results are out, so the vote can't change. Take the results down first.");
+    // Free votes are one each; paid ones are as many as you like. Votes cast one way can't become the other.
+    const cast = registrationForms.totalVotes(except.id) + registrationForms.voteBuysFor(except.id).length;
+    if ((voteFee === 0) !== (except.voteFee === 0) && cast > 0) {
+      return fail(except.voteFee === 0 ? "People have already voted for free, so votes can't start costing money now." : "People have already bought votes, so voting can't become free now.");
+    }
+  }
+
   let capacity: number | null = null;
   if (raw.capacity.trim()) {
     capacity = Number(raw.capacity.trim());
@@ -106,7 +140,22 @@ export function readRegistrationFields(
     }
   }
 
-  return ok({ slug, title, fee, capacity, shiftId, open: raw.open, sponsorsOpen: raw.sponsorsOpen, sponsorMin, booths, maxEntries, judging });
+  return ok({
+    slug,
+    title,
+    fee,
+    capacity,
+    shiftId,
+    open: raw.open,
+    sponsorsOpen: raw.sponsorsOpen,
+    sponsorMin,
+    booths,
+    maxEntries,
+    judging,
+    voteOpensAt,
+    voteClosesAt,
+    voteFee,
+  });
 }
 
 const describe = (fields: RegistrationFields): { name: string; value: string }[] => [
@@ -114,6 +163,18 @@ const describe = (fields: RegistrationFields): { name: string; value: string }[]
   { name: "Entry fee", value: fields.fee === 0 ? "Free" : formatMoney(fields.fee) },
   { name: "Entries each", value: String(fields.maxEntries) },
   { name: "Winners", value: JUDGING_META[fields.judging].label },
+  ...(fields.judging === "vote"
+    ? [
+        { name: "A vote", value: fields.voteFee === 0 ? "Free, one each" : `${formatMoney(fields.voteFee)} each, as many as you like` },
+        {
+          name: "Voting",
+          value:
+            fields.voteOpensAt === null
+              ? "Opened by hand"
+              : `<t:${Math.floor(fields.voteOpensAt / 1000)}:f>${fields.voteClosesAt ? ` to <t:${Math.floor(fields.voteClosesAt / 1000)}:f>` : ""}`,
+        },
+      ]
+    : []),
   { name: "Places", value: fields.capacity === null ? "No limit" : String(fields.capacity) },
   { name: "Open", value: fields.open ? "Yes" : "No" },
   ...(fields.shiftId ? [{ name: "Event", value: store.getShift(fields.shiftId)?.title ?? `#${fields.shiftId}` }] : []),
@@ -155,14 +216,7 @@ export function updateRegistration(
   registration: Registration,
   fields: RegistrationFields,
 ): OpResult<Registration> {
-  if (fields.judging !== registration.judging && registration.resultsAt !== null) {
-    return fail("The results are out, so how winners are chosen can't change. Take the results down first.");
-  }
   const updated = registrations.updateRegistration(registration.id, fields)!;
-  // A vote's window means nothing once it isn't judged by vote.
-  if (fields.judging !== "vote" && (registration.voteOpensAt !== null || registration.voteClosesAt !== null)) {
-    registrations.setVoting(registration.id, null, null);
-  }
   logAction(client, {
     guildId: registration.guildId,
     actorId,

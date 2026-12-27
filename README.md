@@ -3107,8 +3107,10 @@ for a name that won't do) and, when judging, a place.
 **Staff pick:** give entries 1st, 2nd and 3rd in the entries list, then
 **Announce results**.
 
-**Public vote:** **Open voting now**, or set when it opens and closes (UTC).
-Entries close when voting opens. The section on the website becomes a ballot of
+**Public vote:** set when voting opens and closes (UTC) when you make the
+registration, or later from its Winners panel, or just **Open voting now**.
+Voting opens and closes on its own at the times set. Entries close when voting
+opens. The section on the website becomes a ballot of
 every entry that's in and not hidden, showing their public answers but **not who
 sent them**, so votes go to the entry rather than the person.
 
@@ -3119,6 +3121,23 @@ sent them**, so votes go to the entry rather than the person.
   backs whoever's ahead. The Winners panel shows it live.
 - Hiding an entry takes back the votes already cast for it, so those voters can
   choose again.
+- **Votes can cost money.** Set **A vote costs** (say $100) and each vote is a
+  donation: people buy as many as they like, up to 100 at a time, for any entry
+  but their own, each lot paid through a Fleeca link of its own. Votes count once
+  the bank says they're paid. The ballot shows the price, their votes and whether
+  each is counted yet, and the Winners panel shows what's been raised.
+  - Paid votes are **gifts**: recorded with the donations and counted to the
+    voter's giving for the year, so the donation form follows them like any
+    other gift. The ballot warns that past **$50,000** in a year we have to
+    verify the funds and have them fill in a donation form, and tells a signed-in
+    voter what they've given so far. A lot that would take them past the line
+    needs them to tick that they understand.
+  - Paid after voting closed, votes don't count. The money's kept as a donation
+    and flagged in the audit log, to keep or refund.
+  - Hiding an entry with paid votes says how many and how much, to refund by
+    hand or keep as donations.
+  - Once anybody has voted, free voting can't start costing money, nor paid
+    voting become free.
 - **Close voting**, then **Announce results**. Places come from the count; a tie
   shares the place (two 1sts and then a 3rd). Places set by hand beforehand are
   kept instead.
