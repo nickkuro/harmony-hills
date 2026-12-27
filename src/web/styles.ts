@@ -2773,4 +2773,23 @@ table.sheet tr.sheet-error td { padding: 6px 10px; color: var(--bad-text); backg
   .sheet-scroll { max-height: calc(100vh - 180px); }
   table.sheet .sheet-title { min-width: 10em; }
 }
+/* Registrations: the templates to start from, the form's questions, answers
+   in the entries list, and the judging panel. */
+.manage label.inline.reg-judging-choice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 6px 0; }
+.reg-templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.reg-template { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); text-decoration: none; }
+.reg-template:hover { border-color: var(--accent); }
+.reg-template.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-tint); }
+.reg-questions { list-style: decimal; margin: 0 0 12px; padding-left: 22px; }
+.reg-questions > li { padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.reg-question-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.reg-questions .row-actions { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.reg-thumb { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.reg-place-form { display: flex; gap: 6px; align-items: center; }
+.reg-place-form select { min-width: 6.5em; padding: 5px 28px 5px 8px; }
+.reg-winners { list-style: none; padding: 0; margin: 0 0 12px; }
+.reg-winners li { padding: 4px 0; }
+.reg-judging-actions { display: grid; gap: 12px; margin-top: 10px; }
+.reg-judging-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.reg-judging-actions form.stacked { display: block; }
 `.trim() + "\n" + MARKET_THEME + "\n" + FRAME_RULES;

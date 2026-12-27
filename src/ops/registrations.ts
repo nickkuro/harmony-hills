@@ -1,7 +1,7 @@
 import type { Client } from "discord.js";
 import * as store from "../db/store.js";
 import * as registrations from "../db/registrationStore.js";
-import type { Registration, RegistrationEntry, RegistrationFields } from "../db/registrationStore.js";
+import { JUDGING, JUDGING_META, type Judging, type Registration, type RegistrationEntry, type RegistrationFields } from "../db/registrationStore.js";
 import { logAction } from "../audit.js";
 import { isFleecaConfigured, type FleecaPayment } from "../fleeca.js";
 import { parseAmount } from "../bankBudget.js";
@@ -9,6 +9,9 @@ import { linkToPay, newlyPaid, type LinkOutcome } from "./fleecaLinks.js";
 import { formatMoney } from "../treasury.js";
 import { fail, ok, type OpResult } from "./types.js";
 import { publicStart } from "../types.js";
+import * as registrationForms from "../db/registrationFormStore.js";
+import { readAnswers } from "../registrationQuestions.js";
+import type { QuestionFields } from "../db/registrationFormStore.js";
 
 /**
  * Paid sign-ups on the website, like a market event or a workshop.
@@ -22,8 +25,6 @@ import { publicStart } from "../types.js";
  */
 
 const TITLE_MAX = 100;
-const PHONE_MAX = 30;
-const NOTES_MAX = 500;
 
 /** Lowercase letters, digits and single hyphens between them, like a page's address. */
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -42,6 +43,8 @@ export function readRegistrationFields(
     sponsorsOpen: boolean;
     sponsorMin: string;
     booths: string;
+    maxEntries: string;
+    judging: string;
   },
   except?: Registration,
 ): OpResult<RegistrationFields> {
@@ -57,8 +60,21 @@ export function readRegistrationFields(
   const taken = registrations.registrationBySlug(guildId, slug);
   if (taken && taken.id !== except?.id) return fail(`There's already a registration called \`${slug}\`. Pick another.`);
 
-  const fee = parseAmount(raw.fee);
-  if (typeof fee === "string") return fail("The entry fee should be a whole number of dollars, like 1000.");
+  // Nothing, or 0, is free: no bank, and an entry counts as soon as it's sent.
+  const feeTyped = raw.fee.trim().replace(/^\$/, "").replace(/[, ]/g, "");
+  const fee = feeTyped === "" || /^0+$/.test(feeTyped) ? 0 : parseAmount(raw.fee);
+  if (typeof fee === "string") return fail("The entry fee should be a whole number of dollars, like 1000, or 0 for free.");
+  // A registration already taking money can't quietly turn free, or free turn paid, with entries in.
+  if (except && (except.fee === 0) !== (fee === 0) && registrations.countsFor(except.id).paid + registrations.countsFor(except.id).unpaid > 0) {
+    return fail(except.fee === 0 ? "People have already entered for free, so it can't start charging now." : "People have already entered and paid, so it can't become free now.");
+  }
+
+  const maxEntries = raw.maxEntries.trim() ? Number(raw.maxEntries.trim()) : 1;
+  if (!Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > 10) {
+    return fail("Entries per person should be a whole number from 1 to 10.");
+  }
+
+  const judging = (JUDGING as readonly string[]).includes(raw.judging) ? (raw.judging as Judging) : "none";
 
   let capacity: number | null = null;
   if (raw.capacity.trim()) {
@@ -90,12 +106,14 @@ export function readRegistrationFields(
     }
   }
 
-  return ok({ slug, title, fee, capacity, shiftId, open: raw.open, sponsorsOpen: raw.sponsorsOpen, sponsorMin, booths });
+  return ok({ slug, title, fee, capacity, shiftId, open: raw.open, sponsorsOpen: raw.sponsorsOpen, sponsorMin, booths, maxEntries, judging });
 }
 
 const describe = (fields: RegistrationFields): { name: string; value: string }[] => [
   { name: "Name", value: fields.slug },
-  { name: "Entry fee", value: formatMoney(fields.fee) },
+  { name: "Entry fee", value: fields.fee === 0 ? "Free" : formatMoney(fields.fee) },
+  { name: "Entries each", value: String(fields.maxEntries) },
+  { name: "Winners", value: JUDGING_META[fields.judging].label },
   { name: "Places", value: fields.capacity === null ? "No limit" : String(fields.capacity) },
   { name: "Open", value: fields.open ? "Yes" : "No" },
   ...(fields.shiftId ? [{ name: "Event", value: store.getShift(fields.shiftId)?.title ?? `#${fields.shiftId}` }] : []),
@@ -106,24 +124,28 @@ export function createRegistration(
   actorId: string,
   guildId: string,
   fields: RegistrationFields,
+  questions: readonly QuestionFields[] = [],
 ): OpResult<Registration> {
   if (registrations.registrationBySlug(guildId, fields.slug)) {
     return fail(`There's already a registration called \`${fields.slug}\`. Pick another.`);
   }
   const made = registrations.createRegistration({ ...fields, guildId, createdBy: actorId });
+  for (const question of questions) registrationForms.addQuestion(made.id, question);
+  const price = made.fee === 0 ? "free to enter" : `at ${formatMoney(made.fee)} an entry`;
   logAction(client, {
     guildId,
     actorId,
     action: "registration.created",
-    summary: `Opened registration for ${made.title} at ${formatMoney(made.fee)} an entry`,
+    summary: `Opened registration for ${made.title}, ${price}`,
     level: "important",
     target: `Registration ${made.slug}`,
     details: describe(fields),
   });
   return ok(made, [
-    `Made **${made.title}**, at ${formatMoney(made.fee)} an entry.`,
+    `Made **${made.title}**, ${price}.`,
+    questions.length ? `It asks ${questions.length} question${questions.length === 1 ? "" : "s"}: change them below.` : "Add the questions its form should ask below.",
     `Put it on a page in the site editor with a **Registration form** section named \`${made.slug}\`.`,
-    ...(isFleecaConfigured() ? [] : ["Fleeca isn't set up, so entries can't be paid online until it is: mark them paid by hand."]),
+    ...(isFleecaConfigured() || made.fee === 0 ? [] : ["Fleeca isn't set up, so entries can't be paid online until it is: mark them paid by hand."]),
   ]);
 }
 
@@ -133,7 +155,14 @@ export function updateRegistration(
   registration: Registration,
   fields: RegistrationFields,
 ): OpResult<Registration> {
+  if (fields.judging !== registration.judging && registration.resultsAt !== null) {
+    return fail("The results are out, so how winners are chosen can't change. Take the results down first.");
+  }
   const updated = registrations.updateRegistration(registration.id, fields)!;
+  // A vote's window means nothing once it isn't judged by vote.
+  if (fields.judging !== "vote" && (registration.voteOpensAt !== null || registration.voteClosesAt !== null)) {
+    registrations.setVoting(registration.id, null, null);
+  }
   logAction(client, {
     guildId: registration.guildId,
     actorId,
@@ -148,7 +177,9 @@ export function updateRegistration(
     ...(fields.slug !== registration.slug
       ? [`Its name is now \`${fields.slug}\`: change any Registration form section that names \`${registration.slug}\` to match.`]
       : []),
-    ...(fields.fee !== registration.fee ? ["The new fee is for entries from now on. Links already made keep the old one."] : []),
+    ...(fields.fee !== registration.fee && fields.fee > 0 && registration.fee > 0
+      ? ["The new fee is for entries from now on. Links already made keep the old one."]
+      : []),
   ]);
 }
 
@@ -192,69 +223,101 @@ export function closedReason(registration: Registration): string | null {
   if (event && (event.state !== "scheduled" || publicStart(event) <= Date.now())) {
     return `Entries for ${registration.title} are closed: it's ${event.state === "cancelled" ? "been cancelled" : "already started"}.`;
   }
+  // Once voting has started, the field is set.
+  if (registration.judging === "vote" && registration.voteOpensAt !== null && registration.voteOpensAt <= Date.now()) {
+    return `Entries for ${registration.title} are closed: voting has started.`;
+  }
+  if (registration.resultsAt !== null) return `Entries for ${registration.title} are closed: the results are out.`;
   if (isFull(registration)) return `${registration.title} is full: all ${registration.capacity} places are taken.`;
   return null;
 }
 
-/** Off to the bank, or saved and why not yet: they can try again from the page. */
-export type EnterOutcome = LinkOutcome;
+/** Off to the bank, saved and why not yet, or in at once because it's free. */
+export type EnterOutcome = LinkOutcome | { kind: "in"; number: number };
 
-/** A character entering: saved, and sent to pay. */
+type FormBody = Parameters<typeof readAnswers>[1];
+
+/** An entry's picture questions that already have a picture, so editing needn't send it again. */
+function imagesHeld(entryId: number): Set<number> {
+  const held = registrationForms.imageIdsForRegistration(registrations.getEntry(entryId)!.registrationId).get(entryId);
+  return new Set(held ? held.keys() : []);
+}
+
+/** Answers and pictures saved against an entry. */
+function keepAnswers(entryId: number, read: { answers: Map<number, string | null>; images: Map<number, { contentType: string; data: Buffer }> }) {
+  registrationForms.saveAnswers(entryId, read.answers);
+  for (const [questionId, image] of read.images) registrationForms.putImage(entryId, questionId, image.contentType, image.data);
+}
+
+/** A character entering: saved, and sent to pay, or in at once when it's free. */
 export async function enter(
   client: Client,
   guildId: string,
   slug: string,
   who: Entrant,
-  input: { phone: string; notes: string },
+  body: FormBody,
 ): Promise<OpResult<EnterOutcome>> {
   const registration = registrations.registrationBySlug(guildId, slug);
   if (!registration) return fail("There's nothing by that name to enter.");
+  const closed = closedReason(registration);
+  if (closed) return fail(closed);
 
-  const before = registrations.entryFor(registration.id, who.characterId);
-  if (before?.status === "paid") return fail(`${who.name} is already entered: entry #${before.number}.`);
-  // Somebody already waiting to pay is let through to pay, closed or not:
-  // they entered while it was open.
-  if (before?.status !== "unpaid") {
-    const closed = closedReason(registration);
-    if (closed) return fail(closed);
+  const held = registrations.liveEntryCount(registration.id, who.characterId);
+  if (held >= registration.maxEntries) {
+    return fail(
+      registration.maxEntries === 1
+        ? `${who.name} has already entered ${registration.title}.`
+        : `${who.name} has sent ${held} entries, the most ${registration.title} takes from one person.`,
+    );
   }
 
-  const phone = input.phone.trim().replace(/\s+/g, " ");
-  const notes = input.notes.trim();
-  if (phone.length > PHONE_MAX) return fail(`Keep the phone number under ${PHONE_MAX} characters.`);
-  if (notes.length > NOTES_MAX) return fail(`Keep anything else under ${NOTES_MAX} characters.`);
+  const read = await readAnswers(registrationForms.questionsFor(registration.id), body);
+  if (!read.ok) return read;
 
-  const entry = registrations.upsertEntry({
+  const entry = registrations.addEntry({
     registrationId: registration.id,
     guildId,
     gtawId: who.gtawId,
     characterId: who.characterId,
     name: who.name,
     userId: who.userId,
-    phone: phone || null,
-    notes: notes || null,
   });
-  if (!before || before.status === "cancelled") {
-    logAction(client, {
-      guildId,
-      actorId: who.userId ?? client.user?.id ?? "website",
-      action: "registration.entered",
-      summary: `${who.name} entered ${registration.title}`,
-      level: "minor",
-      target: `Registration ${registration.slug}`,
-      targetUserId: who.userId,
-    });
-  }
+  keepAnswers(entry.id, read.value);
+
+  const free = registration.fee === 0;
+  const paid = free
+    ? registrations.markEntryPaid(entry.id, { at: Date.now(), amount: 0, how: "free", payerName: null, markedBy: null })!
+    : null;
+  logAction(client, {
+    guildId,
+    actorId: who.userId ?? client.user?.id ?? "website",
+    action: "registration.entered",
+    summary: `${who.name} entered ${registration.title}${paid ? `: entry #${paid.number}` : ""}`,
+    level: "minor",
+    target: `Registration ${registration.slug}`,
+    targetUserId: who.userId,
+  });
+  if (paid) return ok({ kind: "in", number: paid.number! }, [`${who.name} is in: entry #${paid.number}.`]);
   return ok(await payLink(registration, entry), []);
 }
 
-/** Somebody waiting to pay, sent to the bank again. */
-export async function pay(guildId: string, slug: string, characterId: number): Promise<OpResult<EnterOutcome>> {
+/** One of this character's entries in a registration, or why not. */
+function ownEntry(guildId: string, slug: string, characterId: number, entryId: number | null): OpResult<{ registration: Registration; entry: RegistrationEntry }> {
   const registration = registrations.registrationBySlug(guildId, slug);
-  if (!registration) return fail("There's nothing by that name to pay for.");
-  const entry = registrations.entryFor(registration.id, characterId);
-  if (!entry || entry.status === "cancelled") return fail("You haven't entered, so there's nothing to pay.");
-  if (entry.status === "paid") return fail(`You've already paid: entry #${entry.number}.`);
+  if (!registration) return fail("There's nothing by that name.");
+  const mine = registrations.entriesFor(registration.id, characterId);
+  // With no id (a page opened before entries had their own buttons), the one waiting to pay.
+  const entry = entryId === null ? mine.find((e) => e.status === "unpaid") : mine.find((e) => e.id === entryId);
+  if (!entry || entry.status === "cancelled") return fail("You haven't got that entry, so there's nothing to do.");
+  return ok({ registration, entry });
+}
+
+/** Somebody waiting to pay, sent to the bank again. */
+export async function pay(guildId: string, slug: string, characterId: number, entryId: number | null = null): Promise<OpResult<EnterOutcome>> {
+  const found = ownEntry(guildId, slug, characterId, entryId);
+  if (!found.ok) return found;
+  const { registration, entry } = found.value;
+  if (entry.status === "paid") return fail(`That entry is already in: #${entry.number}.`);
   return ok(await payLink(registration, entry), []);
 }
 
@@ -282,25 +345,60 @@ async function payLink(registration: Registration, entry: RegistrationEntry): Pr
   });
 }
 
-/** Them taking it back, before paying. */
-export function withdraw(client: Client, guildId: string, slug: string, who: Entrant): OpResult<RegistrationEntry> {
-  const registration = registrations.registrationBySlug(guildId, slug);
-  const entry = registration ? registrations.entryFor(registration.id, who.characterId) : null;
-  if (!registration || !entry || entry.status === "cancelled") return fail("You haven't entered, so there's nothing to cancel.");
-  if (entry.status === "paid") {
-    return fail("You've already paid, so it can't be cancelled here. Get in touch with us if you can't make it.");
-  }
-  const cancelled = registrations.cancelEntry(entry.id, null)!;
+/** Them changing what they said, while entries are still open. */
+export async function editEntry(
+  client: Client,
+  guildId: string,
+  slug: string,
+  who: Entrant,
+  entryId: number,
+  body: FormBody,
+): Promise<OpResult<RegistrationEntry>> {
+  const found = ownEntry(guildId, slug, who.characterId, entryId);
+  if (!found.ok) return found;
+  const { registration, entry } = found.value;
+  // Full only stops new entries; somebody already in can still fix a typo.
+  const closed = isFull(registration) ? null : closedReason(registration);
+  if (closed) return fail(`${closed} Entries can't be changed now.`);
+  const read = await readAnswers(registrationForms.questionsFor(registration.id), body, imagesHeld(entry.id));
+  if (!read.ok) return read;
+  keepAnswers(entry.id, read.value);
+  registrations.touchEntry(entry.id);
   logAction(client, {
     guildId,
     actorId: who.userId ?? client.user?.id ?? "website",
-    action: "registration.withdrawn",
-    summary: `${who.name} cancelled their entry for ${registration.title} before paying`,
+    action: "registration.edited",
+    summary: `${who.name} changed their entry${entry.number ? ` #${entry.number}` : ""} for ${registration.title}`,
     level: "minor",
     target: `Registration ${registration.slug}`,
     targetUserId: who.userId,
   });
-  return ok(cancelled, [`Cancelled ${who.name}'s entry for ${registration.title}.`]);
+  return ok(registrations.getEntry(entry.id)!, [`Saved your changes${entry.number ? ` to entry #${entry.number}` : ""}.`]);
+}
+
+/** Them taking one back: before paying, or any time while a free one is still open. */
+export function withdraw(client: Client, guildId: string, slug: string, who: Entrant, entryId: number | null = null): OpResult<RegistrationEntry> {
+  const found = ownEntry(guildId, slug, who.characterId, entryId);
+  if (!found.ok) return found;
+  const { registration, entry } = found.value;
+  if (entry.status === "paid" && entry.paidHow !== "free") {
+    return fail("You've already paid, so it can't be cancelled here. Get in touch with us if you can't make it.");
+  }
+  if (entry.status === "paid" && (registration.resultsAt !== null || (registration.voteOpensAt ?? Infinity) <= Date.now())) {
+    return fail("Judging has started, so entries can't be taken back now.");
+  }
+  const cancelled = registrations.cancelEntry(entry.id, null)!;
+  registrationForms.clearVotesFor(entry.id);
+  logAction(client, {
+    guildId,
+    actorId: who.userId ?? client.user?.id ?? "website",
+    action: "registration.withdrawn",
+    summary: `${who.name} took back their entry${entry.number ? ` #${entry.number}` : ""} for ${registration.title}`,
+    level: "minor",
+    target: `Registration ${registration.slug}`,
+    targetUserId: who.userId,
+  });
+  return ok(cancelled, [`Cancelled ${who.name}'s entry${entry.number ? ` #${entry.number}` : ""} for ${registration.title}.`]);
 }
 
 // --- Staff ------------------------------------------------------------------------
@@ -309,6 +407,7 @@ export function withdraw(client: Client, guildId: string, slug: string, who: Ent
 export function markPaidByHand(client: Client, actorId: string, entry: RegistrationEntry): OpResult<RegistrationEntry> {
   const registration = registrations.getRegistration(entry.registrationId)!;
   if (entry.status === "paid") return fail(`${entry.name} has already paid: entry #${entry.number}.`);
+  if (registration.fee === 0) return fail("It's free to enter, so there's nothing to pay.");
   const paid = registrations.markEntryPaid(entry.id, {
     at: Date.now(),
     amount: registration.fee,
@@ -332,6 +431,7 @@ export function cancelByStaff(client: Client, actorId: string, entry: Registrati
   const registration = registrations.getRegistration(entry.registrationId)!;
   if (entry.status === "cancelled") return fail(`${entry.name}'s entry is already cancelled.`);
   const cancelled = registrations.cancelEntry(entry.id, actorId)!;
+  registrationForms.clearVotesFor(entry.id);
   logAction(client, {
     guildId: entry.guildId,
     actorId,

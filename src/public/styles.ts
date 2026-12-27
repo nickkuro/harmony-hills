@@ -641,4 +641,41 @@ main input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .mail input[type="search"] { display: block; width: 100%; padding: 9px 12px; font: inherit; color: var(--text); background: var(--bg); border: 2px solid var(--line); border-radius: var(--radius-sm); }
 .mail-newfolder input, .mail-manage-folder input { margin-top: 0; padding: 7px 10px; }
 .mail h2 { font-family: var(--serif); }
+
+/* Sign-ups and contests: your entries, the ballot and the results, as
+   entry tickets and ballot cards on the stall. */
+.reg-mine { margin: 0 0 18px; }
+.reg-mine h4 { margin: 0 0 10px; color: var(--heading); }
+.reg-entry { border: 2px dashed var(--warn-border); background: var(--warn-bg); border-radius: var(--radius-sm); padding: 12px 16px; margin: 0 0 10px; }
+.reg-entry.in { border-color: var(--ok-border); background: var(--ok-bg); }
+.reg-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.reg-entry .actions { margin-top: 8px; }
+.reg-answers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 8px 0 0; font-size: 14px; }
+.reg-answers dt { color: var(--muted); }
+.reg-answers dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.reg-answers .reg-photo { max-height: 120px; }
+.reg-place { font-weight: 700; color: var(--heading); }
+.reg-place.big { font-family: var(--serif); font-size: 22px; color: var(--accent); }
+.reg-more { flex-basis: 100%; }
+.reg-edit[open] { flex-basis: 100%; }
+.reg-edit > summary, .reg-more > summary { list-style: none; display: inline-flex; cursor: pointer; }
+.reg-edit > summary::-webkit-details-marker, .reg-more > summary::-webkit-details-marker { display: none; }
+.reg-edit[open] > summary, .reg-more[open] > summary { margin-bottom: 4px; }
+.reg-more { margin-top: 6px; }
+.reg-choices { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
+.reg-choices legend { padding: 0; font-size: 14px; color: var(--muted); }
+main label.reg-tick { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--text); font-size: 15px; }
+main input[type="file"] { display: block; width: 100%; margin-top: 6px; padding: 9px; font: inherit; color: var(--text); background: var(--bg); border: 2px dashed var(--line); border-radius: var(--radius-sm); }
+.reg-ballot { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin: 16px 0 0; }
+.reg-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border: 2px solid var(--ink-line); border-radius: var(--radius-sm); background: var(--panel); box-shadow: 4px 4px 0 var(--ink-shadow); min-width: 0; }
+.reg-card p { margin: 0; overflow-wrap: anywhere; }
+.reg-card form { margin-top: auto; padding-top: 6px; }
+.reg-card.chosen { border-color: var(--accent); box-shadow: 4px 4px 0 var(--accent); }
+.reg-card.place-1 { border-color: var(--accent); }
+.reg-headline { font-family: var(--serif); font-size: 22px; font-weight: 700; color: var(--heading); letter-spacing: -.01em; }
+.reg-voted { color: var(--accent); font-weight: 700; margin-top: auto !important; }
+.reg-photo { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 4px; border: 2px solid var(--ink-line); }
+.reg-count { margin-top: 16px; }
+.reg-count summary { cursor: pointer; color: var(--muted); }
+.reg-count ol { margin: 8px 0 0; padding-left: 22px; }
 ` + FRAME_RULES;

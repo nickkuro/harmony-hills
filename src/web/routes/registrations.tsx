@@ -5,16 +5,24 @@ import { isDraft, text, valuesFor, type Draft } from "../drafts.js";
 import { formatMoney } from "../../treasury.js";
 import {
   ENTRY_STATUS_META,
+  JUDGING,
+  JUDGING_META,
   type EntryCounts,
   type Registration,
   type RegistrationEntry,
 } from "../../db/registrationStore.js";
+import type { RegistrationQuestion } from "../../db/registrationFormStore.js";
+import { answerText, TEMPLATES, TEMPLATE_KEYS, type TemplateKey } from "../../registrationQuestions.js";
+import { PLACE_EMOJI, PLACE_LABEL, PLACES } from "../../ops/registrationJudging.js";
 import type { ShiftRow } from "../../types.js";
 
 /**
- * Registrations on the dashboard: paid sign-ups on the website, like a
- * market event or a workshop, with everybody who's entered and whether the bank says they've paid.
+ * Registrations on the dashboard: sign-ups and contests on the website, from
+ * a paid market event to a free naming contest, with everybody who's entered,
+ * what they said, whether the bank says they've paid, and the winners.
  */
+
+const feeText = (fee: number) => (fee === 0 ? "Free" : formatMoney(fee));
 
 export const NEW_FORM = "/registrations/new";
 
@@ -39,6 +47,8 @@ const Fields: FC<{
     capacity: string;
     shiftId: string;
     open: boolean;
+    maxEntries: string;
+    judging: string;
   };
   events: ShiftRow[];
   renaming?: boolean;
@@ -68,13 +78,27 @@ const Fields: FC<{
     </label>
     <label>
       Entry fee
-      <input type="text" name="fee" inputmode="numeric" autocomplete="off" required value={values.fee} placeholder="1000" />
-      <span class="muted">Whole dollars, paid online through Fleeca when they enter.</span>
+      <input type="text" name="fee" inputmode="numeric" autocomplete="off" value={values.fee} placeholder="0 for free" />
+      <span class="muted">Whole dollars, paid online through Fleeca when they enter. 0, or empty, is free: an entry counts as soon as it's sent.</span>
     </label>
+    <label>
+      Entries per person
+      <input type="text" name="maxEntries" inputmode="numeric" autocomplete="off" value={values.maxEntries} placeholder="1" />
+      <span class="muted">How many one character can send, from 1 to 10: say 3 name suggestions each.</span>
+    </label>
+    <fieldset>
+      <legend>How winners are chosen</legend>
+      {JUDGING.map((judging) => (
+        <label class="inline reg-judging-choice">
+          <input type="radio" name="judging" value={judging} checked={values.judging === judging} /> {JUDGING_META[judging].label}
+          <span class="muted small"> · {JUDGING_META[judging].blurb}</span>
+        </label>
+      ))}
+    </fieldset>
     <label>
       Places <span class="muted">(optional)</span>
       <input type="text" name="capacity" inputmode="numeric" autocomplete="off" value={values.capacity} placeholder="No limit" />
-      <span class="muted">Once this many have paid, it shows as full and takes no more.</span>
+      <span class="muted">Once this many are in, it shows as full and takes no more.</span>
     </label>
     <label>
       Event <span class="muted">(optional)</span>
@@ -100,16 +124,20 @@ export const RegistrationsPage: FC<{
   canManage: boolean;
   csrf: string;
   draft: Draft | null;
-}> = ({ rows, events, canManage, csrf, draft }) => {
+  /** The template picked to start from, if any: it fills in the form below. */
+  template: TemplateKey | null;
+}> = ({ rows, events, canManage, csrf, draft, template }) => {
   const kept = valuesFor(draft, NEW_FORM);
+  const start = TEMPLATES[(text(kept, "template") as TemplateKey) ?? template ?? "signup"] ?? TEMPLATES.signup;
+  const chosen: TemplateKey = (text(kept, "template") as TemplateKey) ?? template ?? "signup";
   return (
     <>
       <h1>Registrations</h1>
       <p class="sub">
-        Paid sign-ups on the website, like a market event or a workshop. Somebody signed in with GTA:World enters as their character and is
-        sent to a Fleeca link made for their entry alone. The bank is read every minute, and the entry is marked paid,
-        with its number, once their link has been. Put one on a page with a <strong>Registration form</strong> section in
-        the site editor.
+        Sign-ups and contests on the website: a paid market event, a free naming contest, a best-in-show. Each asks its own
+        questions. Somebody signed in with GTA:World enters as their character; a paid entry goes to a Fleeca link made for
+        it alone and is in once the bank says so, and a free one is in as soon as it's sent. Winners can be picked by staff
+        or voted for by the public. Put one on a page with a <strong>Registration form</strong> section in the site editor.
       </p>
       {rows.length === 0 ? (
         <Empty>None yet.</Empty>
@@ -120,7 +148,7 @@ export const RegistrationsPage: FC<{
               <tr>
                 <th>Registration</th>
                 <th>Fee</th>
-                <th>Paid</th>
+                <th>In</th>
                 <th>Not paid yet</th>
                 <th>Taken</th>
                 <th>Status</th>
@@ -132,8 +160,13 @@ export const RegistrationsPage: FC<{
                   <td>
                     <a href={`/registrations/${registration.id}`}>{registration.title}</a>
                     <div class="muted small mono">{registration.slug}</div>
+                    {registration.judging !== "none" ? (
+                      <div class="small">
+                        <Tag>{registration.resultsAt !== null ? "Results out" : JUDGING_META[registration.judging].label}</Tag>
+                      </div>
+                    ) : null}
                   </td>
-                  <td>{formatMoney(registration.fee)}</td>
+                  <td>{feeText(registration.fee)}</td>
                   <td>
                     {counts.paid}
                     {registration.capacity !== null ? <span class="muted"> of {registration.capacity}</span> : null}
@@ -154,18 +187,35 @@ export const RegistrationsPage: FC<{
       )}
       {canManage ? (
         <section class="manage">
-          <details open={isDraft(kept)}>
+          <details open={isDraft(kept) || template !== null} id="new">
             <summary>Make a registration</summary>
+            <p class="muted small">Start from:</p>
+            <div class="reg-templates">
+              {TEMPLATE_KEYS.map((key) => (
+                <a class={`reg-template${key === chosen ? " on" : ""}`} href={`/registrations?template=${key}#new`}>
+                  <strong>{TEMPLATES[key].label}</strong>
+                  <span class="muted small">{TEMPLATES[key].blurb}</span>
+                </a>
+              ))}
+            </div>
+            {start.questions.length ? (
+              <p class="muted small">
+                It'll ask {start.questions.map((question) => `“${question.label}”`).join(" and ")}. Change the questions once it's made.
+              </p>
+            ) : null}
             <form method="post" action={NEW_FORM} class="stacked">
               <input type="hidden" name="_csrf" value={csrf} />
+              <input type="hidden" name="template" value={chosen} />
               <Fields
                 values={{
                   title: text(kept, "title") ?? "",
                   slug: text(kept, "slug") ?? "",
-                  fee: text(kept, "fee") ?? "",
+                  fee: text(kept, "fee") ?? String(start.fee),
                   capacity: text(kept, "capacity") ?? "",
                   shiftId: text(kept, "shiftId") ?? "",
                   open: isDraft(kept) ? text(kept, "open") === "1" : true,
+                  maxEntries: text(kept, "maxEntries") ?? String(start.maxEntries),
+                  judging: text(kept, "judging") ?? start.judging,
                 }}
                 events={events}
               />
@@ -193,6 +243,16 @@ export const RegistrationDetail: FC<{
   canManage: boolean;
   csrf: string;
   draft: Draft | null;
+  /** The form, as it stands. */
+  questions: RegistrationQuestion[];
+  /** Answers and picture ids, by entry and then question. */
+  answers: Map<number, Map<number, string>>;
+  images: Map<number, Map<number, number>>;
+  /** Votes per entry, while judged by vote. */
+  votes: Map<number, number>;
+  /** The form editor and the judging panel, drawn by their own module. */
+  formSection: unknown;
+  judgingSection: unknown;
 }> = ({
   registration,
   counts,
@@ -205,6 +265,12 @@ export const RegistrationDetail: FC<{
   canManage,
   csrf,
   draft,
+  questions,
+  answers,
+  images,
+  votes,
+  formSection,
+  judgingSection,
 }) => {
   const editPath = `/registrations/${registration.id}/edit`;
   const kept = valuesFor(draft, editPath);
@@ -218,7 +284,10 @@ export const RegistrationDetail: FC<{
       </p>
       <h1>{registration.title}</h1>
       <p class="sub">
-        <State registration={registration} counts={counts} /> · {formatMoney(registration.fee)} an entry ·{" "}
+        <State registration={registration} counts={counts} /> ·{" "}
+        {registration.fee === 0 ? "Free to enter" : `${formatMoney(registration.fee)} an entry`}
+        {registration.maxEntries > 1 ? ` · up to ${registration.maxEntries} each` : ""}
+        {registration.judging !== "none" ? ` · ${JUDGING_META[registration.judging].label}` : ""} ·{" "}
         <span class="mono">{registration.slug}</span>
         {event ? (
           <>
@@ -240,16 +309,26 @@ export const RegistrationDetail: FC<{
             {counts.paid}
             {registration.capacity !== null ? <span class="muted small"> of {registration.capacity}</span> : null}
           </div>
-          <div class="l">Paid</div>
+          <div class="l">{registration.fee === 0 ? "Entries" : "Paid"}</div>
         </div>
-        <div class="card">
-          <div class="n">{counts.unpaid}</div>
-          <div class="l">Entered, not paid yet</div>
-        </div>
-        <div class="card">
-          <div class="n">{formatMoney(counts.taken)}</div>
-          <div class="l">Taken</div>
-        </div>
+        {registration.fee > 0 || counts.unpaid > 0 ? (
+          <>
+            <div class="card">
+              <div class="n">{counts.unpaid}</div>
+              <div class="l">Entered, not paid yet</div>
+            </div>
+            <div class="card">
+              <div class="n">{formatMoney(counts.taken)}</div>
+              <div class="l">Taken</div>
+            </div>
+          </>
+        ) : null}
+        {registration.judging === "vote" ? (
+          <div class="card">
+            <div class="n">{[...votes.values()].reduce((sum, n) => sum + n, 0)}</div>
+            <div class="l">Votes</div>
+          </div>
+        ) : null}
       </div>
 
       <h2>On the website</h2>
@@ -269,7 +348,10 @@ export const RegistrationDetail: FC<{
         </p>
       )}
 
-      <h2>Entries ({entries.length})</h2>
+      {formSection}
+      {judgingSection}
+
+      <h2 id="entries">Entries ({entries.length})</h2>
       {entries.length === 0 ? (
         <Empty>Nobody has entered yet.</Empty>
       ) : (
@@ -279,9 +361,13 @@ export const RegistrationDetail: FC<{
               <tr>
                 <th>#</th>
                 <th>Entrant</th>
-                <th>Phone</th>
+                {questions.map((question) => (
+                  <th>{question.label}</th>
+                ))}
                 <th>Status</th>
-                <th>Paid</th>
+                {registration.fee > 0 ? <th>Paid</th> : null}
+                {registration.judging === "vote" ? <th>Votes</th> : null}
+                {registration.judging !== "none" ? <th>Place</th> : null}
                 <th>Entered</th>
                 {actions ? <th></th> : null}
               </tr>
@@ -297,20 +383,44 @@ export const RegistrationDetail: FC<{
                         <Member id={entry.userId} names={members} />
                       </div>
                     ) : null}
-                    {entry.notes ? <div class="small prewrap">{entry.notes}</div> : null}
                   </td>
-                  <td class="nowrap">{entry.phone ?? <span class="muted">—</span>}</td>
+                  {questions.map((question) => {
+                    const imageId = images.get(entry.id)?.get(question.id);
+                    const words = answerText(question, answers.get(entry.id)?.get(question.id));
+                    return (
+                      <td class={question.kind === "long" ? "prewrap small" : undefined}>
+                        {question.kind === "image" ? (
+                          imageId ? (
+                            <a href={`/registrations/images/${imageId}`} target="_blank" rel="noopener">
+                              <img class="reg-thumb" src={`/registrations/images/${imageId}`} alt={question.label} loading="lazy" />
+                            </a>
+                          ) : (
+                            <span class="muted">—</span>
+                          )
+                        ) : (
+                          words || <span class="muted">—</span>
+                        )}
+                      </td>
+                    );
+                  })}
                   <td>
                     <Tag tone={entry.status === "paid" ? "ok" : entry.status === "unpaid" ? "warn" : undefined}>
-                      {ENTRY_STATUS_META[entry.status].emoji} {ENTRY_STATUS_META[entry.status].label}
+                      {entry.status === "paid" && entry.paidHow === "free" ? "✅ In" : `${ENTRY_STATUS_META[entry.status].emoji} ${ENTRY_STATUS_META[entry.status].label}`}
                     </Tag>
+                    {entry.hiddenAt ? (
+                      <div>
+                        <Tag tone="warn">Hidden</Tag>
+                      </div>
+                    ) : null}
                   </td>
-                  <td>
+                  {registration.fee > 0 ? <td>
                     {entry.paidAt ? (
                       <>
                         {entry.paidAmount !== null ? formatMoney(entry.paidAmount) : ""} · <When ms={entry.paidAt} />
                         <div class="muted small">
-                          {entry.paidHow === "hand" ? (
+                          {entry.paidHow === "free" ? (
+                            <>Free</>
+                          ) : entry.paidHow === "hand" ? (
                             <>
                               By hand, marked by <Member id={entry.markedBy} names={members} />
                             </>
@@ -322,12 +432,51 @@ export const RegistrationDetail: FC<{
                     ) : (
                       <span class="muted">—</span>
                     )}
-                  </td>
+                  </td> : null}
+                  {registration.judging === "vote" ? <td class="mono">{votes.get(entry.id) ?? 0}</td> : null}
+                  {registration.judging !== "none" ? (
+                    <td class="nowrap">
+                      {actions && registration.resultsAt === null && entry.status === "paid" && entry.hiddenAt === null ? (
+                        <form method="post" action={`/registrations/entries/${entry.id}/place`} class="reg-place-form">
+                          <input type="hidden" name="_csrf" value={csrf} />
+                          <select name="place" aria-label={`Place for entry #${entry.number}`}>
+                            <option value="">—</option>
+                            {PLACES.map((place) => (
+                              <option value={String(place)} selected={entry.place === place}>
+                                {PLACE_EMOJI[place]} {PLACE_LABEL[place]}
+                              </option>
+                            ))}
+                          </select>
+                          <button class="btn ghost small" type="submit">
+                            Set
+                          </button>
+                        </form>
+                      ) : entry.place ? (
+                        <>
+                          {PLACE_EMOJI[entry.place]} {PLACE_LABEL[entry.place]}
+                        </>
+                      ) : (
+                        <span class="muted">—</span>
+                      )}
+                    </td>
+                  ) : null}
                   <td>
                     <When ms={entry.createdAt} />
                   </td>
                   {actions ? (
                     <td class="row-actions">
+                      {entry.status === "paid" && registration.resultsAt === null ? (
+                        <form method="post" action={`/registrations/entries/${entry.id}/${entry.hiddenAt ? "show" : "hide"}`}>
+                          <input type="hidden" name="_csrf" value={csrf} />
+                          <button
+                            class="btn ghost small"
+                            type="submit"
+                            title={entry.hiddenAt ? "Back on the website" : "Off the website, the ballot and the results"}
+                          >
+                            {entry.hiddenAt ? "Show" : "Hide"}
+                          </button>
+                        </form>
+                      ) : null}
                       {entry.status === "unpaid" ? (
                         <form method="post" action={`/registrations/entries/${entry.id}/paid`}>
                           <input type="hidden" name="_csrf" value={csrf} />
@@ -349,7 +498,9 @@ export const RegistrationDetail: FC<{
                           <summary>Cancel…</summary>
                           <form method="post" action={`/registrations/entries/${entry.id}/cancel`}>
                             <input type="hidden" name="_csrf" value={csrf} />
-                            <p class="muted small">They paid. Refund them by hand if it's owed.</p>
+                            <p class="muted small">
+                              {entry.paidHow === "free" ? "It's taken out, and any votes for it are taken back." : "They paid. Refund them by hand if it's owed."}
+                            </p>
                             <button class="btn danger small" type="submit">
                               Cancel their entry
                             </button>
@@ -380,6 +531,8 @@ export const RegistrationDetail: FC<{
                   capacity: text(kept, "capacity") ?? (registration.capacity === null ? "" : String(registration.capacity)),
                   shiftId: text(kept, "shiftId") ?? (registration.shiftId === null ? "" : String(registration.shiftId)),
                   open: isDraft(kept) ? text(kept, "open") === "1" : registration.open,
+                  maxEntries: text(kept, "maxEntries") ?? String(registration.maxEntries),
+                  judging: text(kept, "judging") ?? registration.judging,
                 }}
                 events={event && !events.some((one) => one.id === event.id) ? [event, ...events] : events}
                 renaming
@@ -409,8 +562,11 @@ export const RegistrationDetail: FC<{
 };
 
 /** One participant as a line of text, for pasting into Discord or a document. */
-function participantLine(entry: RegistrationEntry): string {
-  return [`#${entry.number}`, entry.name, entry.phone, entry.notes?.replace(/\s+/g, " ")].filter(Boolean).join(" · ");
+function participantLine(entry: RegistrationEntry, questions: RegistrationQuestion[], answers: Map<number, string> | undefined): string {
+  const said = questions
+    .filter((question) => question.kind !== "image")
+    .map((question) => answerText(question, answers?.get(question.id)).replace(/\s+/g, " "));
+  return [`#${entry.number}`, entry.name, ...said].filter(Boolean).join(" · ");
 }
 
 /**
@@ -424,7 +580,9 @@ export const ParticipantsPage: FC<{
   participants: RegistrationEntry[];
   event: ShiftRow | null;
   members: MemberNames;
-}> = ({ registration, counts, participants, event, members }) => (
+  questions: RegistrationQuestion[];
+  answers: Map<number, Map<number, string>>;
+}> = ({ registration, counts, participants, event, members, questions, answers }) => (
   <>
     <p class="crumbs">
       <a href="/registrations">Registrations</a> › <a href={`/registrations/${registration.id}`}>{registration.title}</a> ›
@@ -449,7 +607,7 @@ export const ParticipantsPage: FC<{
     ) : null}
 
     {participants.length === 0 ? (
-      <Empty>Nobody has paid yet.</Empty>
+      <Empty>{registration.fee === 0 ? "Nobody has entered yet." : "Nobody has paid yet."}</Empty>
     ) : (
       <>
         <div class="scroll">
@@ -459,8 +617,11 @@ export const ParticipantsPage: FC<{
                 <th>#</th>
                 <th>Name</th>
                 <th>Discord</th>
-                <th>Phone</th>
-                <th>Notes</th>
+                {questions
+                  .filter((question) => question.kind !== "image")
+                  .map((question) => (
+                    <th>{question.label}</th>
+                  ))}
               </tr>
             </thead>
             <tbody>
@@ -469,8 +630,13 @@ export const ParticipantsPage: FC<{
                   <td class="mono">{entry.number}</td>
                   <td>{entry.name}</td>
                   <td>{entry.userId ? <Member id={entry.userId} names={members} /> : <span class="muted">—</span>}</td>
-                  <td class="nowrap">{entry.phone ?? <span class="muted">—</span>}</td>
-                  <td class="prewrap">{entry.notes ?? <span class="muted">—</span>}</td>
+                  {questions
+                    .filter((question) => question.kind !== "image")
+                    .map((question) => (
+                      <td class={question.kind === "long" ? "prewrap" : undefined}>
+                        {answerText(question, answers.get(entry.id)?.get(question.id)) || <span class="muted">—</span>}
+                      </td>
+                    ))}
                 </tr>
               ))}
             </tbody>
@@ -480,7 +646,7 @@ export const ParticipantsPage: FC<{
         <h2>As text</h2>
         <p class="muted small">One to a line, to paste into Discord or a document.</p>
         <div class="copy-list">
-          <pre data-copy-value>{participants.map(participantLine).join("\n")}</pre>
+          <pre data-copy-value>{participants.map((entry) => participantLine(entry, questions, answers.get(entry.id))).join("\n")}</pre>
           <button type="button" class="btn ghost small" data-copy hidden aria-label="Copy the participants list">
             Copy
           </button>
@@ -497,7 +663,7 @@ export const EventRegistrations: FC<{ rows: { registration: Registration; counts
       <h2>Registration</h2>
       {rows.map(({ registration, counts }) => (
         <p>
-          <a href={`/registrations/${registration.id}`}>{registration.title}</a> · {counts.paid} paid
+          <a href={`/registrations/${registration.id}`}>{registration.title}</a> · {counts.paid} {registration.fee === 0 ? "in" : "paid"}
           {registration.capacity !== null ? ` of ${registration.capacity}` : ""}
           {counts.unpaid > 0 ? <span class="muted">, {counts.unpaid} not paid yet</span> : null} ·{" "}
           <a href={`/registrations/${registration.id}/participants`}>Participants list</a>

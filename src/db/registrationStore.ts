@@ -12,6 +12,15 @@ import { rowsWithIds } from "./byIds.js";
  * to be that entry's, and never mistaken for a donation.
  */
 
+/** No judging, staff pick the winners, or the public votes for them on the website. */
+export type Judging = "none" | "staff" | "vote";
+export const JUDGING: readonly Judging[] = ["none", "staff", "vote"];
+export const JUDGING_META: Record<Judging, { label: string; blurb: string }> = {
+  none: { label: "No winners", blurb: "A sign-up: everybody who enters takes part" },
+  staff: { label: "Staff pick", blurb: "Staff choose 1st, 2nd and 3rd, and announce them" },
+  vote: { label: "Public vote", blurb: "Signed-in visitors vote on the website; the most votes wins" },
+};
+
 export interface Registration {
   id: number;
   guildId: string;
@@ -30,6 +39,15 @@ export interface Registration {
   sponsorMin: number | null;
   /** How many sponsors can have a booth, or null for no limit. */
   booths: number | null;
+  /** How many entries one character may hold at once. */
+  maxEntries: number;
+  /** How winners are chosen, if at all. */
+  judging: Judging;
+  /** The public vote's window, for a registration judged by vote. */
+  voteOpensAt: number | null;
+  voteClosesAt: number | null;
+  /** When the results were announced, or null while they haven't been. */
+  resultsAt: number | null;
   createdBy: string;
   createdAt: number;
   updatedAt: number;
@@ -48,6 +66,11 @@ interface RegistrationDbRow {
   sponsors_open: number;
   sponsor_min: number | null;
   booths: number | null;
+  max_entries: number;
+  judging: string;
+  vote_opens_at: number | null;
+  vote_closes_at: number | null;
+  results_at: number | null;
   created_by: string;
   created_at: number;
   updated_at: number;
@@ -67,6 +90,11 @@ function toRegistration(row: RegistrationDbRow): Registration {
     sponsorsOpen: row.sponsors_open === 1,
     sponsorMin: row.sponsor_min,
     booths: row.booths,
+    maxEntries: Math.max(1, row.max_entries ?? 1),
+    judging: row.judging === "staff" || row.judging === "vote" ? row.judging : "none",
+    voteOpensAt: row.vote_opens_at,
+    voteClosesAt: row.vote_closes_at,
+    resultsAt: row.results_at,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -77,6 +105,7 @@ function toRegistration(row: RegistrationDbRow): Registration {
 export interface RegistrationFields {
   slug: string;
   title: string;
+  /** Dollars an entry; 0 for free. */
   fee: number;
   capacity: number | null;
   shiftId: number | null;
@@ -84,6 +113,8 @@ export interface RegistrationFields {
   sponsorsOpen: boolean;
   sponsorMin: number | null;
   booths: number | null;
+  maxEntries: number;
+  judging: Judging;
 }
 
 export function createRegistration(input: RegistrationFields & { guildId: string; createdBy: string }): Registration {
@@ -91,9 +122,9 @@ export function createRegistration(input: RegistrationFields & { guildId: string
   const result = getDatabase()
     .prepare(
       `INSERT INTO registrations
-         (guild_id, slug, title, fee, capacity, shift_id, open, sponsors_open, sponsor_min, booths, created_by,
-          created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (guild_id, slug, title, fee, capacity, shift_id, open, sponsors_open, sponsor_min, booths, max_entries, judging,
+          created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.guildId,
@@ -106,6 +137,8 @@ export function createRegistration(input: RegistrationFields & { guildId: string
       input.sponsorsOpen ? 1 : 0,
       input.sponsorMin,
       input.booths,
+      input.maxEntries,
+      input.judging,
       input.createdBy,
       now,
       now,
@@ -149,7 +182,7 @@ export function updateRegistration(id: number, fields: RegistrationFields): Regi
     .prepare(
       `UPDATE registrations
          SET slug = ?, title = ?, fee = ?, capacity = ?, shift_id = ?, open = ?, sponsors_open = ?, sponsor_min = ?,
-             booths = ?, updated_at = ?
+             booths = ?, max_entries = ?, judging = ?, updated_at = ?
        WHERE id = ?`,
     )
     .run(
@@ -162,9 +195,25 @@ export function updateRegistration(id: number, fields: RegistrationFields): Regi
       fields.sponsorsOpen ? 1 : 0,
       fields.sponsorMin,
       fields.booths,
+      fields.maxEntries,
+      fields.judging,
       Date.now(),
       id,
     );
+  return getRegistration(id);
+}
+
+/** The public vote's window: either end may be left open. */
+export function setVoting(id: number, opensAt: number | null, closesAt: number | null): Registration | null {
+  getDatabase()
+    .prepare("UPDATE registrations SET vote_opens_at = ?, vote_closes_at = ?, updated_at = ? WHERE id = ?")
+    .run(opensAt, closesAt, Date.now(), id);
+  return getRegistration(id);
+}
+
+/** Results out (a time), or taken down again (null). */
+export function setResults(id: number, at: number | null): Registration | null {
+  getDatabase().prepare("UPDATE registrations SET results_at = ?, updated_at = ? WHERE id = ?").run(at, Date.now(), id);
   return getRegistration(id);
 }
 
@@ -183,6 +232,8 @@ export const ENTRY_STATUS_META: Record<EntryStatus, { label: string; emoji: stri
   cancelled: { label: "Cancelled", emoji: "⛔" },
 };
 
+export type PaidHow = "fleeca" | "hand" | "free";
+
 export interface RegistrationEntry {
   id: number;
   registrationId: number;
@@ -200,12 +251,17 @@ export interface RegistrationEntry {
   number: number | null;
   paidAt: number | null;
   paidAmount: number | null;
-  /** Through the bank's link, or marked by hand by staff. */
-  paidHow: "fleeca" | "hand" | null;
+  /** Through the bank's link, marked by hand by staff, or in at once because it's free. */
+  paidHow: PaidHow | null;
   /** Who the bank says paid. */
   payerName: string | null;
   /** The member of staff who marked it paid by hand, or cancelled it. */
   markedBy: string | null;
+  /** Taken off the public site by staff: out of voting and the results. */
+  hiddenAt: number | null;
+  hiddenBy: string | null;
+  /** 1st, 2nd or 3rd, once judged. */
+  place: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -227,6 +283,9 @@ interface EntryDbRow {
   paid_how: string | null;
   payer_name: string | null;
   marked_by: string | null;
+  hidden_at: number | null;
+  hidden_by: string | null;
+  place: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -246,9 +305,12 @@ function toEntry(row: EntryDbRow): RegistrationEntry {
     number: row.number,
     paidAt: row.paid_at,
     paidAmount: row.paid_amount,
-    paidHow: row.paid_how === "fleeca" || row.paid_how === "hand" ? row.paid_how : null,
+    paidHow: row.paid_how === "fleeca" || row.paid_how === "hand" || row.paid_how === "free" ? row.paid_how : null,
     payerName: row.payer_name,
     markedBy: row.marked_by,
+    hiddenAt: row.hidden_at ?? null,
+    hiddenBy: row.hidden_by ?? null,
+    place: row.place ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -261,12 +323,24 @@ export function getEntry(id: number): RegistrationEntry | null {
   return row ? toEntry(row) : null;
 }
 
-/** A character's entry, in whatever state. */
-export function entryFor(registrationId: number, characterId: number): RegistrationEntry | null {
-  const row = getDatabase()
-    .prepare("SELECT * FROM registration_entries WHERE registration_id = ? AND character_id = ?")
-    .get(registrationId, characterId) as EntryDbRow | undefined;
-  return row ? toEntry(row) : null;
+/** A character's entries, in whatever state, oldest first. */
+export function entriesFor(registrationId: number, characterId: number): RegistrationEntry[] {
+  return (
+    getDatabase()
+      .prepare("SELECT * FROM registration_entries WHERE registration_id = ? AND character_id = ? ORDER BY id")
+      .all(registrationId, characterId) as EntryDbRow[]
+  ).map(toEntry);
+}
+
+/** How many entries a character holds that haven't been cancelled. */
+export function liveEntryCount(registrationId: number, characterId: number): number {
+  return (
+    getDatabase()
+      .prepare(
+        "SELECT COUNT(*) AS n FROM registration_entries WHERE registration_id = ? AND character_id = ? AND status != 'cancelled'",
+      )
+      .get(registrationId, characterId) as { n: number }
+  ).n;
 }
 
 /** Every entry: paid ones by number, then the rest by when they entered. */
@@ -301,40 +375,53 @@ export function countsFor(registrationId: number): EntryCounts {
   return { paid: row.paid, unpaid: row.unpaid, taken: row.taken };
 }
 
-/**
- * A new entry, or one cancelled before brought back, with whatever they've
- * typed this time, waiting for payment. One cancelled after paying was
- * refunded, or should have been, so it pays again: what it paid before is
- * cleared off it, and stays on its payment links.
- */
-export function upsertEntry(input: {
+/** A new entry, waiting for payment (or about to be marked in, when free). */
+export function addEntry(input: {
   registrationId: number;
   guildId: string;
   gtawId: number;
   characterId: number;
   name: string;
   userId: string | null;
-  phone: string | null;
-  notes: string | null;
 }): RegistrationEntry {
   const now = Date.now();
-  getDatabase()
+  const result = getDatabase()
     .prepare(
       `INSERT INTO registration_entries
-         (registration_id, guild_id, gtaw_id, character_id, name, user_id, phone, notes, created_at, updated_at)
-       VALUES (@registrationId, @guildId, @gtawId, @characterId, @name, @userId, @phone, @notes, @now, @now)
-       ON CONFLICT (registration_id, character_id) DO UPDATE SET
-         name = excluded.name, user_id = excluded.user_id, phone = excluded.phone, notes = excluded.notes,
-         status = CASE status WHEN 'cancelled' THEN 'unpaid' ELSE status END,
-         paid_at = CASE status WHEN 'cancelled' THEN NULL ELSE paid_at END,
-         paid_amount = CASE status WHEN 'cancelled' THEN NULL ELSE paid_amount END,
-         paid_how = CASE status WHEN 'cancelled' THEN NULL ELSE paid_how END,
-         payer_name = CASE status WHEN 'cancelled' THEN NULL ELSE payer_name END,
-         marked_by = CASE status WHEN 'cancelled' THEN NULL ELSE marked_by END,
-         updated_at = excluded.updated_at`,
+         (registration_id, guild_id, gtaw_id, character_id, name, user_id, created_at, updated_at)
+       VALUES (@registrationId, @guildId, @gtawId, @characterId, @name, @userId, @now, @now)`,
     )
     .run({ ...input, now });
-  return entryFor(input.registrationId, input.characterId)!;
+  return getEntry(Number(result.lastInsertRowid))!;
+}
+
+/** Touched: its answers changed. */
+export function touchEntry(id: number): void {
+  getDatabase().prepare("UPDATE registration_entries SET updated_at = ? WHERE id = ?").run(Date.now(), id);
+}
+
+/** Hidden from the public by a member of staff (with who), or shown again (null). */
+export function setEntryHidden(id: number, by: string | null): RegistrationEntry | null {
+  getDatabase()
+    .prepare("UPDATE registration_entries SET hidden_at = ?, hidden_by = ?, updated_at = ? WHERE id = ?")
+    .run(by ? Date.now() : null, by, Date.now(), id);
+  return getEntry(id);
+}
+
+/** Its place once judged, or none. */
+export function setEntryPlace(id: number, place: number | null): RegistrationEntry | null {
+  getDatabase().prepare("UPDATE registration_entries SET place = ?, updated_at = ? WHERE id = ?").run(place, Date.now(), id);
+  return getEntry(id);
+}
+
+/** Places given out all at once: every entry's place replaced by what the map says, or none. */
+export function replacePlaces(registrationId: number, places: Map<number, number>): void {
+  const db = getDatabase();
+  db.transaction(() => {
+    db.prepare("UPDATE registration_entries SET place = NULL WHERE registration_id = ?").run(registrationId);
+    const set = db.prepare("UPDATE registration_entries SET place = ? WHERE id = ? AND registration_id = ?");
+    for (const [entryId, place] of places) set.run(place, entryId, registrationId);
+  })();
 }
 
 /**
@@ -344,7 +431,7 @@ export function upsertEntry(input: {
  */
 export function markEntryPaid(
   id: number,
-  paid: { at: number; amount: number; how: "fleeca" | "hand"; payerName: string | null; markedBy: string | null },
+  paid: { at: number; amount: number; how: PaidHow; payerName: string | null; markedBy: string | null },
 ): RegistrationEntry | null {
   const db = getDatabase();
   db.transaction(() => {

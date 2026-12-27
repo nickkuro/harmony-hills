@@ -327,7 +327,7 @@ export const BLOCK_META: Record<BlockType, BlockTypeMeta> = {
   },
   registration: {
     label: "Registration form",
-    blurb: "A paid sign-up, like a market event or a workshop: the entry fee, places left, and the form that sends them to pay.",
+    blurb: "A sign-up or contest, like a market event, a workshop or a best-in-show: its form, then the ballot and the results if it picks winners.",
     live: true,
     fields: [
       EYEBROW,

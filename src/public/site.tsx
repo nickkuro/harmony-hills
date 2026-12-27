@@ -366,6 +366,7 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
         ? {
             csrf: visitor.session.csrfToken,
             linkedUserId: visitor.link?.userId ?? null,
+            gtawId: visitor.session.gtawId,
             character: visitor.character ? { id: visitor.character.id, name: characterName(visitor.character) } : null,
           }
         : null,

@@ -43,6 +43,8 @@ export interface RenderContext {
   visitor?: {
     csrf: string;
     linkedUserId: string | null;
+    /** Their GTA:World account, for one vote each. */
+    gtawId?: number;
     /** The character they've chosen, for forms that are filled in as one. */
     character?: { id: number; name: string } | null;
   } | null;
@@ -655,7 +657,7 @@ const News: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
   );
 };
 
-/** A paid sign-up: its fee and places, and the form, or where their entry stands. */
+/** A sign-up or contest: its facts, and the form, the ballot or the results, as it stands. */
 const Registration: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
   const aside = str(block.aside);
   return (
@@ -669,7 +671,9 @@ const Registration: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) 
               guildId={ctx.guildId}
               slug={str(block.registration).trim().toLowerCase()}
               here={hereOf(ctx)}
-              viewer={ctx.visitor ? { csrf: ctx.visitor.csrf, character: ctx.visitor.character ?? null } : null}
+              viewer={
+                ctx.visitor ? { csrf: ctx.visitor.csrf, character: ctx.visitor.character ?? null, gtawId: ctx.visitor.gtawId } : null
+              }
               editing={ctx.editing}
             />
           </div>

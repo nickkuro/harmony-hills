@@ -174,6 +174,11 @@ import { EventPayLinks, PayLinkDetail, PayLinksPage } from "./routes/payLinks.js
 import * as timePreferences from "../db/timePreferenceStore.js";
 import * as registrationStore from "../db/registrationStore.js";
 import * as registrationOps from "../ops/registrations.js";
+import * as registrationForms from "../db/registrationFormStore.js";
+import * as registrationFormOps from "../ops/registrationForms.js";
+import * as judging from "../ops/registrationJudging.js";
+import { parseQuestion, TEMPLATES, TEMPLATE_KEYS, type TemplateKey } from "../registrationQuestions.js";
+import { JudgingPanel, QuestionsEditor } from "./routes/registrationForm.js";
 import {
   EventRegistrations,
   NEW_FORM as NEW_REGISTRATION,
@@ -701,6 +706,9 @@ export function createWebServer(
 
     // Screenshots as proof that a farm job was done.
     if (/^\/employment\/farm\/\d+\/proof$/.test(path)) return limitProofUpload(c, next);
+
+    // An entry to a registration, which may carry pictures for its image questions.
+    if (/^\/register\/[a-z0-9-]+(?:\/entries\/\d+\/edit)?$/.test(path)) return limitProofUpload(c, next);
 
     // And a post to Facebrowser, with its photos.
     if (path === "/social/posts") return limitSocialUpload(c, next);
@@ -7524,6 +7532,8 @@ export function createWebServer(
         sponsorsOpen: false,
         sponsorMin: "",
         booths: "",
+        maxEntries: field(body, "maxEntries"),
+        judging: field(body, "judging"),
       },
       except,
     );
@@ -7555,6 +7565,9 @@ export function createWebServer(
         canManage: viewer.can("events.schedule"),
         csrf: viewer.session.csrfToken,
         draft: drafts.take(viewer.session.id, "/registrations"),
+        template: (TEMPLATE_KEYS as readonly string[]).includes(c.req.query("template") ?? "")
+          ? (c.req.query("template") as TemplateKey)
+          : null,
       }),
     );
   });
@@ -7568,7 +7581,10 @@ export function createWebServer(
       return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/registrations" }));
     }
     const fields = readRegistrationForm(body);
-    const result = fields.ok ? registrationOps.createRegistration(client, viewer.member.id, web.guildId, fields.value) : fields;
+    const template = TEMPLATES[field(body, "template") as TemplateKey] ?? TEMPLATES.blank;
+    const result = fields.ok
+      ? registrationOps.createRegistration(client, viewer.member.id, web.guildId, fields.value, template.questions)
+      : fields;
     if (!result.ok) keepDraft(c, viewer, "/registrations", body);
     setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
     return c.redirect(result.ok ? `/registrations/${result.value.id}` : "/registrations");
@@ -7582,10 +7598,34 @@ export function createWebServer(
     }
     const viewer = c.get("viewer");
     const entries = registrationStore.listEntries(registration.id);
+    const questions = registrationForms.questionsFor(registration.id);
+    const draft = drafts.take(viewer.session.id, `/registrations/${registration.id}`);
+    const canManage = viewer.can("events.schedule");
+    const headline = (entry: registrationStore.RegistrationEntry) => judging.headline(registration, entry);
     return shell(
       c,
       registration.title,
       RegistrationDetail({
+        questions,
+        answers: registrationForms.answersForRegistration(registration.id),
+        images: registrationForms.imageIdsForRegistration(registration.id),
+        votes: registrationForms.voteCounts(registration.id),
+        formSection: QuestionsEditor({
+          registration,
+          questions,
+          answered: new Set(questions.filter((question) => registrationForms.hasAnswers(question.id)).map((question) => question.id)),
+          canManage,
+          csrf: viewer.session.csrfToken,
+          draft,
+        }),
+        judgingSection: JudgingPanel({
+          registration,
+          count: judging.tally(registration).map((row) => ({ ...row, headline: headline(row.entry) })),
+          winners: judging.winners(registration).map((entry) => ({ entry, headline: headline(entry) })),
+          canManage,
+          csrf: viewer.session.csrfToken,
+          draft,
+        }),
         registration,
         counts: registrationStore.countsFor(registration.id),
         entries,
@@ -7596,9 +7636,9 @@ export function createWebServer(
           ...entries.flatMap((entry) => [entry.userId, entry.markedBy]),
         ]),
         publicUrl: web.publicUrl,
-        canManage: viewer.can("events.schedule"),
+        canManage,
         csrf: viewer.session.csrfToken,
-        draft: drafts.take(viewer.session.id, `/registrations/${registration.id}`),
+        draft,
       }),
     );
   });
@@ -7619,6 +7659,8 @@ export function createWebServer(
         participants,
         event: registration.shiftId ? store.getShift(registration.shiftId) : null,
         members: await memberNames(participants.map((entry) => entry.userId)),
+        questions: registrationForms.questionsFor(registration.id),
+        answers: registrationForms.answersForRegistration(registration.id),
       }),
     );
   });
@@ -7637,10 +7679,80 @@ export function createWebServer(
     registrationOps.removeRegistration(client, viewer.member.id, record),
   );
 
+  // The form: its questions, added, changed, removed and moved.
+  const readQuestion = (body: FormBody) =>
+    parseQuestion({
+      kind: field(body, "kind"),
+      label: field(body, "label"),
+      help: field(body, "help"),
+      required: field(body, "required") === "1",
+      options: typeof body.options === "string" ? body.options : "",
+      public: field(body, "public") === "1",
+      max: field(body, "max"),
+    });
+
+  action("registrations", "/registrations/:id{[0-9]+}/questions", "events.schedule", findRegistration, async ({ viewer, record, body }) => {
+    const fields = readQuestion(body);
+    return fields.ok ? registrationFormOps.addQuestion(client, viewer.member.id, record, fields.value) : fields;
+  });
+
+  for (const verb of ["edit", "remove", "up", "down"] as const) {
+    action(
+      "registrations",
+      `/registrations/:id{[0-9]+}/questions/:qid{[0-9]+}/${verb}`,
+      "events.schedule",
+      findRegistration,
+      async ({ c, viewer, record, body }) => {
+        const questionId = Number(c.req.param("qid"));
+        if (verb === "remove") return registrationFormOps.removeQuestion(client, viewer.member.id, record, questionId);
+        if (verb === "up" || verb === "down") {
+          return registrationFormOps.moveQuestion(client, viewer.member.id, record, questionId, verb === "up" ? -1 : 1);
+        }
+        const fields = readQuestion(body);
+        return fields.ok ? registrationFormOps.updateQuestion(client, viewer.member.id, record, questionId, fields.value) : fields;
+      },
+    );
+  }
+
+  // Judging: the vote's window, and the results.
+  action("registrations", "/registrations/:id{[0-9]+}/voting", "events.schedule", findRegistration, async ({ viewer, record, body }) => {
+    const read = (date: string, time: string) => (field(body, date) ? utcFrom(field(body, date), field(body, time)) : null);
+    const opens = read("opens_date", "opens_time");
+    const closes = read("closes_date", "closes_time");
+    if (Number.isNaN(opens) || Number.isNaN(closes)) return fail("Those dates and times couldn't be read.");
+    return judging.scheduleVoting(client, viewer.member.id, record, opens, closes);
+  });
+  action("registrations", "/registrations/:id{[0-9]+}/voting/open", "events.schedule", findRegistration, async ({ viewer, record }) =>
+    judging.openVotingNow(client, viewer.member.id, record),
+  );
+  action("registrations", "/registrations/:id{[0-9]+}/voting/close", "events.schedule", findRegistration, async ({ viewer, record }) =>
+    judging.closeVotingNow(client, viewer.member.id, record),
+  );
+  action("registrations", "/registrations/:id{[0-9]+}/results/announce", "events.schedule", findRegistration, async ({ viewer, record }) =>
+    judging.announceResults(client, viewer.member.id, record),
+  );
+  action("registrations", "/registrations/:id{[0-9]+}/results/withdraw", "events.schedule", findRegistration, async ({ viewer, record }) =>
+    judging.withdrawResults(client, viewer.member.id, record),
+  );
+
+  // Every picture sent in, for staff, whatever the public may see.
+  app.get("/registrations/images/:id{[0-9]+}", gate("events"), (c) => {
+    const image = registrationForms.getImage(Number(c.req.param("id")));
+    const entry = image ? registrationStore.getEntry(image.entryId) : null;
+    if (!image || !entry || entry.guildId !== web.guildId) return c.text("Not found", 404);
+    c.header("Content-Type", image.contentType);
+    c.header("Cache-Control", "private, max-age=300");
+    c.header("X-Content-Type-Options", "nosniff");
+    return c.body(new Uint8Array(image.data));
+  });
+
   // Written out rather than through `action`: an entry lives on its registration's page.
   for (const [path, run] of [
     ["paid", registrationOps.markPaidByHand],
     ["cancel", registrationOps.cancelByStaff],
+    ["hide", judging.hideEntry],
+    ["show", judging.showEntry],
+    ["place", null],
   ] as const) {
     app.post(`/registrations/entries/:id{[0-9]+}/${path}`, gate("events.schedule"), async (c) => {
       const viewer = c.get("viewer");
@@ -7656,7 +7768,10 @@ export function createWebServer(
         c.status(403);
         return shell(c, "Not sent", StaleForm({ reason: failure.reason, back }));
       }
-      const result = run(client, viewer.member.id, entry);
+      const place = field(body, "place");
+      const result = run
+        ? run(client, viewer.member.id, entry)
+        : judging.setPlace(client, viewer.member.id, entry, place ? Number(place) : null);
       setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
       return c.redirect(back);
     });

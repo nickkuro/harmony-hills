@@ -3019,43 +3019,127 @@ log.
 
 ## Registrations
 
-A registration is a paid sign-up on the public website, like a market event or a
-workshop: an entry
-fee, paid online, with a list of everybody who's entered. Unlike a payment link
-it knows who paid. Somebody signs in with GTA:World, enters as one of their
-characters (with a phone number and a note, both optional), and is sent straight
-to a Fleeca link made for **their entry alone**. The same once-a-minute read of
-Fleeca the payment watcher uses marks the entry paid when that link has been,
-and gives it the next number. Back on the page they see
-where they stand: saved and waiting for the bank, with a **Pay** button, or in,
-with their number. Nobody's word is taken for it.
+A registration is a sign-up on the public website: a paid market event, a free
+naming contest, a best-in-show, anything people enter. Each one asks its own questions,
+can be free or paid, can take more than one entry from each person, and can
+choose winners by a staff pick or a public vote. Somebody signs in with GTA:World
+and enters as one of their characters. Nobody's word is taken for a payment: a
+paid entry is sent to a Fleeca link made for **that entry alone**, and the same
+once-a-minute read of Fleeca the payment watcher uses marks it paid when that
+link has been.
 
-Make them on the dashboard under **Scheduling → Registrations**. Each has a
-title, a **short name** (like `harvest-fair`), an entry fee in whole dollars, an optional
-number of **places** (it shows as full and takes no more once that many have
-paid), an optional **event** (its time and place show beside the form, and
-entries close when it starts), and an open/closed switch.
+Make them on the dashboard under **Scheduling → Registrations**. Start from a
+template, which only fills in the form; everything stays editable:
 
-Places go to whoever pays first. Somebody who entered while there was room but
-hadn't paid when it filled isn't sent to pay; a link paid after it filled anyway
-is still an entry, flagged in the audit log to make room or refund. Somebody
-cancelled after paying, and refunded, pays again to come back.
+| Template | Fee | Entries each | Winners | Asks |
+|----------|-----|--------------|---------|------|
+| **Sign-up** | $1,000 | 1 | None | Phone number, anything else |
+| **Naming contest** | Free | 3 | Public vote | Your suggestion, why this name |
+| **Photo contest** | Free | 1 | Staff pick | Your photo, its title |
+| **Blank** | Free | 1 | None | Nothing but their name |
 
-To put one on the website, add a **Registration form** section to a page in the
-site editor and put its short name under *Which registration*.
+Each registration has:
+- a title and a **short name** (like `harvest-fair`);
+- an **entry fee** in whole dollars. **0 is free**: an entry counts as soon as it's
+  sent, with its number, and never goes near Fleeca or the treasury;
+- **entries per person**, from 1 to 10;
+- **how winners are chosen**: no winners, staff pick, or public vote;
+- optional **places** (it shows as full and takes no more once that many are in);
+- an optional **event** (its time and place show beside the form, and entries
+  close when it starts);
+- an open/closed switch.
+
+A paid registration with entries can't quietly turn free, nor a free one start
+charging.
+
+### The form
+
+The registration's page has **The form**: the questions it asks, in order, under
+the entrant's name. Add, change, remove and move them up and down.
+
+| Kind | For |
+|------|-----|
+| **Short text** | A line: a name suggestion, a team name |
+| **Long text** | A few sentences |
+| **Pick one** | One from a list, like a T-shirt size |
+| **Pick several** | Any from a list |
+| **Number** | A whole number, optionally with a highest |
+| **Yes or no** | "Bringing a vehicle?" |
+| **Image** | A PNG, JPEG or WebP up to 5 MB, for a photo or design contest |
+
+Each can be **required**, and **shown publicly**: public answers appear with the
+entry on the ballot and in the results, and the first one is its headline (the
+suggested name, say). A question somebody has answered can be reworded but not
+turned into another kind; remove it and add a new one instead. Removed questions
+keep their answers on record.
+
+Registrations made before forms existed were given their old two questions, a
+phone number and anything else, with every entry's answers copied across.
+
+### Entering
+
+On the website, the **Registration form** section shows the form. Signed in, a
+visitor sees **Your entries** above it: each with its number and where it
+stands, and **Change it** (until entries close), **Take it back** (a free one
+before judging starts, or a paid one before paying) and **Pay** for one waiting on
+the bank. **Send another** appears while they're under the limit.
 
 - Going back to pay within half an hour hands out the same link; after that a
   fresh one. Every link is kept, so whichever they pay counts.
-- They can cancel before paying. Paying an old link after cancelling brings the
-  entry back.
+- Places go to whoever's in first. Somebody who entered while there was room but
+  hadn't paid when it filled isn't sent to pay; a link paid after it filled
+  anyway is still an entry, flagged in the audit log to make room or refund.
 - Entry fees are settled with their registration, and kept off the Sales list.
 - A second payment for an entry already paid is recorded and flagged in the audit
   log, as somebody is owed a refund.
 - Staff can **mark an entry paid by hand** for money taken in person, and cancel
   an entry; cancelling a paid one asks first and says to refund by hand.
-- The **participants list** is everybody who's paid, by number, with their phone
-  and notes, and the same as plain text with a Copy button, to paste into Discord.
-  It's linked from the registration's page, the list of registrations, and the
+- Pictures are shown to the public only once they're on show (a public question,
+  while voting or the results are up). Until then only the entrant and staff see
+  them.
+
+### Choosing winners
+
+The registration's page has **Winners**, and the entries list gets a column for
+each question, a **Hide** button (off the website, the ballot and the results:
+for a name that won't do) and, when judging, a place.
+
+**Staff pick:** give entries 1st, 2nd and 3rd in the entries list, then
+**Announce results**.
+
+**Public vote:** **Open voting now**, or set when it opens and closes (UTC).
+Entries close when voting opens. The section on the website becomes a ballot of
+every entry that's in and not hidden, showing their public answers but **not who
+sent them**, so votes go to the entry rather than the person.
+
+- **One vote per GTA:World account**, so a player's several characters count
+  once. It can be changed until voting closes. Nobody can vote for their own
+  entry.
+- **The count is for staff only** until the results are out, so nobody simply
+  backs whoever's ahead. The Winners panel shows it live.
+- Hiding an entry takes back the votes already cast for it, so those voters can
+  choose again.
+- **Close voting**, then **Announce results**. Places come from the count; a tie
+  shares the place (two 1sts and then a 3rd). Places set by hand beforehand are
+  kept instead.
+
+Once announced, the section shows the winners with their public answers and
+names, and for a vote, every entry's count. Winners with a linked Discord account
+are told by DM. **Take the results down** to change them; the places are kept.
+
+A naming contest, start to finish: make it from the **Naming contest** template,
+put it on a page with a Registration form section, let people send up to three
+names each, hide anything that won't do, open voting for a couple of days, close
+it, and announce.
+
+### On the website and the dashboard
+
+To put one on the website, add a **Registration form** section to a page in the
+site editor and put its short name under *Which registration*.
+
+- The **participants list** is everybody who's in, by number, with their answers,
+  and the same as plain text with a Copy button, to paste into Discord. It's
+  linked from the registration's page, the list of registrations, and the
   dashboard page of the event it's for.
 - Taking a registration off the list keeps its entries and money on record, and
   a link paid late still counts.

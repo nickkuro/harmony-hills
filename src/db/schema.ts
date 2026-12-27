@@ -26,6 +26,10 @@ export function openDatabase(path: string): DB {
   if (added.has("shifts.public_description")) {
     db.exec("UPDATE shifts SET public_description = description WHERE kind = 'event'");
   }
+  reshapeRegistrationEntries(db);
+  // Registrations that predate their own questions asked a phone number and
+  // anything else, so those become their first two questions, answers and all.
+  if (added.has("registrations.max_entries")) seedRegistrationQuestions(db);
   dropStoredAddresses(db);
   backfillLeaveRequests(db);
   backfillProbation(db);
@@ -726,7 +730,116 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: "guild_config", column: "farm_helper_bonus", definition: "INTEGER NOT NULL DEFAULT 0" },
   // When a farm job nobody took was cleared off the board, its post taken down.
   { table: "farm_task_runs", column: "cleared_at", definition: "INTEGER" },
+  // Registrations for any event: how many entries a character may send, how
+  // winners are chosen, the voting window and when results went out; and on
+  // entries, hidden from the public by staff, and the place judged.
+  { table: "registrations", column: "max_entries", definition: "INTEGER NOT NULL DEFAULT 1" },
+  { table: "registrations", column: "judging", definition: "TEXT NOT NULL DEFAULT 'none'" },
+  { table: "registrations", column: "vote_opens_at", definition: "INTEGER" },
+  { table: "registrations", column: "vote_closes_at", definition: "INTEGER" },
+  { table: "registrations", column: "results_at", definition: "INTEGER" },
+  { table: "registration_entries", column: "hidden_at", definition: "INTEGER" },
+  { table: "registration_entries", column: "hidden_by", definition: "TEXT" },
+  { table: "registration_entries", column: "place", definition: "INTEGER" },
 ];
+
+/**
+ * An entry's table, under whatever name: the same in the CREATE and in the
+ * rebuild that takes an older table to this shape.
+ */
+function entriesTableSql(name: string): string {
+  return `CREATE TABLE IF NOT EXISTS ${name} (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      registration_id INTEGER NOT NULL REFERENCES registrations (id),
+      guild_id        TEXT    NOT NULL,
+      gtaw_id         INTEGER NOT NULL,
+      character_id    INTEGER NOT NULL,
+      name            TEXT    NOT NULL,
+      user_id         TEXT,
+      phone           TEXT,
+      notes           TEXT,
+      status          TEXT    NOT NULL DEFAULT 'unpaid',
+      number          INTEGER,
+      paid_at         INTEGER,
+      paid_amount     INTEGER,
+      paid_how        TEXT,
+      payer_name      TEXT,
+      marked_by       TEXT,
+      hidden_at       INTEGER,
+      hidden_by       TEXT,
+      place           INTEGER,
+      created_at      INTEGER NOT NULL,
+      updated_at      INTEGER NOT NULL
+    );`;
+}
+
+/**
+ * Entries used to be one per character, held by a UNIQUE that SQLite can't
+ * drop in place, so a table still carrying it is rebuilt without it: copied
+ * across row for row, ids and all, so the payment links that point at them
+ * still do. Done once; a table already in shape is left alone.
+ */
+function reshapeRegistrationEntries(database: DB): void {
+  const row = database
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'registration_entries'")
+    .get() as { sql: string } | undefined;
+  if (!row || !/UNIQUE\s*\(\s*registration_id\s*,\s*character_id\s*\)/i.test(row.sql)) return;
+
+  console.log("[db] migrating: letting a character hold more than one registration entry");
+  const old = (database.prepare("PRAGMA table_info(registration_entries)").all() as { name: string }[]).map((c) => c.name);
+  database.pragma("foreign_keys = OFF");
+  try {
+    database.transaction(() => {
+      database.exec("DROP TABLE IF EXISTS registration_entries_reshape");
+      database.exec(entriesTableSql("registration_entries_reshape"));
+      const fresh = new Set(
+        (database.prepare("PRAGMA table_info(registration_entries_reshape)").all() as { name: string }[]).map((c) => c.name),
+      );
+      const shared = old.filter((name) => fresh.has(name)).join(", ");
+      database.exec(`INSERT INTO registration_entries_reshape (${shared}) SELECT ${shared} FROM registration_entries`);
+      database.exec("DROP TABLE registration_entries");
+      database.exec("ALTER TABLE registration_entries_reshape RENAME TO registration_entries");
+      database.exec(`
+        CREATE INDEX IF NOT EXISTS idx_registration_entries ON registration_entries (registration_id, status);
+        CREATE INDEX IF NOT EXISTS idx_registration_entries_character ON registration_entries (registration_id, character_id);
+      `);
+      const broken = database.pragma("foreign_key_check") as unknown[];
+      if (broken.length > 0) throw new Error(`registration entries rebuild left ${broken.length} broken references`);
+    })();
+  } finally {
+    database.pragma("foreign_keys = ON");
+  }
+}
+
+/**
+ * Gives every registration made before forms were built its old two
+ * questions, a phone number and anything else, and copies what each entry
+ * said into them as answers.
+ */
+function seedRegistrationQuestions(database: DB): void {
+  const now = Date.now();
+  const ask = database.prepare(
+    `INSERT INTO registration_questions (registration_id, position, kind, label, help, required, options, public, max, created_at)
+     VALUES (?, ?, ?, ?, NULL, 0, '[]', 0, ?, ?)`,
+  );
+  const answer = database.prepare("INSERT OR IGNORE INTO registration_answers (entry_id, question_id, value) VALUES (?, ?, ?)");
+  database.transaction(() => {
+    const regs = database.prepare("SELECT id FROM registrations").all() as { id: number }[];
+    for (const { id } of regs) {
+      const has = database.prepare("SELECT 1 FROM registration_questions WHERE registration_id = ? LIMIT 1").get(id);
+      if (has) continue;
+      const phone = Number(ask.run(id, 1, "text", "Phone number", 30, now).lastInsertRowid);
+      const notes = Number(ask.run(id, 2, "long", "Anything else", 500, now).lastInsertRowid);
+      const entries = database
+        .prepare("SELECT id, phone, notes FROM registration_entries WHERE registration_id = ?")
+        .all(id) as { id: number; phone: string | null; notes: string | null }[];
+      for (const entry of entries) {
+        if (entry.phone) answer.run(entry.id, phone, entry.phone);
+        if (entry.notes) answer.run(entry.id, notes, entry.notes);
+      }
+    }
+  })();
+}
 
 /** Adds any missing columns. Idempotent, and safe to run on every start-up. */
 /** Adds any missing columns, and says which it added, as `table.column`. */
@@ -2071,36 +2184,24 @@ function migrate(database: DB): void {
       sponsors_open INTEGER NOT NULL DEFAULT 1,
       sponsor_min   INTEGER,
       booths        INTEGER,
+      max_entries   INTEGER NOT NULL DEFAULT 1,
+      judging       TEXT    NOT NULL DEFAULT 'none',
+      vote_opens_at INTEGER,
+      vote_closes_at INTEGER,
+      results_at    INTEGER,
       created_by TEXT    NOT NULL,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
       removed_at INTEGER
     );
 
-    -- One character's entry. "status" is unpaid, paid or cancelled; "number"
-    -- is given in the order entries are paid, like a runner's bib.
-    CREATE TABLE IF NOT EXISTS registration_entries (
-      id              INTEGER PRIMARY KEY AUTOINCREMENT,
-      registration_id INTEGER NOT NULL REFERENCES registrations (id),
-      guild_id        TEXT    NOT NULL,
-      gtaw_id         INTEGER NOT NULL,
-      character_id    INTEGER NOT NULL,
-      name            TEXT    NOT NULL,
-      user_id         TEXT,
-      phone           TEXT,
-      notes           TEXT,
-      status          TEXT    NOT NULL DEFAULT 'unpaid',
-      number          INTEGER,
-      paid_at         INTEGER,
-      paid_amount     INTEGER,
-      paid_how        TEXT,
-      payer_name      TEXT,
-      marked_by       TEXT,
-      created_at      INTEGER NOT NULL,
-      updated_at      INTEGER NOT NULL,
-      UNIQUE (registration_id, character_id)
-    );
+    -- One entry. "status" is unpaid, paid or cancelled; "number" is given in
+    -- the order entries are paid (or sent, when free), like a runner's bib. A
+    -- character may hold as many as the registration allows.
+    ${entriesTableSql("registration_entries")}
 
+    CREATE INDEX IF NOT EXISTS idx_registration_entries_character
+      ON registration_entries (registration_id, character_id);
     CREATE INDEX IF NOT EXISTS idx_registration_entries ON registration_entries (registration_id, status);
 
     -- Every Fleeca link made for an entry: its own, so a payment is known to
@@ -2116,6 +2217,59 @@ function migrate(database: DB): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_registration_payments_entry ON registration_payments (entry_id, created_at);
+
+    -- The questions a registration's form asks, in order. "kind" is text,
+    -- long, choice, multi, number, yesno or image; "options" is a JSON list for
+    -- the pick kinds. A removed question keeps its answers on record.
+    CREATE TABLE IF NOT EXISTS registration_questions (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      registration_id INTEGER NOT NULL REFERENCES registrations (id),
+      position        INTEGER NOT NULL,
+      kind            TEXT    NOT NULL,
+      label           TEXT    NOT NULL,
+      help            TEXT,
+      required        INTEGER NOT NULL DEFAULT 0,
+      options         TEXT    NOT NULL DEFAULT '[]',
+      public          INTEGER NOT NULL DEFAULT 0,
+      max             INTEGER,
+      created_at      INTEGER NOT NULL,
+      removed_at      INTEGER
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_registration_questions ON registration_questions (registration_id, position);
+
+    -- An entry's answer to one question: text, or a JSON list for pick several.
+    CREATE TABLE IF NOT EXISTS registration_answers (
+      entry_id    INTEGER NOT NULL REFERENCES registration_entries (id),
+      question_id INTEGER NOT NULL REFERENCES registration_questions (id),
+      value       TEXT    NOT NULL,
+      PRIMARY KEY (entry_id, question_id)
+    );
+
+    -- A picture sent in answer to an image question.
+    CREATE TABLE IF NOT EXISTS registration_images (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      entry_id     INTEGER NOT NULL REFERENCES registration_entries (id),
+      question_id  INTEGER NOT NULL REFERENCES registration_questions (id),
+      content_type TEXT    NOT NULL,
+      data         BLOB    NOT NULL,
+      created_at   INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_registration_images_entry ON registration_images (entry_id, question_id);
+
+    -- A vote in a registration's public vote: one per GTA:World account, so a
+    -- player's several characters count once. Changeable until voting closes.
+    CREATE TABLE IF NOT EXISTS registration_votes (
+      registration_id INTEGER NOT NULL REFERENCES registrations (id),
+      gtaw_id         INTEGER NOT NULL,
+      character_id    INTEGER NOT NULL,
+      entry_id        INTEGER NOT NULL REFERENCES registration_entries (id),
+      voted_at        INTEGER NOT NULL,
+      PRIMARY KEY (registration_id, gtaw_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_registration_votes_entry ON registration_votes (entry_id);
 
     -- A business asking to sponsor a registration: it gives money and gets a
     -- booth at the event. "status" is pending, approved, paid, declined or
