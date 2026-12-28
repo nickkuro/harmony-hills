@@ -11,6 +11,10 @@ import {
   type PartnerKind,
   type PartnerOrder,
 } from "../db/partnerStore.js";
+import { createHash } from "node:crypto";
+import * as site from "../db/siteStore.js";
+import { MAX_IMAGE_BYTES, sniffImage } from "../public/images.js";
+import { isPortalAccent, type PortalAccent } from "../db/partnerStore.js";
 import { logAction } from "../audit.js";
 import { formatMoney } from "../treasury.js";
 import { createPaymentLink, isFleecaConfigured, type FleecaPayment } from "../fleeca.js";
@@ -186,6 +190,140 @@ export function removePartner(
   ]);
 }
 
+// --- A business's own portal -----------------------------------------------------
+
+/**
+ * How a business's portal looks to them: a welcome line, an accent, and their
+ * logo, plus the delivery details their orders start from.
+ *
+ * The logo goes into the website's photo library, where the site serves its
+ * other pictures from, so it's on the site's own address and the image
+ * policy lets it show. The same picture uploaded twice is stored once.
+ */
+export function savePartnerPortal(
+  client: Client,
+  actorId: string,
+  guildId: string,
+  input: {
+    id: number;
+    welcome: string;
+    accent: string;
+    logo: { bytes: Buffer; name: string } | null;
+    removeLogo: boolean;
+    defaultDelivery: string;
+    defaultNotes: string;
+  },
+): OpResult<Partner> {
+  const partner = partners.getPartner(input.id);
+  if (!partner || partner.guildId !== guildId || partner.removedAt !== null) return fail("That partner doesn't exist any more.");
+  const accent: PortalAccent = isPortalAccent(input.accent) ? input.accent : "barn";
+  const welcome = clean(input.welcome, 500);
+
+  let logoAssetId = input.removeLogo ? null : partner.logoAssetId;
+  const notes: string[] = [];
+  if (input.logo && input.logo.bytes.length > 0) {
+    if (input.logo.bytes.length > MAX_IMAGE_BYTES) return fail("That logo is over 10 MB. Save it smaller and try again.");
+    const info = sniffImage(input.logo.bytes);
+    if (!info) return fail("The logo has to be a PNG, JPEG or WebP image.");
+    const hash = createHash("sha256").update(input.logo.bytes).digest("hex");
+    const asset =
+      site.getSiteAssetByHash(guildId, hash) ??
+      site.createSiteAsset({
+        guildId,
+        hash,
+        mime: info.mime,
+        bytes: input.logo.bytes,
+        width: info.width,
+        height: info.height,
+        alt: `${partner.name} logo`,
+        name: input.logo.name.trim().slice(0, 120) || `${partner.name} logo`,
+        uploadedBy: actorId,
+      });
+    logoAssetId = asset.id;
+    notes.push("Logo uploaded. It's in the website's photo library too.");
+  }
+
+  partners.updatePartnerPortal(partner.id, { welcome, accent, logoAssetId });
+  partners.updatePartnerDefaults(partner.id, {
+    defaultDelivery: clean(input.defaultDelivery, 200),
+    defaultNotes: clean(input.defaultNotes, 1000),
+  });
+  logAction(client, {
+    guildId,
+    actorId,
+    action: "partners.portal",
+    summary: `Changed ${partner.name}'s order portal`,
+    level: "minor",
+  });
+  return ok(partners.getPartner(partner.id)!, [`Saved ${partner.name}'s portal.`, ...notes]);
+}
+
+/**
+ * A business's own prices, typed against each catalogue item. Blank is the
+ * standard price; anything else is a whole number of dollars.
+ */
+export function savePartnerPrices(
+  client: Client,
+  actorId: string,
+  guildId: string,
+  partnerId: number,
+  typed: Map<number, string>,
+): OpResult<Map<number, number>> {
+  const partner = partners.getPartner(partnerId);
+  if (!partner || partner.guildId !== guildId || partner.removedAt !== null) return fail("That partner doesn't exist any more.");
+  const prices = new Map<number, number>();
+  for (const [itemId, raw] of typed) {
+    const text = raw.replace(/[$,\s]/g, "");
+    if (text === "") continue;
+    const item = partners.getItem(itemId);
+    if (!item || item.guildId !== guildId) continue;
+    const price = Number(text);
+    if (!Number.isInteger(price) || price < 0 || price > 100_000_000) {
+      return fail(`${partner.name}'s price for **${item.name}** has to be a whole number of dollars, or blank for the standard price.`);
+    }
+    prices.set(itemId, price);
+  }
+  partners.setPricesFor(partner.id, prices, actorId);
+  logAction(client, {
+    guildId,
+    actorId,
+    action: "partners.prices",
+    summary: `Set ${partner.name}'s own prices (${prices.size} item${prices.size === 1 ? "" : "s"})`,
+    level: "important",
+  });
+  return ok(prices, [
+    prices.size === 0
+      ? `${partner.name} pays the standard prices.`
+      : `Saved ${partner.name}'s own price for ${prices.size} item${prices.size === 1 ? "" : "s"}. Everything else is at the standard price.`,
+  ]);
+}
+
+/**
+ * What a past order would be again: its items still in the catalogue, by
+ * how many, and where it went. For the portal's "Order this again".
+ */
+export function againFrom(
+  guildId: string,
+  characterId: number,
+  orderId: number,
+): { quantities: Map<number, string>; neededBy: string; delivery: string; notes: string; dropped: string[] } | null {
+  const order = partners.getOrder(orderId);
+  const member = partners.membershipOf(guildId, characterId);
+  if (!order || order.guildId !== guildId || !member || member.partnerId !== order.partnerId) return null;
+  const quantities = new Map<number, string>();
+  const dropped: string[] = [];
+  for (const line of order.lines) {
+    const item = line.itemId !== null ? partners.getItem(line.itemId) : null;
+    if (item && item.active && item.guildId === guildId) {
+      const before = Number(quantities.get(item.id) ?? "0");
+      quantities.set(item.id, String(before + line.quantity));
+    } else {
+      dropped.push(line.name);
+    }
+  }
+  return { quantities, neededBy: "", delivery: order.delivery ?? "", notes: order.notes ?? "", dropped };
+}
+
 // --- Catalogue ------------------------------------------------------------------
 
 export function saveItem(
@@ -234,13 +372,15 @@ export async function placeOrder(
   client: Client,
   guildId: string,
   character: { id: number; name: string },
-  input: { quantities: Map<number, string>; neededBy: string; delivery: string; notes: string },
+  input: { quantities: Map<number, string>; neededBy: string; delivery: string; notes: string; remember?: boolean },
 ): Promise<OpResult<PartnerOrder>> {
   const member = partners.membershipOf(guildId, character.id);
   const partner = member ? partners.getPartner(member.partnerId) : null;
   if (!member || !partner) return fail("This character doesn't order for any of our partners.");
   if (!partner.active) return fail(`Orders for ${partner.name} are paused at the moment. Get in touch with us.`);
 
+  // Their own prices where staff have set them; the standard price otherwise.
+  const own = partners.pricesFor(partner.id);
   const lines: OrderLine[] = [];
   for (const [itemId, raw] of input.quantities) {
     const text = raw.trim();
@@ -256,7 +396,7 @@ export async function placeOrder(
     if (quantity < item.minQty) {
       return fail(`**${item.name}** is ordered ${item.minQty} at a time or more.`);
     }
-    lines.push({ itemId: item.id, name: item.name, unit: item.unit, quantity, priceEach: item.price });
+    lines.push({ itemId: item.id, name: item.name, unit: item.unit, quantity, priceEach: partners.priceFor(item, own) });
   }
   if (lines.length === 0) return fail("Say how many of something you'd like.");
   if (lines.length > MAX_LINES) return fail(`Keep an order to ${MAX_LINES} different items.`);
@@ -280,8 +420,16 @@ export async function placeOrder(
     level: "important",
   });
 
+  // "Remember these details": what they typed becomes what their next order
+  // starts from, for everybody who orders for the same business.
+  const notes = [`Order #${order.id} is in. We'll be in touch.`];
+  if (input.remember) {
+    partners.updatePartnerDefaults(partner.id, { defaultDelivery: order.delivery, defaultNotes: order.notes });
+    notes.push(`Saved as ${partner.name}'s usual delivery details.`);
+  }
+
   await postOrder(client, order);
-  return ok(order, [`Order #${order.id} is in. We'll be in touch.`]);
+  return ok(order, notes);
 }
 
 /** A partner's own cancellation, while nobody has started on it. */

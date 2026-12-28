@@ -3077,7 +3077,7 @@ the server owner see **Go to dashboard** whoever they're acting as.
 The market's business customers and regular locals place bulk orders on the website, at
 **`/portal`**, signed in with GTA:World as a character staff have set up.
 
-**On the dashboard: Partners → Wholesale orders** (the **Wholesale orders**
+**On the dashboard: Orders → Wholesale orders** (the **Wholesale orders**
 permission, ticked per position).
 
 - **Partners:** add one (a long-term *partner* or a regular *local*), then the
@@ -3088,6 +3088,15 @@ permission, ticked per position).
   **Remove** takes a partner off the list for good: their characters lose the
   portal, and their past orders are kept under their name, marked removed. It's
   refused while they have an open order.
+- **Their portal:** each partner's own look and details, under **Their portal**
+  on the partner: a **welcome line**, an **accent** (barn orange, olive, hill
+  green, harvest gold, rust, berry or sky blue), a **logo** (PNG, JPEG or WebP,
+  kept in the website's photo library, which won't delete it while a portal
+  shows it), and their **usual delivery details**, which every new order starts
+  from.
+- **Their prices:** a partner's own price for any catalogue item, under **Their
+  prices**. Blank is the standard price. Orders are placed at the partner's price
+  and keep it, whatever changes later.
 - **Catalogue:** what partners can order, sold per a unit ("tray of 12"), with a
   price per unit or blank to quote each order, and a smallest order. Hiding an
   item takes it off the portal and leaves past orders alone.
@@ -3108,12 +3117,52 @@ permission, ticked per position).
 **On the website:** partners find **Wholesale orders** in their account menu
 while acting as the character that orders for the partner, and only then: the
 website follows the character you've chosen, not the account.
-They order from the catalogue, see an estimate at list prices until you quote
-a total, follow every order the partner has placed, and can cancel one until
-you've started on it. Anybody else who opens `/portal` is told what it's for.
+The portal opens on the partner's own banner (logo, name, welcome line, in their
+accent), with their own prices (the standard one struck through beside it) and
+their usual delivery details filled in; ticking **Remember these delivery
+details** makes an order's details the new usual ones. They order from the
+catalogue, see an estimate until you quote a total, follow every order the
+partner has placed, can cancel one until you've started on it, and can press
+**Order this again** on any past order to have it filled in on a fresh form
+(anything no longer on the catalogue is left out, and said so). Anybody else who
+opens `/portal` is told what it's for and pointed at the shop.
 
 **In Discord:** set **Settings → Channels → Wholesale orders** and every order is
 posted there, and the post is kept up to date as it moves along. Nothing pings.
+
+## The shop
+
+The regular order portal, for the public: **`/shop`** on the website, also
+linked as **Order online** in the strip across the top of every page. Anybody can
+see what's on it and what it costs; ordering is as a character, signed in with
+GTA:World.
+
+**On the dashboard: Orders → Shop orders**, under the same permission as
+wholesale orders: **Handle orders** works an order, **Order payment links**
+makes a pay link, and **Customers and the catalogue** keeps the shop's catalogue
+and settings.
+
+- **Shop catalogue and settings:** the shop's own items, apart from the
+  wholesale catalogue, each with a price, what it's sold per, a line about it, the
+  most one order can have, and its place on the page. The settings say whether
+  the shop takes orders (closed, it still shows its items), whether people can
+  **collect at the market**, have it **delivered**, or both, the **delivery fee**,
+  a note on when and where to collect, and a few words for the top of the page.
+- **Ordering:** a card per item with how many, then collect or delivery, when
+  would suit, a phone number and anything else. A delivery needs an address and
+  carries the delivery fee as it stood. One character can have up to five orders
+  on the go. Nothing is charged on ordering.
+- **Confirming:** open the order, set it **Confirmed**, and its total (blank is
+  the shop prices, delivery included) goes on their order page with a Fleeca
+  **Pay now** link, made there and then. **Make a pay link** makes another if the
+  total changes. The order is marked **Paid** when the bank says so, and the
+  payment is never counted under Sales twice; it's its own line, **Shop orders**,
+  on the monthly report. Then **Ready**, and **Done**, or **Declined**.
+- **On the website:** customers follow each order on `/shop` (also **My shop
+  orders** in the account menu): its items and total, the note you leave them,
+  **Pay now** once it's confirmed, and **Cancel** until it's paid.
+- **In Discord:** shop orders are posted to the same orders channel as wholesale
+  ones, and kept up to date.
 
 ## Payment links
 

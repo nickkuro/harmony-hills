@@ -104,6 +104,27 @@ export function seenCharacter(guildId: string, characterId: number): SeenCharact
 
 export type PartnerKind = "partner" | "local";
 
+/**
+ * The accents a business's portal can wear, each a class in the website's
+ * stylesheet. A fixed list rather than any colour typed in, because the
+ * site's style policy drops inline styles, and so a chosen colour can only
+ * ever arrive as a class.
+ */
+export const PORTAL_ACCENTS = ["barn", "olive", "hill", "gold", "rust", "berry", "sky"] as const;
+export type PortalAccent = (typeof PORTAL_ACCENTS)[number];
+export const PORTAL_ACCENT_LABEL: Record<PortalAccent, string> = {
+  barn: "Barn orange",
+  olive: "Olive",
+  hill: "Hill green",
+  gold: "Harvest gold",
+  rust: "Rust",
+  berry: "Berry",
+  sky: "Sky blue",
+};
+export function isPortalAccent(value: string): value is PortalAccent {
+  return (PORTAL_ACCENTS as readonly string[]).includes(value);
+}
+
 export interface Partner {
   id: number;
   guildId: string;
@@ -115,6 +136,16 @@ export interface Partner {
   createdAt: number;
   /** Taken off the Partners list. Kept so their past orders still say who they were. */
   removedAt: number | null;
+  /** Their portal's welcome line, shown under their name. */
+  welcome: string | null;
+  /** Their portal's accent. */
+  accent: PortalAccent;
+  /** Their logo, from the website's photo library. */
+  logoAssetId: number | null;
+  /** Where their orders usually go, filled in on a new order. */
+  defaultDelivery: string | null;
+  /** Anything they usually say with an order, filled in likewise. */
+  defaultNotes: string | null;
 }
 
 interface PartnerDbRow {
@@ -127,6 +158,11 @@ interface PartnerDbRow {
   created_by: string;
   created_at: number;
   removed_at: number | null;
+  welcome: string | null;
+  accent: string | null;
+  logo_asset_id: number | null;
+  default_delivery: string | null;
+  default_notes: string | null;
 }
 
 function toPartner(row: PartnerDbRow): Partner {
@@ -140,6 +176,11 @@ function toPartner(row: PartnerDbRow): Partner {
     createdBy: row.created_by,
     createdAt: row.created_at,
     removedAt: row.removed_at ?? null,
+    welcome: row.welcome ?? null,
+    accent: row.accent && isPortalAccent(row.accent) ? row.accent : "barn",
+    logoAssetId: row.logo_asset_id ?? null,
+    defaultDelivery: row.default_delivery ?? null,
+    defaultNotes: row.default_notes ?? null,
   };
 }
 
@@ -197,6 +238,58 @@ export function updatePartner(
   getDatabase()
     .prepare("UPDATE partners SET name = ?, kind = ?, notes = ?, active = ? WHERE id = ?")
     .run(patch.name, patch.kind, patch.notes, patch.active ? 1 : 0, id);
+}
+
+/** A business's portal: how it looks to them. */
+export function updatePartnerPortal(
+  id: number,
+  patch: { welcome: string | null; accent: PortalAccent; logoAssetId: number | null },
+): void {
+  getDatabase()
+    .prepare("UPDATE partners SET welcome = ?, accent = ?, logo_asset_id = ? WHERE id = ?")
+    .run(patch.welcome, patch.accent, patch.logoAssetId, id);
+}
+
+/** The businesses whose portal shows this photo as their logo, by name. */
+export function partnersUsingPhoto(guildId: string, assetId: number): string[] {
+  return (
+    getDatabase()
+      .prepare("SELECT name FROM partners WHERE guild_id = ? AND logo_asset_id = ? AND removed_at IS NULL ORDER BY name")
+      .all(guildId, assetId) as { name: string }[]
+  ).map((row) => row.name);
+}
+
+/** The delivery details a business's new orders start from. */
+export function updatePartnerDefaults(id: number, patch: { defaultDelivery: string | null; defaultNotes: string | null }): void {
+  getDatabase()
+    .prepare("UPDATE partners SET default_delivery = ?, default_notes = ? WHERE id = ?")
+    .run(patch.defaultDelivery, patch.defaultNotes, id);
+}
+
+// --- A business's own prices -----------------------------------------------------
+
+/** Their own price for each item that has one, by item id. */
+export function pricesFor(partnerId: number): Map<number, number> {
+  const rows = getDatabase()
+    .prepare("SELECT item_id, price FROM partner_prices WHERE partner_id = ?")
+    .all(partnerId) as { item_id: number; price: number }[];
+  return new Map(rows.map((row) => [row.item_id, row.price]));
+}
+
+/** Replaces a business's own prices with these: an item left out goes back to the standard price. */
+export function setPricesFor(partnerId: number, prices: Map<number, number>, setBy: string): void {
+  const db = getDatabase();
+  const now = Date.now();
+  db.transaction(() => {
+    db.prepare("DELETE FROM partner_prices WHERE partner_id = ?").run(partnerId);
+    const insert = db.prepare("INSERT INTO partner_prices (partner_id, item_id, price, set_by, set_at) VALUES (?, ?, ?, ?, ?)");
+    for (const [itemId, price] of prices) insert.run(partnerId, itemId, price, setBy, now);
+  })();
+}
+
+/** What an item costs this business: their own price where they have one, or the standard price. */
+export function priceFor(item: CatalogueItem, own: Map<number, number>): number | null {
+  return own.get(item.id) ?? item.price;
 }
 
 // --- Members --------------------------------------------------------------------

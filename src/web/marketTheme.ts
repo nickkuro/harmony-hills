@@ -213,6 +213,14 @@ input[type="search"]:focus, input[type="date"]:focus, input[type="time"]:focus {
 /* The foot of the page: a dashed rule, like the bottom of a ledger. */
 .foot { border-top-style: dashed; }
 
+/* A business's portal on the Partners page: their logo beside the upload. */
+.partner-logo-row { display: flex; align-items: center; gap: 14px; }
+.partner-logo-row label { flex: 1; }
+.partner-logo { flex: none; border-radius: 999px; object-fit: cover; border: 2px solid var(--ink-line); }
+.partner-portal > summary, .partner-prices > summary, .shop-admin-item > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.partner-portal[open] > summary, .partner-prices[open] > summary { margin-bottom: 10px; }
+.partner-prices input[type="text"] { max-width: 140px; }
+
 @media (max-width: 760px) {
   main { padding-top: 40px; }
   h1 { font-size: 25px; }

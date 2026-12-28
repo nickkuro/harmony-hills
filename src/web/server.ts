@@ -6,6 +6,9 @@ import * as changelogOps from "../ops/changelog.js";
 import * as partnerOps from "../ops/partners.js";
 import * as partnerStore from "../db/partnerStore.js";
 import { CataloguePage, OrderDetail, OrdersPage, PartnersPage } from "./routes/orders.js";
+import { ShopCataloguePage, ShopOrderDetail, ShopOrdersPage } from "./routes/shop.js";
+import * as shopStore from "../db/shopStore.js";
+import * as shopOps from "../ops/shop.js";
 import * as changelogStore from "../db/changelogStore.js";
 import { seedReleases } from "../changelog.js";
 import { ChangelogPage } from "./routes/changelog.js";
@@ -585,6 +588,7 @@ export function createWebServer(
         ? store.getPendingLeaveRequests(web.guildId).length
         : 0,
       orders: viewer.can("orders") ? partnerStore.countOpenOrders(web.guildId) : 0,
+      shop: viewer.can("orders") ? shopStore.countNewShopOrders(web.guildId) : 0,
       registrations: viewer.can("events") ? registrationStore.countWaitingApproval(web.guildId) : 0,
       reimbursements:
         viewer.can("treasury.manage") || viewer.can("treasury.pay") ? reimbursementStore.countOpen(web.guildId) : 0,
@@ -8461,6 +8465,14 @@ export function createWebServer(
           partners: list,
           members: new Map(list.map((partner) => [partner.id, partnerStore.membersOf(partner.id)])),
           seen: partnerStore.seenCharacters(web.guildId),
+          items: partnerStore.listItems(web.guildId),
+          prices: new Map(list.map((partner) => [partner.id, partnerStore.pricesFor(partner.id)])),
+          logos: new Map(
+            list.flatMap((partner) => {
+              const asset = partner.logoAssetId !== null ? siteStore.getSiteAsset(partner.logoAssetId) : null;
+              return asset && asset.guildId === web.guildId ? [[partner.id, siteStore.assetSrc(asset)] as [number, string]] : [];
+            }),
+          ),
           csrf: c.get("viewer").session.csrfToken,
         }),
       ),
@@ -8554,6 +8566,38 @@ export function createWebServer(
     },
   );
 
+  ordersPost(
+    "/orders/partners/:id{[0-9]+}/portal",
+    (c) => `/orders/partners#partner-${c.req.param("id")}`,
+    async (c, viewer, body) => {
+      const file = body.logo;
+      const logo =
+        file instanceof File && file.size > 0 ? { bytes: Buffer.from(await file.arrayBuffer()), name: file.name } : null;
+      return partnerOps.savePartnerPortal(client, viewer.member.id, web.guildId, {
+        id: Number(c.req.param("id")),
+        welcome: typeof body.welcome === "string" ? body.welcome : "",
+        accent: field(body, "accent"),
+        logo,
+        removeLogo: field(body, "remove_logo") === "1",
+        defaultDelivery: field(body, "default_delivery"),
+        defaultNotes: typeof body.default_notes === "string" ? body.default_notes : "",
+      });
+    },
+  );
+
+  ordersPost(
+    "/orders/partners/:id{[0-9]+}/prices",
+    (c) => `/orders/partners#partner-${c.req.param("id")}`,
+    (c, viewer, body) => {
+      const typed = new Map<number, string>();
+      for (const [key, value] of Object.entries(body)) {
+        const match = /^price_(\d+)$/.exec(key);
+        if (match && typeof value === "string") typed.set(Number(match[1]), value);
+      }
+      return partnerOps.savePartnerPrices(client, viewer.member.id, web.guildId, Number(c.req.param("id")), typed);
+    },
+  );
+
   ordersPost("/orders/partners/remove-member", () => "/orders/partners", (_c, viewer, body) =>
     partnerOps.removePartnerMember(client, viewer.member.id, web.guildId, Number(field(body, "character"))),
   );
@@ -8580,6 +8624,139 @@ export function createWebServer(
       minQty: field(body, "min_qty"),
       active: field(body, "active") === "1",
     }),
+  );
+
+  // --- The shop: the public's orders --------------------------------------
+  // Under the same permissions as wholesale orders: Handle works an order,
+  // Payments makes a pay link, Setup keeps the catalogue and settings.
+
+  const shopPost = (
+    path: string,
+    access: "orders.handle" | "orders.payments" | "orders.setup",
+    back: (c: Context) => string,
+    run: (
+      c: Context,
+      viewer: Viewer,
+      body: Record<string, string | File>,
+    ) => Promise<{ ok: true; notes: string[] } | { ok: false; reason: string }> | { ok: true; notes: string[] } | { ok: false; reason: string },
+  ) =>
+    app.post(path, gate(access), async (c) => {
+      const viewer = c.get("viewer");
+      const body = await c.req.parseBody();
+      const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+      if (failure) {
+        c.status(403);
+        return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: back(c) }));
+      }
+      const result = await run(c, viewer, body);
+      setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+      return c.redirect(back(c));
+    });
+
+  app.get("/shop-orders", gate("orders"), (c) => {
+    const open = shopStore.listShopOrders(web.guildId, { open: true });
+    const closed = shopStore.listShopOrders(web.guildId, { open: false }, 50);
+    const paid = new Set([...open, ...closed].filter((order) => shopStore.shopPaidAt(order.id) !== null).map((order) => order.id));
+    return shell(
+      c,
+      "Shop orders",
+      ShopOrdersPage({
+        open,
+        closed,
+        paid,
+        settings: shopStore.getShopSettings(web.guildId),
+        channelSet: Boolean(store.getConfig(web.guildId).ordersChannelId),
+      }),
+    );
+  });
+
+  app.get("/shop-orders/catalogue", gate("orders"), (c) => {
+    const viewer = c.get("viewer");
+    return shell(
+      c,
+      "Shop catalogue",
+      ShopCataloguePage({
+        items: shopStore.listShopItems(web.guildId),
+        settings: shopStore.getShopSettings(web.guildId),
+        canSetUp: viewer.can("orders.setup"),
+        csrf: viewer.session.csrfToken,
+      }),
+    );
+  });
+
+  app.get("/shop-orders/:id{[0-9]+}", gate("orders"), async (c) => {
+    const order = shopStore.getShopOrder(Number(c.req.param("id")));
+    if (!order || order.guildId !== web.guildId) {
+      c.status(404);
+      return shell(c, "Not found", NotFound({}));
+    }
+    const viewer = c.get("viewer");
+    const names = order.handledBy ? await memberNames([order.handledBy]) : new Map<string, string>();
+    return shell(
+      c,
+      `Shop order #${order.id}`,
+      ShopOrderDetail({
+        order,
+        handledBy: order.handledBy ? (names.get(order.handledBy) ?? null) : null,
+        payments: shopStore.shopPaymentsFor(order.id),
+        paidAt: shopStore.shopPaidAt(order.id),
+        charge: shopOps.chargeFor(order),
+        fleeca: isFleecaConfigured(),
+        canHandle: viewer.can("orders.handle"),
+        canPay: viewer.can("orders.payments"),
+        csrf: viewer.session.csrfToken,
+      }),
+    );
+  });
+
+  shopPost("/shop-orders/:id{[0-9]+}", "orders.handle", (c) => `/shop-orders/${c.req.param("id")}`, (c, viewer, body) => {
+    const status = field(body, "status");
+    if (!shopStore.isShopStatus(status)) return { ok: false, reason: "Unknown status." };
+    return shopOps.updateOrder(client, viewer.member.id, web.guildId, Number(c.req.param("id")), {
+      status,
+      total: field(body, "total"),
+      staffNote: typeof body.note === "string" ? body.note : "",
+    });
+  });
+
+  shopPost("/shop-orders/:id{[0-9]+}/payment-link", "orders.payments", (c) => `/shop-orders/${c.req.param("id")}`, (c, viewer) =>
+    shopOps.makePaymentLink(client, viewer.member.id, web.guildId, Number(c.req.param("id"))),
+  );
+
+  shopPost("/shop-orders/settings", "orders.setup", () => "/shop-orders/catalogue", (_c, viewer, body) =>
+    shopOps.saveSettings(client, viewer.member.id, web.guildId, {
+      open: field(body, "open") === "1",
+      collectOpen: field(body, "collect_open") === "1",
+      deliveryOpen: field(body, "delivery_open") === "1",
+      deliveryFee: field(body, "delivery_fee"),
+      intro: typeof body.intro === "string" ? body.intro : "",
+      collectNote: field(body, "collect_note"),
+    }),
+  );
+
+  const shopItemFields = (body: Record<string, string | File>) => ({
+    name: field(body, "name"),
+    description: field(body, "description"),
+    unit: field(body, "unit"),
+    price: field(body, "price"),
+    maxQty: field(body, "max_qty"),
+    sortOrder: field(body, "sort_order"),
+  });
+
+  shopPost("/shop-orders/catalogue/new", "orders.setup", () => "/shop-orders/catalogue", (_c, viewer, body) =>
+    shopOps.saveItem(client, viewer.member.id, web.guildId, shopItemFields(body)),
+  );
+
+  shopPost(
+    "/shop-orders/catalogue/:id{[0-9]+}",
+    "orders.setup",
+    (c) => `/shop-orders/catalogue#item-${c.req.param("id")}`,
+    (c, viewer, body) =>
+      shopOps.saveItem(client, viewer.member.id, web.guildId, {
+        ...shopItemFields(body),
+        id: Number(c.req.param("id")),
+        active: field(body, "active") === "1",
+      }),
   );
 
   // --- Changelog ------------------------------------------------------------

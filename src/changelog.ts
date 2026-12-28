@@ -33,6 +33,22 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-28-order-portals",
+    at: "2026-12-28T18:00:00Z",
+    title: "Order online, and every business its own portal",
+    body: [
+      "**The shop**",
+      "- Anybody can order from the market on the website: **Order online**, at the top of every page. Collect at the stalls or have it delivered.",
+      "- Staff confirm each order on **Orders → Shop orders**, which sends the customer a pay link for the total. It's marked paid when the bank says so.",
+      "- The shop has its own catalogue and settings, apart from wholesale: what's on it, delivery and its fee, and when to collect.",
+      "",
+      "**Wholesale portal**",
+      "- Each business gets its own portal: its logo, a welcome line and an accent colour, set under **Their portal** on the business.",
+      "- Their own prices for any item, under **Their prices**.",
+      "- Their usual delivery details are filled in on every order, and **Order this again** refills any past order.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-28-market-update",
     at: "2026-12-28T12:00:00Z",
     title: "Paid farm jobs, contests, refunds and a monthly report",

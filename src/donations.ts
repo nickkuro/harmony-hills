@@ -1,4 +1,6 @@
 import { settleOrderPayments } from "./ops/partners.js";
+import { settleShopPayments } from "./ops/shop.js";
+import { anyUnpaidShopLinks, shopPaymentsWithIds } from "./db/shopStore.js";
 import { anyUnpaidLinks, orderPaymentsWithIds } from "./db/partnerStore.js";
 import { settlePayLinkPayments } from "./ops/payLinks.js";
 import { anyRecentUnpaid } from "./db/payLinkStore.js";
@@ -116,6 +118,7 @@ export async function sweepDonations(client: Client): Promise<void> {
   if (
     watching.length === 0 &&
     !anyUnpaidLinks() &&
+    !anyUnpaidShopLinks() &&
     !anyRecentUnpaid() &&
     !anyRecentUnpaidEntries() &&
     !anyRecentUnpaidVoteLinks()
@@ -135,6 +138,11 @@ export async function sweepDonations(client: Client): Promise<void> {
     console.error("[donations] couldn't settle partner orders", error);
     return new Set(orderPaymentsWithIds(result.data.map((payment) => payment.paymentId)).keys());
   });
+  // Shop orders, likewise: settled here, and left off the list below.
+  const shopPayments = await settleShopPayments(client, result.data).catch((error: unknown) => {
+    console.error("[sales] couldn't settle shop orders", error);
+    return new Set(shopPaymentsWithIds(result.data.map((payment) => payment.paymentId)).keys());
+  });
   // Tickets and entry sold through a pay link, likewise, unless the link was
   // made to count as a donation.
   const sales = settlePayLinkPayments(client, result.data);
@@ -152,7 +160,14 @@ export async function sweepDonations(client: Client): Promise<void> {
     let backfilled = 0;
 
     for (const payment of result.data) {
-      if (orderPayments.has(payment.paymentId) || sales.has(payment.paymentId) || entries.has(payment.paymentId)) continue;
+      if (
+        orderPayments.has(payment.paymentId) ||
+        shopPayments.has(payment.paymentId) ||
+        sales.has(payment.paymentId) ||
+        entries.has(payment.paymentId)
+      ) {
+        continue;
+      }
       const flagged =
         isRealSuccess(payment.status, payment.mode) &&
         payment.amount >= config.donationThreshold;

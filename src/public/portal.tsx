@@ -4,7 +4,8 @@ import { At } from "./times.js";
 import { formatMoney } from "../treasury.js";
 import * as partners from "../db/partnerStore.js";
 import { ORDER_STATUS_META, estimateOf, type Partner } from "../db/partnerStore.js";
-import { cancelOrder, placeOrder } from "../ops/partners.js";
+import { againFrom, cancelOrder, placeOrder } from "../ops/partners.js";
+import { assetSrc, getSiteAsset } from "../db/siteStore.js";
 import { checkPublicCsrf, characterName, type Visitor } from "./session.js";
 import { needCharacter } from "./account.js";
 import type { GtawCharacterRef } from "../types.js";
@@ -16,6 +17,11 @@ import type { SiteDeps, SiteKit } from "./site.js";
  *
  * Signed in with GTA:World, as a character staff have made a partner on the
  * dashboard. Everybody else is told what it's for and how to ask.
+ *
+ * Each business's portal is its own: their logo, welcome line and accent at
+ * the top, their own prices where staff have set them, their usual delivery
+ * details filled in, and any past order one press from being ordered again.
+ * Somebody who only wants to buy for themselves is pointed at the shop.
  */
 
 interface Typed {
@@ -23,9 +29,17 @@ interface Typed {
   neededBy: string;
   delivery: string;
   notes: string;
+  remember: boolean;
 }
 
-const EMPTY: Typed = { quantities: new Map(), neededBy: "", delivery: "", notes: "" };
+/** A fresh form for a business: their usual details filled in. */
+const freshFor = (partner: Partner | null): Typed => ({
+  quantities: new Map(),
+  neededBy: "",
+  delivery: partner?.defaultDelivery ?? "",
+  notes: partner?.defaultNotes ?? "",
+  remember: false,
+});
 
 export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void {
   const { web, client } = deps;
@@ -34,8 +48,9 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
   const page = (
     c: Context,
     visitor: Visitor & { character: GtawCharacterRef },
-    typed: Typed,
+    typed: Typed | null,
     error: string | null,
+    notice: string | null = null,
   ) => {
     const name = characterName(visitor.character);
     const member = partners.membershipOf(guildId, visitor.character.id);
@@ -53,7 +68,8 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
               isn't set up for it yet.
             </p>
             <p class="muted">
-              If you'd like to order from us in bulk, get in touch and we'll set you up.
+              If you'd like to order from us in bulk for a business, get in touch and we'll set you up. Buying for
+              yourself? <a href="/shop">Order from the shop</a>.
               {visitor.session.characters.length > 1 ? (
                 <>
                   {" "}
@@ -68,25 +84,49 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
     }
 
     const items = partners.listItems(guildId, true);
+    const own = partners.pricesFor(partner.id);
     const orders = partners.listOrders(guildId, { partnerId: partner.id }, 50);
+    const logo = partner.logoAssetId !== null ? getSiteAsset(partner.logoAssetId) : null;
     return kit.frame(
       c,
-      { title: "Wholesale orders", path: "/portal", noindex: true },
+      { title: `${partner.name} — Wholesale orders`, path: "/portal", noindex: true },
       <section class="wrap page-head narrow">
-        <p class="eyebrow">
-          {name} · {partner.name}
-        </p>
-        <h1>Wholesale orders</h1>
-        <p class="lead muted">
-          Order for {partner.name} in bulk. We'll confirm, price and arrange it with you, and you can follow it
-          here.
-        </p>
+        {/* The business's own banner: their logo, name and welcome, in their accent. */}
+        <div class={`portal-brand accent-${partner.accent}`}>
+          {logo && logo.guildId === guildId ? (
+            <img class="portal-logo" src={assetSrc(logo)} alt={`${partner.name} logo`} width={88} height={88} />
+          ) : (
+            <span class="portal-logo initials" aria-hidden="true">
+              {partner.name
+                .split(/\s+/)
+                .map((part) => part[0] ?? "")
+                .join("")
+                .slice(0, 2)
+                .toUpperCase()}
+            </span>
+          )}
+          <div>
+            <p class="portal-kicker">Wholesale orders · ordering as {name}</p>
+            <h1>{partner.name}</h1>
+            <p class="portal-welcome">
+              {partner.welcome ?? `Order for ${partner.name} in bulk. We'll confirm, price and arrange it with you, and you can follow it here.`}
+            </p>
+          </div>
+        </div>
+        {own.size > 0 ? (
+          <p class="muted small portal-prices-note">Prices below are {partner.name}'s own.</p>
+        ) : null}
+        {notice ? (
+          <div class="callout ok" role="status">
+            <p>{notice}</p>
+          </div>
+        ) : null}
         {error ? (
           <div class="callout" role="alert">
             <p>{error}</p>
           </div>
         ) : null}
-        <OrderForm partner={partner} items={items} typed={typed} csrf={visitor.session.csrfToken} />
+        <OrderForm partner={partner} items={items} own={own} typed={typed ?? freshFor(partner)} csrf={visitor.session.csrfToken} />
         <h2 class="portal-h2">Orders</h2>
         {orders.length === 0 ? (
           <div class="card empty">Nothing ordered yet.</div>
@@ -154,14 +194,21 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
                     <span class="muted small">Through Fleeca. It shows as paid here once it clears.</span>
                   </div>
                 ) : null}
-                {order.status === "submitted" ? (
-                  <form method="post" action={`/portal/orders/${order.id}/cancel`} class="actions">
-                    <input type="hidden" name="_csrf" value={visitor.session.csrfToken} />
-                    <button class="btn ghost small" type="submit">
-                      Cancel this order
-                    </button>
-                  </form>
-                ) : null}
+                <div class="actions start">
+                  {order.lines.some((line) => line.itemId !== null) ? (
+                    <a class="btn ghost small" href={`/portal?again=${order.id}#order-form`}>
+                      Order this again
+                    </a>
+                  ) : null}
+                  {order.status === "submitted" ? (
+                    <form method="post" action={`/portal/orders/${order.id}/cancel`} class="inline">
+                      <input type="hidden" name="_csrf" value={visitor.session.csrfToken} />
+                      <button class="btn ghost small" type="submit">
+                        Cancel this order
+                      </button>
+                    </form>
+                  ) : null}
+                </div>
               </div>
             );
           })
@@ -173,7 +220,19 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
   app.get("/portal", async (c) => {
     const visitor = needCharacter(c, deps, "/portal");
     if (visitor instanceof Response) return visitor;
-    return page(c, visitor, EMPTY, null);
+    // "Order this again": the old order's items, how many and where to, on a
+    // fresh form to check and send. Nothing is ordered until they press the button.
+    const again = Number(c.req.query("again"));
+    if (Number.isInteger(again) && again > 0) {
+      const from = againFrom(guildId, visitor.character.id, again);
+      if (from) {
+        const notice =
+          `Order #${again} is filled in below. Check it, change anything, and place it.` +
+          (from.dropped.length > 0 ? ` Not available any more, so left out: ${from.dropped.join(", ")}.` : "");
+        return page(c, visitor, { ...from, remember: false }, null, notice);
+      }
+    }
+    return page(c, visitor, null, null);
   });
 
   app.post("/portal/orders", async (c) => {
@@ -196,6 +255,7 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
       neededBy: field(body, "needed_by"),
       delivery: field(body, "delivery"),
       notes: typeof body.notes === "string" ? body.notes : "",
+      remember: field(body, "remember") === "1",
     };
 
     const result = await placeOrder(
@@ -228,11 +288,13 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
 const OrderForm = ({
   partner,
   items,
+  own,
   typed,
   csrf,
 }: {
   partner: Partner;
   items: partners.CatalogueItem[];
+  own: Map<number, number>;
   typed: Typed;
   csrf: string;
 }) => {
@@ -251,7 +313,7 @@ const OrderForm = ({
     );
   }
   return (
-    <form method="post" action="/portal/orders" class="form-layout single">
+    <form method="post" action="/portal/orders" class="form-layout single" id="order-form">
       <input type="hidden" name="_csrf" value={csrf} />
       <fieldset>
         <legend>What you'd like</legend>
@@ -275,7 +337,19 @@ const OrderForm = ({
                     {item.minQty > 1 ? ` · at least ${item.minQty}` : ""}
                   </span>
                 </td>
-                <td>{item.price !== null ? formatMoney(item.price) : <span class="muted">Quoted</span>}</td>
+                <td>
+                  {(() => {
+                    const price = partners.priceFor(item, own);
+                    if (price === null) return <span class="muted">Quoted</span>;
+                    return own.has(item.id) && item.price !== null && item.price !== price ? (
+                      <>
+                        <strong>{formatMoney(price)}</strong> <s class="muted small">{formatMoney(item.price)}</s>
+                      </>
+                    ) : (
+                      formatMoney(price)
+                    );
+                  })()}
+                </td>
                 <td>
                   <input
                     id={`qty-${item.id}`}
@@ -309,6 +383,12 @@ const OrderForm = ({
             <textarea id="notes" name="notes" rows={3} maxlength={1000}>
               {typed.notes}
             </textarea>
+          </div>
+          <div class="field wide">
+            <label class="reg-tick">
+              <input type="checkbox" name="remember" value="1" checked={typed.remember ? true : undefined} /> Remember
+              these delivery details for {partner.name}'s next order
+            </label>
           </div>
         </div>
       </fieldset>

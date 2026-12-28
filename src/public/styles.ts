@@ -369,12 +369,12 @@ a.card:hover, .news-card:hover { text-decoration: none; transform: translate(-2p
 .tag { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border: 1.5px solid var(--line); background: var(--panel-2); color: var(--text); }
 .tag.ok { color: var(--ok-text); background: var(--ok-bg); border-color: var(--ok-border); }
 .tag.warn { color: var(--warn-text); background: var(--warn-bg); border-color: var(--warn-border); }
-.pos .pay, .facts-list > div:first-child b {
+.pos .pay, .shop-item .pay, .facts-list > div:first-child b {
   position: relative; display: inline-block; align-self: flex-start;
   padding: 5px 14px 5px 24px; white-space: nowrap; font-family: var(--serif); font-size: 20px; font-weight: 700; color: var(--brand-hill-deep);
   background: #f6d9a8; clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
 }
-.pos .pay::before, .facts-list > div:first-child b::before { content: ""; position: absolute; left: 10px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 999px; background: var(--panel); }
+.pos .pay::before, .shop-item .pay::before, .facts-list > div:first-child b::before { content: ""; position: absolute; left: 10px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 999px; background: var(--panel); }
 .pos .foot { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-top: 14px; border-top: 2px dotted var(--line); }
 .filters { display: flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
 .filters a { padding: 6px 14px; border-radius: var(--radius-sm); border: 2px solid var(--line); color: var(--text); font-size: 14px; font-weight: 600; background: var(--panel); }
@@ -519,11 +519,11 @@ form.inline { display: inline; margin: 0; }
 .field { min-width: 0; }
 .field.wide { grid-column: 1 / -1; }
 main label { display: block; font-size: 14px; font-weight: 600; color: var(--heading); margin: 16px 0 0; }
-main input[type="text"], main textarea, main select {
+main input[type="text"], main input[type="number"], main textarea, main select {
   display: block; width: 100%; margin-top: 6px; padding: 11px 13px; font: inherit; font-weight: 400; color: var(--text);
   background: var(--bg); border: 2px solid var(--line); border-radius: var(--radius-sm);
 }
-main input[type="text"]:focus, main textarea:focus, main select:focus { outline: none; border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent-tint); }
+main input[type="text"]:focus, main input[type="number"]:focus, main textarea:focus, main select:focus { outline: none; border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent-tint); }
 main textarea { resize: vertical; }
 main input[readonly] { background: var(--panel-2); color: var(--heading); font-weight: 600; }
 main input.err, main textarea.err, main select.err { border-color: var(--bad-text); }
@@ -579,6 +579,58 @@ main input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .event-interest { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 /* ---------------------------------------------------------------------------
+ * Ordering: a business's own portal, and the shop
+ * ------------------------------------------------------------------------ */
+.topbar-right { display: flex; align-items: center; gap: 18px; flex-shrink: 0; }
+.topbar .order-online { color: #fcf0dc; font-weight: 700; letter-spacing: .02em; padding: 3px 12px; border-radius: 999px; background: var(--brand-barn); }
+.topbar .order-online:hover, .topbar .order-online[aria-current] { background: #b34505; text-decoration: none; }
+
+/* A business's banner: their logo, name and welcome, on their own accent. */
+.portal-brand {
+  --portal-accent: var(--brand-barn); --portal-ink: #fffaf2;
+  display: flex; align-items: center; gap: 22px; margin: 0 0 22px; padding: 24px 26px;
+  border-radius: var(--radius); border: 2px solid var(--ink-line); box-shadow: 6px 6px 0 var(--ink-shadow);
+  background: radial-gradient(420px 160px at 90% 0%, rgba(255,255,255,.14), transparent 70%), var(--portal-accent);
+  color: var(--portal-ink);
+}
+.portal-brand.accent-olive { --portal-accent: #6b7447; }
+.portal-brand.accent-hill { --portal-accent: #3f4433; }
+.portal-brand.accent-gold { --portal-accent: #e5ad45; --portal-ink: #2b2f20; }
+.portal-brand.accent-rust { --portal-accent: #9c3b25; }
+.portal-brand.accent-berry { --portal-accent: #8e2f5a; }
+.portal-brand.accent-sky { --portal-accent: #2f6f9f; }
+.portal-brand h1 { color: var(--portal-ink); margin: 0 0 6px; font-size: clamp(30px, 4.6vw, 46px); }
+.portal-brand h1::after { display: none; }
+.portal-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; opacity: .85; }
+.portal-welcome { margin: 0; max-width: 60ch; font-size: 17px; opacity: .95; white-space: pre-line; }
+.portal-logo { flex: none; width: 88px; height: 88px; border-radius: 999px; object-fit: cover; background: #fffaf1; border: 3px solid var(--portal-ink); }
+.portal-logo.initials { display: grid; place-items: center; font-family: var(--serif); font-size: 32px; font-weight: 700; color: var(--portal-accent); }
+.portal-prices-note { margin: -8px 0 16px; }
+
+/* The shop: a card per item, then how it reaches them. */
+.shop-band { padding-top: 24px; }
+.shop-bulk { margin-top: 10px; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px; }
+.shop-item { display: flex; flex-direction: column; gap: 8px; padding: 22px; }
+.shop-item h3 { margin: 0; font-family: var(--serif); font-size: 22px; }
+.shop-item h3 label { color: inherit; font: inherit; margin: 0; }
+.shop-item p { margin: 0; }
+.shop-item-foot { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 6px; }
+main label.shop-qty { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 0; padding-top: 12px; border-top: 2px dotted var(--line); }
+main label.shop-qty input { width: 96px; margin: 0; padding: 8px 10px; text-align: center; font-weight: 700; }
+.shop-item .pay { align-self: auto; }
+.shop-details { margin-top: 30px; }
+.shop-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 8px 0 6px; }
+main label.shop-way { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 14px 16px; border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); cursor: pointer; color: var(--text); }
+main label.shop-way:has(input:checked) { border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent); }
+.shop-way input { margin-top: 4px; accent-color: var(--accent); }
+.shop-way span { display: flex; flex-direction: column; gap: 2px; }
+.shop-way strong { color: var(--heading); font-size: 16px; }
+.shop-signin { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-top: 26px; }
+.shop-signin p { margin: 0; }
+.shop-orders { padding-bottom: 20px; }
+
+/* ---------------------------------------------------------------------------
  * Narrower screens
  * ------------------------------------------------------------------------ */
 @media (max-width: 1080px) {
@@ -600,6 +652,8 @@ main input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .wrap { padding: 0 18px; }
   .page-head { padding: 44px 18px 4px; }
   .topbar .call { display: none; }
+  .portal-brand { flex-direction: column; align-items: flex-start; padding: 20px; }
+  .portal-logo { width: 68px; height: 68px; }
   .site-head .wrap { gap: 12px; min-height: 66px; }
   .brand { font-size: 18px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .brand img { width: 40px; height: 40px; }

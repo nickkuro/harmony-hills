@@ -14,7 +14,7 @@ import { csvCell } from "./registrationExport.js";
  * through none of ours is a direct payment.
  */
 
-export type InSource = "donation" | "paylink-gift" | "paylink-sale" | "entry" | "vote" | "sponsor" | "order";
+export type InSource = "donation" | "paylink-gift" | "paylink-sale" | "entry" | "vote" | "sponsor" | "order" | "shop";
 
 export const IN_SOURCE_LABEL: Record<InSource, string> = {
   donation: "Direct payments",
@@ -24,6 +24,7 @@ export const IN_SOURCE_LABEL: Record<InSource, string> = {
   vote: "Votes",
   sponsor: "Sponsors",
   order: "Wholesale orders",
+  shop: "Shop orders",
 };
 
 /** Which of these were gifts rather than sales, for the "given" figure. */
@@ -90,6 +91,7 @@ interface InRow {
   is_vote: number | null;
   is_sponsor: number | null;
   is_order: number | null;
+  is_shop: number | null;
 }
 
 /** Every payment into the account in a window, each put down to what it paid for. */
@@ -101,7 +103,8 @@ export function moneyIn(guildId: string, start: number, end: number): InLine[] {
               (SELECT 1 FROM registration_payments r WHERE r.payment_id = d.payment_id) AS is_entry,
               (SELECT 1 FROM registration_vote_payments v WHERE v.payment_id = d.payment_id) AS is_vote,
               (SELECT 1 FROM sponsor_payments s WHERE s.payment_id = d.payment_id) AS is_sponsor,
-              (SELECT 1 FROM partner_order_payments o WHERE o.payment_id = d.payment_id) AS is_order
+              (SELECT 1 FROM partner_order_payments o WHERE o.payment_id = d.payment_id) AS is_order,
+              (SELECT 1 FROM shop_order_payments sp WHERE sp.payment_id = d.payment_id) AS is_shop
          FROM donations d
          LEFT JOIN pay_link_payments pl ON pl.payment_id = d.payment_id
         WHERE d.guild_id = ? AND d.status = 'payment_successful' AND d.mode = 'live' AND d.refunded_at IS NULL
@@ -124,7 +127,9 @@ export function moneyIn(guildId: string, start: number, end: number): InLine[] {
               ? "sponsor"
               : row.is_order
                 ? "order"
-                : "donation",
+                : row.is_shop
+                  ? "shop"
+                  : "donation",
     payer: row.payer_name,
     description: row.description,
     amount: row.amount,

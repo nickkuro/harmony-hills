@@ -340,6 +340,13 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: "guild_config", column: "orders_channel_id", definition: "TEXT" },
   { table: "guild_config", column: "pantry_channel_id", definition: "TEXT" },
   { table: "partners", column: "removed_at", definition: "INTEGER" },
+  // A business's own portal: its logo, a welcome line and an accent, and the
+  // delivery details its orders start from.
+  { table: "partners", column: "welcome", definition: "TEXT" },
+  { table: "partners", column: "accent", definition: "TEXT" },
+  { table: "partners", column: "logo_asset_id", definition: "INTEGER" },
+  { table: "partners", column: "default_delivery", definition: "TEXT" },
+  { table: "partners", column: "default_notes", definition: "TEXT" },
   // Where an accepted pantry partner is, and when, for the website's Pantry
   // providers page. Staff fill these in; the form doesn't ask.
   { table: "pantry_interests", column: "listing_address", definition: "TEXT" },
@@ -1839,6 +1846,93 @@ function migrate(database: DB): void {
       unit       TEXT    NOT NULL,
       quantity   INTEGER NOT NULL,
       price_each INTEGER
+    );
+
+    -- A business's own price for a catalogue item, where it isn't the standard one.
+    CREATE TABLE IF NOT EXISTS partner_prices (
+      partner_id INTEGER NOT NULL REFERENCES partners (id) ON DELETE CASCADE,
+      item_id    INTEGER NOT NULL REFERENCES catalogue_items (id) ON DELETE CASCADE,
+      price      INTEGER NOT NULL,
+      set_by     TEXT    NOT NULL,
+      set_at     INTEGER NOT NULL,
+      PRIMARY KEY (partner_id, item_id)
+    );
+
+    -- The shop: what anybody signed in can order from the website, apart
+    -- from the wholesale catalogue.
+    CREATE TABLE IF NOT EXISTS shop_items (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id    TEXT    NOT NULL,
+      name        TEXT    NOT NULL,
+      description TEXT,
+      unit        TEXT    NOT NULL DEFAULT 'each',
+      price       INTEGER NOT NULL,
+      max_qty     INTEGER NOT NULL DEFAULT 50,
+      active      INTEGER NOT NULL DEFAULT 1,
+      sort_order  INTEGER NOT NULL DEFAULT 0,
+      created_at  INTEGER NOT NULL
+    );
+
+    -- One row a server: whether the shop takes orders, and how.
+    CREATE TABLE IF NOT EXISTS shop_settings (
+      guild_id      TEXT    PRIMARY KEY,
+      open          INTEGER NOT NULL DEFAULT 1,
+      collect_open  INTEGER NOT NULL DEFAULT 1,
+      delivery_open INTEGER NOT NULL DEFAULT 1,
+      delivery_fee  INTEGER NOT NULL DEFAULT 0,
+      intro         TEXT,
+      collect_note  TEXT,
+      updated_by    TEXT,
+      updated_at    INTEGER
+    );
+
+    -- An order from the shop. "fulfilment" is collect or delivery; "total" is
+    -- what staff confirmed, delivery included.
+    CREATE TABLE IF NOT EXISTS shop_orders (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id       TEXT    NOT NULL,
+      gtaw_id        INTEGER NOT NULL,
+      character_id   INTEGER NOT NULL,
+      character_name TEXT    NOT NULL,
+      status         TEXT    NOT NULL DEFAULT 'submitted',
+      fulfilment     TEXT    NOT NULL DEFAULT 'collect',
+      when_text      TEXT,
+      address        TEXT,
+      phone          TEXT,
+      notes          TEXT,
+      delivery_fee   INTEGER NOT NULL DEFAULT 0,
+      total          INTEGER,
+      staff_note     TEXT,
+      handled_by     TEXT,
+      channel_id     TEXT,
+      message_id     TEXT,
+      created_at     INTEGER NOT NULL,
+      updated_at     INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_shop_orders_guild ON shop_orders (guild_id, status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_shop_orders_character ON shop_orders (guild_id, character_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS shop_order_lines (
+      order_id   INTEGER NOT NULL REFERENCES shop_orders (id) ON DELETE CASCADE,
+      item_id    INTEGER,
+      name       TEXT    NOT NULL,
+      unit       TEXT    NOT NULL,
+      quantity   INTEGER NOT NULL,
+      price_each INTEGER NOT NULL
+    );
+
+    -- Payment links made for a shop order. Every one is kept, as for
+    -- wholesale orders: an old link paid late still settles it.
+    CREATE TABLE IF NOT EXISTS shop_order_payments (
+      payment_id TEXT    PRIMARY KEY,
+      order_id   INTEGER NOT NULL REFERENCES shop_orders (id) ON DELETE CASCADE,
+      guild_id   TEXT    NOT NULL,
+      link       TEXT    NOT NULL,
+      amount     INTEGER NOT NULL,
+      made_by    TEXT    NOT NULL,
+      created_at INTEGER NOT NULL,
+      paid_at    INTEGER
     );
 
     -- The character each GTA:World account last chose on the website, so a

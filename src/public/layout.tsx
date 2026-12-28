@@ -130,11 +130,16 @@ export const SiteLayout: FC<
               <span class="dot" aria-hidden="true" />
               {tagline}
             </p>
-            {hotline?.trim() ? (
-              <span class="call">
-                Call ahead <strong>{hotline.trim()}</strong>
-              </span>
-            ) : null}
+            <span class="topbar-right">
+              {hotline?.trim() ? (
+                <span class="call">
+                  Call ahead <strong>{hotline.trim()}</strong>
+                </span>
+              ) : null}
+              <a class="order-online" href="/shop" aria-current={path === "/shop" ? "page" : undefined}>
+                Order online →
+              </a>
+            </span>
           </div>
         </div>
         <header class="site-head">
@@ -173,6 +178,7 @@ export const SiteLayout: FC<
                 {links.map((page) => (
                   <a href={`/${page.slug}`}>{page.title}</a>
                 ))}
+                <a href="/shop">Order online</a>
                 {user ? <a href="/my-applications">My applications</a> : null}
                 {user?.partner ? <a href="/portal">Wholesale orders</a> : null}
                 {user?.mail != null ? <a href="/site/mail">{user.mail > 0 ? `Mail (${user.mail})` : "Mail"}</a> : null}
@@ -199,6 +205,7 @@ export const SiteLayout: FC<
                   <nav aria-label="Your account">
                     <p class="acct-head">Your account</p>
                     <a href="/my-applications">My applications</a>
+                    <a href="/shop">My shop orders</a>
                     {user.partner ? <a href="/portal">Wholesale orders</a> : null}
                     {user.mail != null ? <a href="/site/mail">{user.mail > 0 ? `Mail (${user.mail})` : "Mail"}</a> : null}
                     <a href="/characters">Switch character</a>
@@ -337,6 +344,8 @@ export const SiteLayout: FC<
               </div>
               <div>
                 <h4>Get involved</h4>
+                <a href="/shop">Order online</a>
+                <a href="/portal">Wholesale orders</a>
                 <a href="/positions">Open positions</a>
                 <a href="/whats-on">What's on</a>
                 <a href="/visit">Visit us</a>

@@ -4,6 +4,7 @@ import type { Client } from "discord.js";
 import * as store from "../db/store.js";
 import * as site from "../db/siteStore.js";
 import { positionsUsingPhoto } from "../db/positionProfileStore.js";
+import { partnersUsingPhoto } from "../db/partnerStore.js";
 import { logAction } from "../audit.js";
 import { mayEditSite } from "../permissions.js";
 import { imagesIn, readBlocks, blankBlock, type Block } from "../public/blocks.js";
@@ -472,6 +473,7 @@ export async function deleteImage(
     ...pagesUsing(guildId, assetId).map((page) => page.title),
     ...news.articlesUsingImage(guildId, assetId).map((article) => `the news article "${article.title}"`),
     ...positionsUsingPhoto(guildId, assetId).map((position) => `${position}'s position page`),
+    ...partnersUsingPhoto(guildId, assetId).map((name) => `${name}'s order portal`),
   ];
   if (using.length > 0) {
     return fail(`That photo is still used on ${using.map((title) => `**${title}**`).join(", ")}. Take it off there first.`);

@@ -48,6 +48,8 @@ export interface NavCounts {
   leaves: number;
   /** Wholesale orders nobody has picked up yet. */
   orders: number;
+  /** Shop orders nobody has confirmed yet. */
+  shop: number;
   /** Reimbursements waiting on a decision or on payment. */
   reimbursements: number;
   /** Unread mail in the Inboxes of every mailbox the reader opens. */
@@ -165,12 +167,13 @@ const NAV: NavGroup[] = [
     ],
   },
   {
-    // The businesses we work with: wholesale orders from the portal, and the
-    // partner agencies whose people work alongside ours.
-    label: "Partners",
+    // Orders from businesses on the wholesale portal and from the public on
+    // the shop, and the partner agencies whose people work alongside ours.
+    label: "Orders",
     icon: "budget",
     items: [
       { href: "/orders", label: "Wholesale orders", icon: "budget", feature: "orders", count: "orders" },
+      { href: "/shop-orders", label: "Shop orders", icon: "budget", feature: "orders", count: "shop" },
       // People from partner agencies on file, what each agency turns up for,
       // and setting the agencies up. Setup alone is for whoever holds the
       // configuration, so either opens the entry.
@@ -405,7 +408,7 @@ const UtcClock: FC<{ path: string; hours: 12 | 24 }> = ({ path, hours }) => {
 };
 
 /** Nothing waiting, for a page that hasn't counted. */
-const NO_COUNTS: NavCounts = { applications: 0, incidents: 0, leaves: 0, orders: 0, registrations: 0, reimbursements: 0, mail: 0, proofs: 0, refunds: 0 };
+const NO_COUNTS: NavCounts = { applications: 0, incidents: 0, leaves: 0, orders: 0, shop: 0, registrations: 0, reimbursements: 0, mail: 0, proofs: 0, refunds: 0 };
 
 /**
  * Somebody's initials, in a circle.

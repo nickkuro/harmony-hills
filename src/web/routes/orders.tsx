@@ -2,6 +2,8 @@ import type { FC } from "hono/jsx";
 import { Empty, Tag, When } from "../layout.js";
 import { formatMoney } from "../../treasury.js";
 import {
+  PORTAL_ACCENTS,
+  PORTAL_ACCENT_LABEL,
   ORDER_STATUSES,
   ORDER_STATUS_META,
   estimateOf,
@@ -268,8 +270,14 @@ export const PartnersPage: FC<{
   partners: Partner[];
   members: Map<number, PartnerMember[]>;
   seen: SeenCharacter[];
+  /** The catalogue, for each business's own prices. */
+  items: CatalogueItem[];
+  /** Each business's own prices, by item id. */
+  prices: Map<number, Map<number, number>>;
+  /** Each business's logo, where it has one: its address on the site. */
+  logos: Map<number, string>;
   csrf: string;
-}> = ({ partners, members, seen, csrf }) => {
+}> = ({ partners, members, seen, items, prices, logos, csrf }) => {
   const taken = new Set([...members.values()].flat().map((member) => member.characterId));
   const known = new Set(seen.map((character) => character.characterId));
   const free = seen.filter((character) => !taken.has(character.characterId));
@@ -384,6 +392,8 @@ export const PartnersPage: FC<{
                       Add
                     </button>
                   </form>
+                  <PortalForm partner={partner} logo={logos.get(partner.id) ?? null} csrf={csrf} />
+                  <PricesForm partner={partner} items={items} own={prices.get(partner.id) ?? new Map()} csrf={csrf} />
                   <details class="remove-partner">
                     <summary>Remove {partner.name}</summary>
                     <form method="post" action={`/orders/partners/${partner.id}/remove`} class="stacked">
@@ -432,6 +442,120 @@ export const PartnersPage: FC<{
     </>
   );
 };
+
+/** How a business's portal looks to them, and where their orders usually go. */
+const PortalForm: FC<{ partner: Partner; logo: string | null; csrf: string }> = ({ partner, logo, csrf }) => (
+  <details class="partner-portal">
+    <summary>Their portal</summary>
+    <form method="post" action={`/orders/partners/${partner.id}/portal`} class="stacked" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value={csrf} />
+      <p class="muted small">
+        What the people who order for {partner.name} see at the top of their portal, and what each new order starts from.
+      </p>
+      <label>
+        Welcome line
+        <textarea name="welcome" rows={2} maxlength={500} placeholder={`Order for ${partner.name} in bulk…`}>
+          {partner.welcome ?? ""}
+        </textarea>
+      </label>
+      <label>
+        Accent
+        <select name="accent">
+          {PORTAL_ACCENTS.map((accent) => (
+            <option value={accent} selected={partner.accent === accent}>
+              {PORTAL_ACCENT_LABEL[accent]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div class="partner-logo-row">
+        {logo ? <img class="partner-logo" src={logo} alt={`${partner.name} logo`} width={56} height={56} /> : null}
+        <label>
+          {logo ? "A new logo" : "Logo"}
+          <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" />
+          <span class="muted small">PNG, JPEG or WebP, up to 10 MB. Square works best.</span>
+        </label>
+      </div>
+      {logo ? (
+        <label class="inline">
+          <input type="checkbox" name="remove_logo" value="1" /> Take the logo off
+        </label>
+      ) : null}
+      <label>
+        Usual delivery details
+        <input type="text" name="default_delivery" maxlength={200} value={partner.defaultDelivery ?? ""} placeholder="An address, or 'we'll collect'" />
+      </label>
+      <label>
+        Usually say with an order
+        <textarea name="default_notes" rows={2} maxlength={1000}>
+          {partner.defaultNotes ?? ""}
+        </textarea>
+      </label>
+      <button class="btn" type="submit">
+        Save {partner.name}'s portal
+      </button>
+    </form>
+  </details>
+);
+
+/** A business's own price for each catalogue item, blank for the standard price. */
+const PricesForm: FC<{ partner: Partner; items: CatalogueItem[]; own: Map<number, number>; csrf: string }> = ({
+  partner,
+  items,
+  own,
+  csrf,
+}) => (
+  <details class="partner-prices">
+    <summary>
+      Their prices {own.size > 0 ? <Tag tone="ok">{own.size} of their own</Tag> : <span class="muted small">standard</span>}
+    </summary>
+    {items.length === 0 ? (
+      <p class="muted">The catalogue is empty. Add items under Catalogue first.</p>
+    ) : (
+      <form method="post" action={`/orders/partners/${partner.id}/prices`} class="stacked">
+        <input type="hidden" name="_csrf" value={csrf} />
+        <p class="muted small">Leave a box blank for the standard price. Orders keep the price they were placed at.</p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Standard</th>
+                <th>{partner.name}'s price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr>
+                  <td>
+                    {item.name} <span class="muted small">per {item.unit}</span>
+                    {item.active ? null : <Tag>Off the portal</Tag>}
+                  </td>
+                  <td>{item.price !== null ? formatMoney(item.price) : <span class="muted">Quoted</span>}</td>
+                  <td>
+                    <input
+                      type="text"
+                      inputmode="numeric"
+                      name={`price_${item.id}`}
+                      value={own.has(item.id) ? String(own.get(item.id)) : ""}
+                      placeholder={item.price !== null ? String(item.price) : "Quoted"}
+                      maxlength={10}
+                      autocomplete="off"
+                      aria-label={`${partner.name}'s price for ${item.name}`}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <button class="btn" type="submit">
+          Save {partner.name}'s prices
+        </button>
+      </form>
+    )}
+  </details>
+);
 
 export const CataloguePage: FC<{ items: CatalogueItem[]; csrf: string }> = ({ items, csrf }) => (
   <>
