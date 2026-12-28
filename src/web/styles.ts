@@ -624,6 +624,21 @@ a:hover { text-decoration: underline; }
   .tb-search { display: none; }
   .tb-search-link { display: flex; }
 }
+/* An event's wrap-up. */
+.wrap-section { margin-top: 26px; }
+.wrap-section h2 { margin: 0 0 8px; font-size: 17px; }
+.wrap-section h3 { margin: 16px 0 6px; font-size: 14px; }
+.wrap-people { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.wrap-people li { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 13px; }
+.wrap-scroll { overflow-x: auto; }
+table.wrap-money { width: auto; min-width: 280px; }
+table.wrap-money td.num { text-align: right; font-variant-numeric: tabular-nums; padding-left: 40px; }
+table.wrap-money tr.total td { font-weight: 700; border-top: 2px solid var(--line); }
+.wrap-links { margin: 0; padding-left: 18px; }
+.wrap-winners { margin: 6px 0 10px; padding: 0; list-style: none; }
+.wrap-winners li { margin: 2px 0; }
+.wrap-link { margin: 14px 0; }
+.wrap-section .callout { margin-top: 12px; }
 /* Who can do what. */
 .access-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 16px 0 6px; }
 .access-filter label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }

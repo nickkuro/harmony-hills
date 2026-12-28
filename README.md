@@ -2082,6 +2082,25 @@ attendances of either kind reach the cap. Human Resources is paid **$10,000 per
 event and nothing per shift** — which is unrepresentable if events and shifts are
 the same thing.
 
+### The wrap-up
+
+Once an event has started, its page links to its **wrap-up**
+(`/events/<id>/wrap-up`): everything about it on one page, for anybody with
+**See events**.
+
+- **Who worked it**, by their names on our books, with late arrivals and agency
+  helpers marked, against how many signed up and how many pressed Interested.
+- **What it raised**, and from where: entries, votes, sponsors and the event's
+  payment links. Refunds still to send for its money are pointed out, and not
+  counted.
+- **Each registration at it:** entries, free and paid votes, sponsors, and the
+  winners with what they entered, once results are out.
+- **For a news post:** plain sentences to copy, thanking the people who worked
+  it and the sponsors, saying what was raised and who won.
+
+It's built fresh each time it's opened, so a late payment or results announced
+afterwards show up next time. An event still running says so.
+
 ## Concluding a shift, meeting or event
 
 `conclude` closes sign-ups once the thing has happened, and **asks whoever posted

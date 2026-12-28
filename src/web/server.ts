@@ -180,6 +180,8 @@ import * as registrationForms from "../db/registrationFormStore.js";
 import * as refundStore from "../db/refundStore.js";
 import * as refundOps from "../ops/refunds.js";
 import { RefundsPage } from "./routes/refunds.js";
+import { EventWrapUp, WrapUpLink } from "./routes/eventWrapUp.js";
+import { buildWrapUp } from "../eventWrapUp.js";
 import { SearchPage, matches, searchWords, snippetOf, type SearchGroup, type SearchHit } from "./routes/search.js";
 import type { IconName } from "./icons.js";
 import { AccessPage, type AccessPerson, type AccessSection, type PersonAccess } from "./routes/access.js";
@@ -5593,6 +5595,9 @@ export function createWebServer(
             choicesFor(client.guilds.cache.get(web.guildId) ?? null, "role").map((role) => [role.id, role.label]),
           ),
         }),
+        kind === "event" && shift.startsAt <= Date.now()
+          ? WrapUpLink({ href: `/events/${shift.id}/wrap-up` })
+          : null,
         kind === "event"
           ? EventRegistrations({
               rows: registrationStore
@@ -5641,6 +5646,21 @@ export function createWebServer(
   // treats them as shift-equivalent for the field roles while Human Resources
   // is paid for these but not for shifts.
   schedule("/events", "event", "events");
+
+  // An event once it's over: who worked it, what it raised, who won, and a
+  // summary for a news post. Built live each time it's opened.
+  app.get("/events/:id/wrap-up", gate("events"), async (c) => {
+    const event = store.getShift(Number(c.req.param("id")));
+    if (!event || event.guildId !== web.guildId || event.kind !== "event") {
+      c.status(404);
+      return shell(c, "Not found", NotFound({}));
+    }
+    const viewer = c.get("viewer");
+    const attendance = store.getAttendance(event.id);
+    const names = await memberNames(attendance.map((row) => row.userId));
+    const wrap = buildWrapUp(event, new Map(attendance.map((row) => [row.userId, names.get(row.userId) ?? ""])));
+    return shell(c, `Wrap-up: ${event.title}`, EventWrapUp({ wrap, canTreasury: viewer.can("treasury"), canNews: viewer.mayWriteNews() }));
+  });
 
   // -------------------------------------------------------------------------
   // Treasury and sales
