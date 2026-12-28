@@ -190,6 +190,7 @@ interface ConfigDbRow {
   farm_task_quiet_minutes: number;
   farm_task_daily_cap: number;
   farm_helper_bonus: number;
+  farm_proof_channel_id: string | null;
   farm_task_ping_role_ids: string;
   agency_role_ids: string;
 }
@@ -520,6 +521,7 @@ function toConfig(row: ConfigDbRow): GuildConfig {
     farmTaskQuietMinutes: row.farm_task_quiet_minutes,
     farmTaskDailyCap: row.farm_task_daily_cap,
     farmHelperBonus: row.farm_helper_bonus ?? 0,
+    farmProofChannelId: row.farm_proof_channel_id ?? null,
     farmTaskPingRoleIds: parseIdList(row.farm_task_ping_role_ids),
     agencyRoleIds: parseRoleListMap(row.agency_role_ids),
   };
@@ -703,6 +705,7 @@ const CONFIG_COLUMNS: Record<keyof Omit<GuildConfig, "guildId">, string> = {
   farmTaskQuietMinutes: "farm_task_quiet_minutes",
   farmTaskDailyCap: "farm_task_daily_cap",
   farmHelperBonus: "farm_helper_bonus",
+  farmProofChannelId: "farm_proof_channel_id",
   farmTaskPingRoleIds: "farm_task_ping_role_ids",
   agencyRoleIds: "agency_role_ids",
 };

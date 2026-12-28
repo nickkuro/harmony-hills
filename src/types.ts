@@ -1858,6 +1858,8 @@ export interface GuildConfig {
   farmHelperBonus: number;
   /** Pinged when a job names no positions of its own. */
   farmTaskPingRoleIds: string[];
+  /** Where proof of paid jobs is posted for staff to approve or reject. Unset: the dashboard only. */
+  farmProofChannelId: string | null;
 
   // --- Outside agencies ----------------------------------------------------
   /**

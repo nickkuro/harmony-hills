@@ -89,7 +89,11 @@ import {
   showShiftModal,
   FARM_SHIFT_MODAL_PREFIX,
   handleTaskModal,
+  handleProofApprove,
+  handleProofRejectModal,
+  showProofRejectModal,
 } from "./commands/farmtask.js";
+import { FARM_PROOF_NO_MODAL_PREFIX, FARM_PROOF_NO_PREFIX, FARM_PROOF_OK_PREFIX } from "./farmProofPosts.js";
 import { handleLogsCommand } from "./commands/logs.js";
 import {
   SEND_CANCEL_PREFIX,
@@ -264,6 +268,12 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
         case FARM_SHIFT_PREFIX:
           await showShiftModal(interaction, Number(args[0]));
           return;
+        case FARM_PROOF_OK_PREFIX:
+          await handleProofApprove(interaction, Number(args[0]));
+          return;
+        case FARM_PROOF_NO_PREFIX:
+          await showProofRejectModal(interaction, Number(args[0]));
+          return;
         case RSVP_PREFIX:
           await handleRsvp(interaction, Number(args[0]), args[1] ?? "");
           return;
@@ -386,6 +396,9 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
           return;
         case FARM_SHIFT_MODAL_PREFIX:
           await handleShiftModal(interaction, Number(args[0]));
+          return;
+        case FARM_PROOF_NO_MODAL_PREFIX:
+          await handleProofRejectModal(interaction, Number(args[0]));
           return;
         case INCIDENT_MODAL_ID:
           await handleIncidentModal(interaction);

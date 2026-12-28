@@ -2754,6 +2754,19 @@ table.sheet tr.sheet-error td { padding: 6px 10px; color: var(--bad-text); backg
 }
 .sheet-bar [data-sheet-count] { margin-right: auto; }
 .sheet-bar.dirty { border-color: var(--warn); }
+/* Fill comes after Save in the page, so Enter in a cell saves; shown first. */
+.sheet-fill { order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.sheet-fill [hidden] { display: none; }
+.sheet-fill label { font-weight: 600; }
+.sheet-fill select, .sheet-fill input { width: auto; margin: 0; padding: 5px 8px; font-size: 13px; }
+.sheet-fill input[type="text"] { width: 9em; }
+.sheet-fill-note { color: var(--muted); }
+.sheet-fill-note:empty { display: none; }
+.sheet-fill-note.bad { color: var(--bad-text); font-weight: 600; }
+table.sheet .sheet-pick, table.sheet .sheet-all input { flex: none; margin: 0 4px 0 0; width: 15px; height: 15px; }
+table.sheet .sheet-all { display: inline-flex; vertical-align: middle; }
+table.sheet .sheet-all[hidden] { display: none; }
+table.sheet tr.picked td { background: var(--accent-tint); }
 .sheet-bar.dirty [data-sheet-count] { color: var(--warn-text); font-weight: 600; }
 .farm-sheet.hide-area [data-col="area"],
 .farm-sheet.hide-where [data-col="where"],
@@ -2768,6 +2781,8 @@ table.sheet tr.sheet-error td { padding: 6px 10px; color: var(--bad-text); backg
 .farm-sheet.hide-takeable [data-col="takeable"],
 .farm-sheet.hide-live [data-col="live"] { display: none; }
 @media (max-width: 640px) {
+  /* On a phone the bar would cover the sheet: Fill shows once a row is ticked. */
+  .sheet-bar.js-fill:not(.has-picks) .sheet-fill { display: none; }
   .sheet-cols { margin-left: 0; }
   .sheet-cols > div { left: 0; right: auto; }
   .sheet-scroll { max-height: calc(100vh - 180px); }

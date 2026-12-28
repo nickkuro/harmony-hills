@@ -18,6 +18,10 @@ import { Empty } from "../layout.js";
  * Works as a plain form. With scripting on, changed cells are marked, the save
  * bar counts them, Enter and the arrow keys move down and up a column, columns
  * can be hidden, and leaving with unsaved changes asks first.
+ *
+ * Fill: tick rows, pick a column and a value, and every ticked row gets it,
+ * marked as a change to save with the rest. Done in the page with scripting
+ * on; without it, the Fill button sends the sheet back filled, saving nothing.
  */
 
 export type SheetColumn = "area" | "where" | "urgency" | "pay" | "trigger" | "chance" | "at" | "every" | "cooldown" | "weight" | "takeable" | "live";
@@ -115,8 +119,65 @@ const Tick: FC<{ id: number; field: string; value: boolean; was: boolean; label:
   </>
 );
 
+const YES_NO = [
+  { value: "1", label: "Yes" },
+  { value: "0", label: "No" },
+];
+
+/** What each column's fill can be, where it's a pick rather than typing. */
+const FILL_CHOICES: Partial<Record<SheetColumn, { value: string; label: string }[]>> = {};
+
 const URGENCY_OPTIONS = FARM_TASK_URGENCIES.map((key) => ({ value: key, label: FARM_TASK_URGENCY_META[key].label }));
 const TRIGGER_OPTIONS = FARM_TASK_TRIGGERS.map((key) => ({ value: key, label: FARM_TASK_TRIGGER_META[key].label }));
+FILL_CHOICES.urgency = URGENCY_OPTIONS;
+FILL_CHOICES.trigger = TRIGGER_OPTIONS;
+FILL_CHOICES.takeable = YES_NO;
+FILL_CHOICES.live = YES_NO;
+
+/** The fill tool, in the save bar: works as a button that sends the sheet back filled. */
+const FillBar: FC<{ fill?: SheetFill }> = ({ fill }) => (
+  <div class="sheet-fill" data-sheet-fill>
+    <label for="sheet-fill-column">Fill</label>
+    <select id="sheet-fill-column" name="fill_column" aria-label="The column to fill">
+      {SHEET_COLUMNS.map((column) => (
+        <option value={column.key} selected={fill?.column === column.key ? true : undefined}>
+          {column.label}
+        </option>
+      ))}
+    </select>
+    <span>with</span>
+    <input
+      type="text"
+      name="fill_value"
+      value={fill?.value ?? ""}
+      placeholder="A value"
+      aria-label="The value to fill in"
+      autocomplete="off"
+      data-fill-text
+    />
+    {Object.entries(FILL_CHOICES).map(([column, options]) => (
+      <select data-fill-choice={column} aria-label="The value to fill in" hidden>
+        {options!.map((option) => (
+          <option value={option.value}>{option.label}</option>
+        ))}
+      </select>
+    ))}
+    <button class="btn ghost small" type="submit" name="fill" value="1" formnovalidate data-fill-go>
+      Fill ticked rows
+    </button>
+    <span class={fill?.error ? "sheet-fill-note bad" : "sheet-fill-note"} data-fill-note role="status">
+      {fill?.error ?? fill?.note ?? ""}
+    </span>
+  </div>
+);
+
+/** The fill as last asked for, and how it went, when the sheet comes back from it. */
+export interface SheetFill {
+  column: string;
+  value: string;
+  note?: string;
+  error?: string;
+}
 
 export const FarmSheet: FC<{
   tasks: FarmTaskRow[];
@@ -129,7 +190,10 @@ export const FarmSheet: FC<{
   rowErrors?: Record<number, string>;
   /** Jobs in the catalogue at all, filtered or not. */
   total: number;
-}> = ({ tasks, areas, filter, csrf, token, typed, rowErrors = {}, total }) => {
+  /** Rows ticked for filling, kept when the sheet comes back. */
+  picked?: Set<number>;
+  fill?: SheetFill;
+}> = ({ tasks, areas, filter, csrf, token, typed, rowErrors = {}, total, picked, fill }) => {
   const errors = Object.keys(rowErrors).length;
   return (
     <div class="farm-sheet">
@@ -204,7 +268,12 @@ export const FarmSheet: FC<{
             <table class="sheet">
               <thead>
                 <tr>
-                  <th class="sheet-title">Job</th>
+                  <th class="sheet-title">
+                    <label class="sheet-all" hidden data-sheet-all>
+                      <input type="checkbox" aria-label="Tick every row" />
+                    </label>
+                    Job
+                  </th>
                   {SHEET_COLUMNS.map((column) => (
                     <th data-col={column.key} title={column.hint} class={column.numeric ? "num" : undefined}>
                       {column.label}
@@ -225,6 +294,14 @@ export const FarmSheet: FC<{
                           <input type="hidden" name="rows" value={String(id)} />
                           <input type="hidden" name={`r${id}_rev`} value={String(now.rev)} />
                           <div class="sheet-title-in">
+                            <input
+                              type="checkbox"
+                              class="sheet-pick"
+                              name="pick"
+                              value={String(id)}
+                              checked={picked?.has(id) ? true : undefined}
+                              aria-label={`Tick job #${id} to fill`}
+                            />
                             <span class="sheet-id">
                               <a href={`/farm/${id}`} title="Its own page: seasons, days and wording">
                                 #{id}
@@ -288,9 +365,11 @@ export const FarmSheet: FC<{
             <a class="btn ghost" href={`/farm/sheet${filter.area || filter.query ? `?${new URLSearchParams({ ...(filter.area ? { area: filter.area } : {}), ...(filter.query ? { q: filter.query } : {}) })}` : ""}`}>
               Discard changes
             </a>
-            <button class="btn" type="submit">
+            <button class="btn" type="submit" data-sheet-save>
               Save
             </button>
+            {/* After Save, so Enter in a cell still saves; the stylesheet puts it first. */}
+            <FillBar fill={fill} />
           </div>
         </form>
       )}

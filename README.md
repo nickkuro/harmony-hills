@@ -2290,6 +2290,12 @@ together. Filter by area or search by name to work on part of it.
 - **All or nothing.** If any row is wrong (a pay of "lots", an empty name),
   nothing is saved. The sheet comes back with what you typed, and each bad row
   is marked with why.
+- **Fill a column.** Tick rows in the box beside each name (a box in the
+  header ticks them all, and shift-click ticks a run), pick a column in the
+  save bar, give it a value, and press **Fill**: every ticked row gets it,
+  marked as a change, to look over and save with the rest. Pick and tick
+  columns (urgency, how it comes up, takeable, live) offer their choices.
+  Nothing is saved by filling.
 - **Only changed rows are written**, with one audit entry for the save.
 - **A row somebody else changed** after you opened the sheet is refused rather
   than overwritten. Reload to see their change.
@@ -2405,6 +2411,11 @@ books can pick one to do themselves.
   **Manage farm jobs** approves or rejects it, with a note; a rejection needs
   one. Nobody can approve their own. Whoever did it is DMed either way, and paid
   helpers are told their bonus.
+- **Review in Discord:** set a **Proof channel** under Farm jobs settings and
+  each new proof is posted there too, screenshots and all, with **Approve** and
+  **Reject** buttons (Reject asks for the reason). The same rules hold: only
+  Manage farm jobs, never your own. Once it's decided, there or on the
+  dashboard, the post says who decided it and how, and the buttons come off.
 - **Pay:** approved jobs go on the next payroll run as **Farm jobs** and **Farm
   job bonuses** lines, in the period the proof was approved in. The pay and
   bonus are as they stood when the proof was sent, so repricing a job later

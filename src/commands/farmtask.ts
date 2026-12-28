@@ -28,6 +28,7 @@ import {
   type FarmTaskRunRow,
 } from "../types.js";
 import { outcomeReply } from "../retry.js";
+import { FARM_PROOF_NO_MODAL_PREFIX } from "../farmProofPosts.js";
 
 export const FARM_TASK_MODAL_PREFIX = "app:ftmodal";
 
@@ -1032,4 +1033,82 @@ export async function handleNotifyButton(
       ? "Done. You won't be pinged for farm jobs any more. Press it again whenever you want them back."
       : "Done. You'll be pinged when a job comes up. Press it again to stop.",
   });
+}
+
+// ---------------------------------------------------------------------------
+// Proof posted for staff: Approve and Reject on the post itself
+// ---------------------------------------------------------------------------
+
+const PROOF_NEEDS = "Approving proof needs **Manage farm jobs**, which your position doesn't open.";
+
+/** Whether this person may decide the proof, and the proof if so; replies when not. */
+async function proofToDecide(
+  interaction: ButtonInteraction | ModalSubmitInteraction,
+  runId: number,
+): Promise<farmProofs.FarmProof | null> {
+  if (!interaction.inCachedGuild()) return null;
+  if (!hasFeature(interaction.member, store.getConfig(interaction.guildId), "farmtasks.manage")) {
+    await interaction.reply({ content: PROOF_NEEDS, flags: MessageFlags.Ephemeral });
+    return null;
+  }
+  const proof = farmProofs.getProof(runId);
+  if (!proof || proof.guildId !== interaction.guildId) {
+    await interaction.reply({ content: "There's no proof for that job any more.", flags: MessageFlags.Ephemeral });
+    return null;
+  }
+  if (proof.state !== "pending") {
+    await interaction.reply({
+      content: `That proof was already ${proof.state}${proof.reviewedBy ? ` by <@${proof.reviewedBy}>` : ""}.`,
+      flags: MessageFlags.Ephemeral,
+      allowedMentions: { parse: [] },
+    });
+    return null;
+  }
+  if (proof.doerId === interaction.user.id) {
+    await interaction.reply({ content: "Somebody else has to look over your own proof.", flags: MessageFlags.Ephemeral });
+    return null;
+  }
+  return proof;
+}
+
+export async function handleProofApprove(interaction: ButtonInteraction, runId: number): Promise<void> {
+  const proof = await proofToDecide(interaction, runId);
+  if (!proof || !interaction.inCachedGuild()) return;
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const result = await farmPay.reviewProof(interaction.client, interaction.user.id, interaction.guildId, runId, true, "");
+  await interaction.editReply({ content: result.ok ? result.notes.join("\n") : result.reason, allowedMentions: { parse: [] } });
+}
+
+export async function showProofRejectModal(interaction: ButtonInteraction, runId: number): Promise<void> {
+  const proof = await proofToDecide(interaction, runId);
+  if (!proof) return;
+  const reason = new TextInputBuilder()
+    .setCustomId("reason")
+    .setLabel("Why not? They're told this")
+    .setStyle(TextInputStyle.Paragraph)
+    .setRequired(true)
+    .setMaxLength(300)
+    .setPlaceholder("The screenshot doesn't show the job finished, say");
+  await interaction.showModal(
+    new ModalBuilder()
+      .setCustomId(`${FARM_PROOF_NO_MODAL_PREFIX}:${runId}`)
+      .setTitle(`Reject proof for job #${runId}`.slice(0, 45))
+      .addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(reason)),
+  );
+}
+
+export async function handleProofRejectModal(interaction: ModalSubmitInteraction, runId: number): Promise<void> {
+  // Checked again: the proof may have been decided while the form was open.
+  const proof = await proofToDecide(interaction, runId);
+  if (!proof || !interaction.inCachedGuild()) return;
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const result = await farmPay.reviewProof(
+    interaction.client,
+    interaction.user.id,
+    interaction.guildId,
+    runId,
+    false,
+    interaction.fields.getTextInputValue("reason"),
+  );
+  await interaction.editReply({ content: result.ok ? result.notes.join("\n") : result.reason, allowedMentions: { parse: [] } });
 }

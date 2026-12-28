@@ -220,7 +220,7 @@ import { ClosuresPage } from "./routes/closures.js";
 import * as farmPay from "../ops/farmPay.js";
 import * as farmProofs from "../db/farmProofStore.js";
 import { ProofQueue, type ProofCard } from "./routes/farmProofs.js";
-import { FarmSheet } from "./routes/farmSheet.js";
+import { FarmSheet, type SheetFill } from "./routes/farmSheet.js";
 import { trackIsPaid } from "../tracks.js";
 import * as mailOps from "../mail.js";
 import * as mailStore from "../db/mailStore.js";
@@ -6871,7 +6871,12 @@ export function createWebServer(
     };
   }
 
-  function sheetPage(c: Context, area: string, query: string, refused?: { typed: Map<number, farmOps.SheetRow>; rowErrors: Record<number, string> }) {
+  function sheetPage(
+    c: Context,
+    area: string,
+    query: string,
+    refused?: { typed: Map<number, farmOps.SheetRow>; rowErrors: Record<number, string>; picked?: Set<number>; fill?: SheetFill },
+  ) {
     const viewer = c.get("viewer");
     const { all, shown } = sheetTasks(area, query);
     return shell(
@@ -6885,6 +6890,8 @@ export function createWebServer(
         token: issueActionToken(viewer, "farm:sheet"),
         typed: refused?.typed,
         rowErrors: refused?.rowErrors,
+        picked: refused?.picked,
+        fill: refused?.fill,
         total: all.length,
       }),
       { wide: true },
@@ -6915,13 +6922,52 @@ export function createWebServer(
       setFlash(c, web, { tone: "bad", lines: [SHEET_REFUSED] });
       return c.redirect("/farm");
     }
+    const backUrl = new URL(back, "http://x");
+    const backArea = (backUrl.searchParams.get("area") ?? "").slice(0, 60);
+    const backQuery = (backUrl.searchParams.get("q") ?? "").slice(0, 60);
+    if (field(body, "fill") === "1") {
+      // Fill saves nothing, so it spends no token: the sheet comes straight
+      // back with the ticked rows filled, to look over and save.
+      const typedRows = readSheetRows(body);
+      const picked = fields(body, "pick").map(Number).filter((id) => id > 0);
+      const asked = { column: field(body, "fill_column"), value: field(body, "fill_value").slice(0, 200) };
+      const filled = farmOps.fillSheetColumn(typedRows, picked, asked.column, asked.value);
+      if (!filled.ok) c.status(400);
+      return sheetPage(c, backArea, backQuery, {
+        typed: new Map((filled.ok ? filled.value.rows : typedRows).map((row) => [row.id, row])),
+        rowErrors: {},
+        picked: new Set(picked),
+        fill: filled.ok ? { ...asked, note: filled.notes[0] } : { ...asked, error: filled.reason },
+      });
+    }
     if (!once(viewer, "farm:sheet", body)) {
       setFlash(c, web, spent);
       return c.redirect(back);
     }
+    const rows = readSheetRows(body);
+    const result = await farmOps.saveSheet(client, viewer.member.id, web.guildId, rows);
+    if (!result.ok && Object.keys(result.rowErrors).length === 0) {
+      setFlash(c, web, { tone: "bad", lines: [result.reason] });
+      return c.redirect("/farm");
+    }
+    if (!result.ok) {
+      // Straight back, every cell as typed and every wrong row marked.
+      c.status(400);
+      return sheetPage(c, backArea, backQuery, {
+        typed: new Map(rows.map((row) => [row.id, row])),
+        rowErrors: result.rowErrors,
+        picked: new Set(fields(body, "pick").map(Number).filter((id) => id > 0)),
+      });
+    }
+    setFlash(c, web, { tone: "ok", lines: result.notes });
+    return c.redirect(back);
+  });
+
+  /** The sheet's rows as typed. */
+  function readSheetRows(body: Record<string, string | File | (string | File)[]>): farmOps.SheetRow[] {
     // A tick box sends a hidden 0 and then, ticked, a 1: the last one says.
     const ticked = (name: string) => fields(body, name).at(-1) === "1";
-    const rows: farmOps.SheetRow[] = [...new Set(fields(body, "rows").map(Number))]
+    return [...new Set(fields(body, "rows").map(Number))]
       .filter((id) => id > 0)
       .map((id) => {
         const cell = (name: string) => field(body, `r${id}_${name}`);
@@ -6943,23 +6989,7 @@ export function createWebServer(
           enabled: ticked(`r${id}_enabled`),
         };
       });
-    const result = await farmOps.saveSheet(client, viewer.member.id, web.guildId, rows);
-    if (!result.ok && Object.keys(result.rowErrors).length === 0) {
-      setFlash(c, web, { tone: "bad", lines: [result.reason] });
-      return c.redirect("/farm");
-    }
-    if (!result.ok) {
-      // Straight back, every cell as typed and every wrong row marked.
-      c.status(400);
-      const url = new URL(back, "http://x");
-      return sheetPage(c, url.searchParams.get("area") ?? "", url.searchParams.get("q") ?? "", {
-        typed: new Map(rows.map((row) => [row.id, row])),
-        rowErrors: result.rowErrors,
-      });
-    }
-    setFlash(c, web, { tone: "ok", lines: result.notes });
-    return c.redirect(back);
-  });
+  }
 
   // Proof of paid jobs. Ahead of /farm/:id, which would take "proof" for an id.
   app.get("/farm/proof", gate("farmtasks"), (c) => {

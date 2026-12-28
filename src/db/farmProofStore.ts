@@ -105,6 +105,9 @@ export interface FarmProof {
   reviewedBy: string | null;
   reviewedAt: number | null;
   reviewNote: string | null;
+  /** Where it was posted for staff in Discord, if it was. */
+  postChannelId: string | null;
+  postMessageId: string | null;
 }
 
 interface ProofDbRow {
@@ -120,6 +123,8 @@ interface ProofDbRow {
   reviewed_by: string | null;
   reviewed_at: number | null;
   review_note: string | null;
+  post_channel_id: string | null;
+  post_message_id: string | null;
 }
 
 function toProof(row: ProofDbRow): FarmProof {
@@ -143,6 +148,8 @@ function toProof(row: ProofDbRow): FarmProof {
     reviewedBy: row.reviewed_by,
     reviewedAt: row.reviewed_at,
     reviewNote: row.review_note,
+    postChannelId: row.post_channel_id ?? null,
+    postMessageId: row.post_message_id ?? null,
   };
 }
 
@@ -199,6 +206,13 @@ export function setReview(runId: number, state: "approved" | "rejected", by: str
   getDatabase()
     .prepare("UPDATE farm_job_proofs SET state = ?, reviewed_by = ?, reviewed_at = ?, review_note = ? WHERE run_id = ?")
     .run(state, by, Date.now(), note, runId);
+}
+
+/** Where the proof was posted for staff in Discord. */
+export function setProofPost(runId: number, channelId: string, messageId: string): void {
+  getDatabase()
+    .prepare("UPDATE farm_job_proofs SET post_channel_id = ?, post_message_id = ? WHERE run_id = ?")
+    .run(channelId, messageId, runId);
 }
 
 /** Proof approved within a window, for payroll: paid in the period it was approved in. */

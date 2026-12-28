@@ -7,6 +7,7 @@ import { recordName } from "../characters.js";
 import { env } from "../config.js";
 import { isDormant, refreshTaskPost } from "../farmTasks.js";
 import { formatMoney } from "../treasury.js";
+import { postProof, refreshProofPost } from "../farmProofPosts.js";
 import { trackIsPaid } from "../tracks.js";
 import { EMPLOYMENT_STATUS_META, type ApplicationRow, type FarmTaskRow, type FarmTaskRunRow } from "../types.js";
 import { fail, ok, type OpResult } from "./types.js";
@@ -215,6 +216,7 @@ export async function submitProof(
       level: "minor",
       target: `Job #${run.id}`,
     });
+    await postProof(client, proof, { title: task.title, value: proofValue(proof) });
   }
 
   const paidHelpers = helpers.filter((id) => {
@@ -265,6 +267,7 @@ export async function reviewProof(
   const value = proofValue(proof);
 
   if (client) {
+    await refreshProofPost(client, proofs.getProof(runId)!, { title, value });
     logAction(client, {
       guildId,
       actorId,

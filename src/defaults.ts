@@ -302,6 +302,7 @@ export function defaultConfig(guildId: string): GuildConfig {
     farmTaskDailyCap: 6,
     farmHelperBonus: 0,
     farmTaskPingRoleIds: [],
+    farmProofChannelId: null,
     agencyRoleIds: { ...DEFAULT_AGENCY_ROLE_IDS },
   };
 }

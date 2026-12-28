@@ -602,6 +602,13 @@ export const SECTIONS: Section[] = [
         max: 100000,
         hint: "Paid once the proof is approved, to whoever did the job and to each paid employee they brought. Volunteers count toward it but aren't paid. 0 means no bonus. Each job's own pay is set on the job.",
       },
+      {
+        key: "farmProofChannelId",
+        label: "Proof channel",
+        kind: "snowflake",
+        picks: "text",
+        hint: "Proof of paid jobs is posted here, screenshots and all, with Approve and Reject buttons for whoever looks after farm jobs. Empty means it's looked over on the dashboard only, under Farm jobs → Proof.",
+      },
     ],
   },
   {

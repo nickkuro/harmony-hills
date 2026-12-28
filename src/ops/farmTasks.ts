@@ -16,6 +16,8 @@ import {
 import { chooseAssignee } from "../farmTaskSweep.js";
 import {
   ALL_WEEKDAYS,
+  FARM_TASK_TRIGGER_META,
+  FARM_TASK_URGENCY_META,
   isFarmTaskAssignment,
   isFarmTaskTrigger,
   isFarmTaskUrgency,
@@ -1036,6 +1038,73 @@ export interface SheetRow {
   weight: string;
   claimable: boolean;
   enabled: boolean;
+}
+
+/** A sheet column, as the fill tool names it, and the cell it fills. */
+const FILL_COLUMNS = {
+  area: { field: "category", label: "Area" },
+  where: { field: "location", label: "Where" },
+  urgency: { field: "urgency", label: "Urgency" },
+  pay: { field: "pay", label: "Pays" },
+  trigger: { field: "trigger", label: "Comes up" },
+  chance: { field: "chance", label: "Chance %" },
+  at: { field: "at", label: "At (UTC)" },
+  every: { field: "every", label: "Every (min)" },
+  cooldown: { field: "cooldown", label: "Cooldown (min)" },
+  weight: { field: "weight", label: "Weight" },
+  takeable: { field: "claimable", label: "Takeable" },
+  live: { field: "enabled", label: "Live" },
+} as const satisfies Record<string, { field: keyof SheetRow; label: string }>;
+
+export type FillColumn = keyof typeof FILL_COLUMNS;
+
+export function isFillColumn(value: string): value is FillColumn {
+  return Object.hasOwn(FILL_COLUMNS, value);
+}
+
+const YES = ["1", "yes", "y", "on", "true", "ticked"];
+const NO = ["0", "no", "n", "off", "false", "unticked", ""];
+
+/**
+ * One value into the same column of every ticked row, as typed: nothing is
+ * saved, so the sheet comes back with those cells marked changed, to look
+ * over and save with everything else. Text goes in as it is (Save checks it,
+ * as it checks anything typed); a pick or a tick has to be one it can be.
+ */
+export function fillSheetColumn(
+  rows: SheetRow[],
+  picked: number[],
+  columnRaw: string,
+  raw: string,
+): OpResult<{ rows: SheetRow[]; filled: number; label: string }> {
+  if (!isFillColumn(columnRaw)) return fail("Pick the column to fill.");
+  const ticked = new Set(picked);
+  const targets = rows.filter((row) => ticked.has(row.id));
+  if (targets.length === 0) return fail("Tick the rows to fill first, in the box beside each job's name.");
+  const { field, label } = FILL_COLUMNS[columnRaw];
+  const typed = raw.trim();
+  let value: string | boolean = typed;
+
+  if (field === "urgency" || field === "trigger") {
+    const meta: Record<string, { label: string }> = field === "urgency" ? FARM_TASK_URGENCY_META : FARM_TASK_TRIGGER_META;
+    const key = Object.keys(meta).find(
+      (option) => option === typed.toLowerCase() || meta[option]!.label.toLowerCase() === typed.toLowerCase(),
+    );
+    if (!key) {
+      return fail(`${label} has to be one of: ${Object.values(meta).map((option) => option.label).join(", ")}.`);
+    }
+    value = key;
+  } else if (field === "claimable" || field === "enabled") {
+    const word = typed.toLowerCase();
+    if (YES.includes(word)) value = true;
+    else if (NO.includes(word)) value = false;
+    else return fail(`${label} is yes or no.`);
+  }
+
+  const filled = rows.map((row) => (ticked.has(row.id) ? { ...row, [field]: value } : row));
+  return ok({ rows: filled, filled: targets.length, label }, [
+    `Filled ${label} for ${targets.length === 1 ? "1 row" : `${targets.length} rows`}. Nothing is saved until you press Save.`,
+  ]);
 }
 
 /** The fields the sheet edits, to tell whether a row changed. */

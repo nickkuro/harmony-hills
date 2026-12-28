@@ -708,6 +708,109 @@ export const SCRIPT = `
       }
     });
 
+    // Ticking rows to fill: a box for all, and shift-click for a run of them.
+    var picks = form.querySelectorAll("input.sheet-pick");
+    var all = page.querySelector("[data-sheet-all]");
+    var allBox = all ? all.querySelector("input") : null;
+    var fillBar = form.querySelector("[data-sheet-fill]");
+    var fillGo = fillBar ? fillBar.querySelector("[data-fill-go]") : null;
+    var lastPick = -1;
+    function pickedRows() {
+      var ids = [];
+      for (var p = 0; p < picks.length; p += 1) if (picks[p].checked) ids.push(picks[p].value);
+      return ids;
+    }
+    function showPicked() {
+      var n = pickedRows().length;
+      if (bar) {
+        bar.classList.add("js-fill");
+        bar.classList.toggle("has-picks", n > 0);
+      }
+      if (fillGo) fillGo.textContent = n === 0 ? "Fill ticked rows" : "Fill " + n + (n === 1 ? " row" : " rows");
+      if (allBox) {
+        allBox.checked = n > 0 && n === picks.length;
+        allBox.indeterminate = n > 0 && n < picks.length;
+      }
+      for (var q = 0; q < picks.length; q += 1) {
+        var tr = picks[q].closest("tr");
+        if (tr) tr.classList.toggle("picked", picks[q].checked);
+      }
+    }
+    for (var i = 0; i < picks.length; i += 1) {
+      (function (box, index) {
+        box.addEventListener("click", function (event) {
+          if (event.shiftKey && lastPick >= 0 && lastPick !== index) {
+            var from = Math.min(lastPick, index);
+            var to = Math.max(lastPick, index);
+            for (var r = from; r <= to; r += 1) picks[r].checked = box.checked;
+          }
+          lastPick = index;
+          showPicked();
+        });
+      })(picks[i], i);
+    }
+    if (all && allBox) {
+      all.hidden = false;
+      allBox.addEventListener("change", function () {
+        for (var a = 0; a < picks.length; a += 1) picks[a].checked = allBox.checked;
+        showPicked();
+      });
+    }
+    showPicked();
+
+    // Fill, done here: the cells change as if typed, and Save keeps them.
+    if (fillBar && fillGo) {
+      var column = fillBar.querySelector("select[name=fill_column]");
+      var text = fillBar.querySelector("[data-fill-text]");
+      var note = fillBar.querySelector("[data-fill-note]");
+      var choices = fillBar.querySelectorAll("[data-fill-choice]");
+      var fieldOf = { area: "category", where: "location", takeable: "claimable", live: "enabled" };
+      function choiceFor(key) {
+        for (var c = 0; c < choices.length; c += 1) if (choices[c].getAttribute("data-fill-choice") === key) return choices[c];
+        return null;
+      }
+      function showChoice() {
+        var pick = choiceFor(column.value);
+        for (var c = 0; c < choices.length; c += 1) choices[c].hidden = choices[c] !== pick;
+        text.hidden = Boolean(pick);
+        text.type = column.value === "at" ? "time" : "text";
+      }
+      column.addEventListener("change", showChoice);
+      showChoice();
+      function say(message, bad) {
+        if (!note) return;
+        note.textContent = message;
+        note.classList.toggle("bad", Boolean(bad));
+      }
+      function fill(event) {
+        event.preventDefault();
+        var ids = pickedRows();
+        if (ids.length === 0) return say("Tick the rows to fill first, in the box beside each job's name.", true);
+        var key = column.value;
+        var name = fieldOf[key] || key;
+        var pick = choiceFor(key);
+        var value = pick ? pick.value : text.value.trim();
+        for (var f = 0; f < ids.length; f += 1) {
+          var cells = form.querySelectorAll('[name="r' + ids[f] + "_" + name + '"]');
+          for (var g = 0; g < cells.length; g += 1) {
+            var cell = cells[g];
+            if (cell.type === "hidden") continue;
+            if (cell.type === "checkbox") cell.checked = value === "1";
+            else cell.value = value;
+          }
+        }
+        tally();
+        var label = column.options[column.selectedIndex].text;
+        say("Filled " + label + " for " + ids.length + (ids.length === 1 ? " row" : " rows") + ". Nothing is saved until you press Save.", false);
+      }
+      fillGo.addEventListener("click", fill);
+      if (text) {
+        text.addEventListener("keydown", function (event) {
+          if (event.key === "Enter") fill(event);
+        });
+      }
+    }
+
     form.addEventListener("submit", function () {
       leaving = true;
     });

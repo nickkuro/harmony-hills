@@ -160,6 +160,40 @@ page = await get("/farm/sheet");
 res = await postPairs("/farm/sheet", serialise(page.body).map(([k, v]) => [k, k === "back" ? "https://evil.example/" : v]));
 check(res.location === "/farm/sheet", "the redirect stays on the sheet", res.location);
 
+// ---- Fill a column, without scripting ------------------------------------------------------------
+{
+  const weeds = store.getFarmTasks(guildId, 500).filter((t) => /^Weed bed [1-3]$/.test(t.title)).map((t) => t.id);
+  page = await get("/farm/sheet");
+  check(page.body.includes('name="pick"') && page.body.includes('name="fill_column"') && page.body.includes("Fill ticked rows"), "each row has a tick, and the bar a Fill");
+  const auditsBefore = audits();
+  const withPicks = (body, picks, extra) => [...serialise(body, Object.fromEntries(picks.map((id) => [`pick`, true]))).filter(([k]) => k !== "pick"), ...picks.map((id) => ["pick", String(id)]), ...extra];
+  res = await postPairs("/farm/sheet", withPicks(page.body, weeds, [["fill", "1"]]).map(([k, v]) => [k, k === "fill_column" ? "pay" : k === "fill_value" ? "777" : v]));
+  check(res.status === 200 && /Filled Pays for 3 rows/.test(res.body), "Fill sends the sheet back filled, and says so", `${res.status} ${res.body.match(/sheet-fill-note[^<]*<?[^<]*/)?.[0]}`);
+  check(weeds.every((id) => new RegExp(`name="r${id}_pay" value="777" data-was="\\d+"[^>]*class="changed"`).test(res.body)), "each ticked row's cell is filled and marked changed");
+  check(weeds.every((id) => new RegExp(`name="pick" value="${id}" checked`).test(res.body)), "the ticked rows stay ticked");
+  check(weeds.every((id) => store.getFarmTask(id).pay !== 777) && audits() === auditsBefore, "nothing is saved by filling");
+  // Save what came back.
+  res = await postPairs("/farm/sheet", serialise(res.body));
+  check(res.status === 302 && /Saved 3 jobs/.test(res.flash) && weeds.every((id) => store.getFarmTask(id).pay === 777), "and Save keeps the filled cells", res.flash);
+
+  page = await get("/farm/sheet");
+  res = await postPairs("/farm/sheet", withPicks(page.body, weeds, [["fill", "1"]]).map(([k, v]) => [k, k === "fill_column" ? "urgency" : k === "fill_value" ? "Urgent" : v]));
+  check(weeds.every((id) => new RegExp(`name="r${id}_urgency"[^>]*>[\\s\\S]*?<option value="urgent" selected`).test(res.body)), "a pick column fills by its label");
+  res = await postPairs("/farm/sheet", withPicks(page.body, weeds, [["fill", "1"]]).map(([k, v]) => [k, k === "fill_column" ? "live" : k === "fill_value" ? "no" : v]));
+  check(weeds.every((id) => !new RegExp(`name="r${id}_enabled" value="1" checked`).test(res.body)), "a tick column fills with yes or no");
+  res = await postPairs("/farm/sheet", withPicks(page.body, weeds, [["fill", "1"]]).map(([k, v]) => [k, k === "fill_column" ? "urgency" : k === "fill_value" ? "panic" : v]));
+  check(res.status === 400 && /Urgency has to be one of/.test(res.body), "a pick that isn't one is refused, saying what it can be", res.body.match(/sheet-fill-note[^>]*>[^<]*/)?.[0]);
+  res = await postPairs("/farm/sheet", [...serialise(page.body), ["fill", "1"]].map(([k, v]) => [k, k === "fill_value" ? "x" : v]));
+  check(res.status === 400 && /Tick the rows to fill first/.test(res.body), "with nothing ticked, it says to tick rows first");
+  res = await postPairs("/farm/sheet", withPicks(page.body, weeds, [["fill", "1"]]).map(([k, v]) => [k, k === "fill_column" ? "nonsense" : v]));
+  check(res.status === 400 && /Pick the column/.test(res.body), "a made-up column is refused");
+  // Filling spends no token: the page's own form still saves.
+  res = await postPairs("/farm/sheet", serialise(page.body, { [`r${weeds[0]}_weight`]: "7" }));
+  check(res.status === 302 && store.getFarmTask(weeds[0]).weight === 7, "the sheet still saves after a fill or two", res.flash);
+  const forgedFill = await postPairs("/farm/sheet", withPicks(page.body, weeds, [["fill", "1"]]).map(([k, v]) => [k, k === "fill_column" ? "pay" : k === "fill_value" ? "5" : v]), "finn");
+  check(forgedFill.status !== 200 || !forgedFill.body.includes("Filled"), "somebody without the sheet can't use Fill either", forgedFill.status);
+}
+
 // ---- In a browser ----------------------------------------------------------------------------------
 {
   const { chromium } = await needBrowser(fails);
@@ -212,7 +246,7 @@ check(res.location === "/farm/sheet", "the redirect stays on the sheet", res.loc
       await tab.waitForTimeout(300);
       check(asked && tab.url().endsWith("/farm/sheet"), "leaving with unsaved changes asks first", `${asked} ${tab.url()}`);
       // Save from the browser.
-      await tab.locator(".sheet-bar button[type=submit]").click();
+      await tab.locator("[data-sheet-save]").click();
       await tab.waitForURL(/\/farm\/sheet$/);
       check(after(fence).pay === 1500 && after(water).location === "Polytunnel 2" && after(feed).enabled === 1, "saved from the browser");
       check(!(await tab.locator('th[data-col="weight"]').isVisible()), "the hidden column is remembered");
@@ -232,10 +266,48 @@ check(res.location === "/farm/sheet", "the redirect stays on the sheet", res.loc
     await tab.goto(origin + "/farm/sheet");
     await tab.locator(`input[name="r${eggs.id}_pay"]`).fill("a dozen");
     await tab.locator(`input[name="r${feed.id}_weight"]`).fill("3");
-    await tab.locator(".sheet-bar button[type=submit]").click();
+    await tab.locator("[data-sheet-save]").click();
     await tab.waitForLoadState();
     check(await tab.locator("tr.sheet-error").count() === 1, "the browser shows the refused row");
     await tab.screenshot({ path: `${S}/farm-sheet-refused.png` });
+    await ctx.close();
+  }
+  // Fill, in the page.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    await ctx.addCookies([{ name: "sh_session", value: "sess", url: origin }, { name: "sh_theme", value: "dark", url: origin }]);
+    const tab = await ctx.newPage();
+    tab.on("pageerror", (e) => errors.push(e.message));
+    await tab.goto(origin + "/farm/sheet?area=Greenhouse");
+    const ids = await tab.locator("input.sheet-pick").evaluateAll((els) => els.map((el) => el.value));
+    check(await tab.locator("[data-sheet-all]").isVisible(), "a box to tick every row shows with scripting");
+    await tab.locator("[data-sheet-all] input").check();
+    check(await tab.locator("input.sheet-pick:checked").count() === ids.length && (await tab.locator("[data-fill-go]").textContent()) === `Fill ${ids.length} rows` && ids.length > 1, "ticking it ticks them all, and the button counts them", await tab.locator("[data-fill-go]").textContent());
+    await tab.locator("[name=fill_column]").selectOption("urgency");
+    check(await tab.locator('[data-fill-choice="urgency"]').isVisible() && !(await tab.locator("[data-fill-text]").isVisible()), "a pick column offers its choices instead of typing");
+    await tab.locator('[data-fill-choice="urgency"]').selectOption("timely");
+    await tab.locator("[data-fill-go]").click();
+    check(tab.url().endsWith("/farm/sheet?area=Greenhouse"), "Fill stays on the page", tab.url());
+    const filled = await tab.evaluate((list) => list.map((id) => document.querySelector(`select[name="r${id}_urgency"]`).value), ids);
+    check(filled.every((v) => v === "timely"), "every ticked row is filled", filled.join());
+    check(/unsaved change/.test(await tab.locator("[data-sheet-count]").textContent()) && (await tab.locator("[data-fill-note]").textContent()).startsWith(`Filled Urgency for ${ids.length} rows`), "marked as changes to save, and it says so");
+    await tab.locator("[name=fill_column]").selectOption("weight");
+    await tab.locator("[data-sheet-all] input").uncheck();
+    // Shift-click ticks a run of rows.
+    await tab.goto(origin + "/farm/sheet?q=weed");
+    const boxes = tab.locator("input.sheet-pick");
+    await boxes.nth(1).click();
+    await boxes.nth(4).click({ modifiers: ["Shift"] });
+    check(await tab.locator("input.sheet-pick:checked").count() === 4, "shift-click ticks the rows between", await tab.locator("input.sheet-pick:checked").count());
+    await tab.locator("[name=fill_column]").selectOption("pay");
+    await tab.locator("[data-fill-text]").fill("650");
+    await tab.locator("[data-fill-text]").press("Enter");
+    const picked = await tab.locator("input.sheet-pick:checked").evaluateAll((els) => els.map((el) => el.value));
+    check((await tab.evaluate((list) => list.map((id) => document.querySelector(`input[name="r${id}_pay"]`).value), picked)).every((v) => v === "650"), "Enter in the value fills too, and doesn't send the form");
+    await tab.screenshot({ path: `${S}/farm-sheet-fill.png` });
+    await tab.locator("[data-sheet-save]").click();
+    await tab.waitForURL(/\/farm\/sheet\?q=weed$/);
+    check(picked.every((id) => store.getFarmTask(Number(id)).pay === 650), "and Save keeps it");
     await ctx.close();
   }
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });

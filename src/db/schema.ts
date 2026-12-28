@@ -728,6 +728,9 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   // others along, to the one who did it and each paid employee they brought.
   { table: "farm_tasks", column: "pay", definition: "INTEGER NOT NULL DEFAULT 0" },
   { table: "guild_config", column: "farm_helper_bonus", definition: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "guild_config", column: "farm_proof_channel_id", definition: "TEXT" },
+  { table: "farm_job_proofs", column: "post_channel_id", definition: "TEXT" },
+  { table: "farm_job_proofs", column: "post_message_id", definition: "TEXT" },
   // When a farm job nobody took was cleared off the board, its post taken down.
   { table: "farm_task_runs", column: "cleared_at", definition: "INTEGER" },
   // Registrations for any event: how many entries a character may send, how
@@ -1053,6 +1056,7 @@ function migrate(database: DB): void {
       farm_task_quiet_minutes        INTEGER NOT NULL DEFAULT 90,
       farm_task_daily_cap            INTEGER NOT NULL DEFAULT 6,
       farm_helper_bonus              INTEGER NOT NULL DEFAULT 0,
+      farm_proof_channel_id          TEXT,
       farm_task_ping_role_ids        TEXT    NOT NULL DEFAULT '[]',
       agency_role_ids                TEXT    NOT NULL DEFAULT '{}'
     );
@@ -1595,7 +1599,9 @@ function migrate(database: DB): void {
       submitted_at INTEGER NOT NULL,
       reviewed_by  TEXT,
       reviewed_at  INTEGER,
-      review_note  TEXT
+      review_note  TEXT,
+      post_channel_id TEXT,
+      post_message_id TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_farm_job_proofs_guild ON farm_job_proofs (guild_id, state, reviewed_at);
 
