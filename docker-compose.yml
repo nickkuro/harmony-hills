@@ -11,6 +11,10 @@ services:
       context: .
       dockerfile: Dockerfile
     image: harmony-hills-market:latest
+    # Built from this repository, never pulled: there's no such image on a
+    # registry. Without this, a deploy that pulls first (Portainer, `docker
+    # compose pull`) asks Docker Hub for it and stops at "pull access denied".
+    pull_policy: build
     container_name: harmony-hills-market
     restart: unless-stopped
 
