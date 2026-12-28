@@ -41,14 +41,14 @@ export const EventWrapUp: FC<{ wrap: WrapUp; canTreasury: boolean; canNews: bool
         <div class="tile green">
           <div class="n">{formatMoney(money.total)}</div>
           <div class="l">Raised</div>
-          <div class="s">Entries, votes, sponsors and payment links</div>
+          <div class="s">Entries, votes and payment links</div>
         </div>
         <div class="tile blue">
           <div class="n">{ours.length}</div>
           <div class="l">Worked it</div>
           <div class="s">{wrap.signedUp} signed up{agency.length ? `, ${agency.length} from agencies` : ""}</div>
         </div>
-        <div class="tile">
+        <div class="tile gold">
           <div class="n">{wrap.registrations.reduce((total, row) => total + row.entries, 0)}</div>
           <div class="l">Entries</div>
           <div class="s">
@@ -57,7 +57,7 @@ export const EventWrapUp: FC<{ wrap: WrapUp; canTreasury: boolean; canNews: bool
               : `Across ${wrap.registrations.length} registration${wrap.registrations.length === 1 ? "" : "s"}`}
           </div>
         </div>
-        <div class="tile">
+        <div class="tile red">
           <div class="n">{wrap.interested}</div>
           <div class="l">Interested</div>
           <div class="s">Pressed Interested on the public post</div>
@@ -96,10 +96,12 @@ export const EventWrapUp: FC<{ wrap: WrapUp; canTreasury: boolean; canNews: bool
                 <td>Votes</td>
                 <td class="num">{formatMoney(money.votes)}</td>
               </tr>
-              <tr>
-                <td>Sponsors</td>
-                <td class="num">{formatMoney(money.sponsors)}</td>
-              </tr>
+              {money.sponsors > 0 ? (
+                <tr>
+                  <td>Sponsors</td>
+                  <td class="num">{formatMoney(money.sponsors)}</td>
+                </tr>
+              ) : null}
               <tr>
                 <td>Payment links</td>
                 <td class="num">{formatMoney(money.links)}</td>
@@ -178,7 +180,7 @@ export const EventWrapUp: FC<{ wrap: WrapUp; canTreasury: boolean; canNews: bool
       <section class="wrap-section">
         <h2>For a news post</h2>
         <p class="muted small">
-          Plain sentences to start from: who worked it, what was raised, who won and who sponsored.
+          Plain sentences to start from: who worked it, what came in and who won.
           {canNews ? (
             <>
               {" "}

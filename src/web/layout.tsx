@@ -157,6 +157,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/treasury", label: "Payroll", icon: "treasury", feature: "treasury" },
       { href: "/treasury/budget", label: "Budget", icon: "budget", feature: "treasury" },
+      { href: "/treasury/report", label: "Monthly report", icon: "budget", feature: "treasury" },
       { href: "/donations", label: "Sales", icon: "donations", feature: "treasury" },
       { href: "/treasury/reimbursements", label: "Reimbursements", icon: "budget", feature: "treasury", count: "reimbursements" },
       { href: "/treasury/refunds", label: "Refunds", icon: "donations", feature: "treasury", count: "refunds" },

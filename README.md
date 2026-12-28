@@ -2904,6 +2904,28 @@ under Sales**.
 The first check after switching the watcher on records everything already in
 the account **without announcing each one**: one summary instead of a wall.
 
+## The monthly report
+
+**Treasury → Monthly report** (`/treasury/report`, for anybody with **See
+payroll**) is a calendar month of money on one page, with the months before it
+a click away:
+
+- **In**, from where: plain donations, payment links (donations and sales
+  apart), registration entries, votes, sponsors and partner orders. Each
+  payment is put down to what it paid for by the link it came through; one that
+  came through none of ours is a plain donation. It's the budget's count: live,
+  successful Fleeca payments, less anything refunded. Of what came in, how much
+  was given rather than bought.
+- **Out:** payroll runs paid that month, and spending by category set against
+  the budget's line for it (when the budget is monthly), with anything over
+  marked. Reimbursements paid back to staff are among the spending.
+- **Refunds** sent that month (already taken off money in), and any still to
+  send.
+- **The year to that month:** in, out and ahead or behind for each, starting
+  from the first month anything happened.
+- **Download as a spreadsheet (CSV):** a line per payment in, payroll run and
+  receipt, in date order, with totals at the foot.
+
 ## Refunds
 
 **Treasury → Refunds** lists money owed back, badged on the menu for whoever can

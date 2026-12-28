@@ -624,6 +624,35 @@ a:hover { text-decoration: underline; }
   .tb-search { display: none; }
   .tb-search-link { display: flex; }
 }
+/* The monthly money report. */
+.report-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.report-pick select { width: auto; margin: 0; }
+.report-pick .btn:last-child { margin-left: auto; }
+.report-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.report-section { margin-top: 22px; min-width: 0; }
+.report-section h2 { margin: 0 0 8px; font-size: 17px; }
+table.report-table { width: 100%; }
+table.report-table td.num, table.report-trend .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.report-table tr.total td { font-weight: 700; border-top: 2px solid var(--line); }
+table.report-table tr.over td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+.tone-bad { color: var(--bad-text); }
+.report-scroll { overflow-x: auto; }
+table.report-trend { width: 100%; }
+table.report-trend tr.this td { background: var(--accent-tint); font-weight: 600; }
+table.report-trend td.bars, table.report-trend th.bars { width: 34%; min-width: 120px; }
+table.report-trend .bar, .report-key .bar { display: block; height: 6px; border-radius: 3px; margin: 2px 0; }
+.bar.in { background: var(--ok, #1f9d6b); }
+.bar.none { visibility: hidden; }
+.money-report .tiles { margin-top: 16px; }
+.bar.out { background: var(--warn); }
+.report-key .bar { display: inline-block; width: 18px; vertical-align: middle; margin: 0 4px 0 10px; }
+@media (max-width: 640px) {
+  table.report-trend .bars, .report-key { display: none; }
+}
+@media (max-width: 800px) {
+  .report-cols { grid-template-columns: 1fr; }
+  .report-pick .btn:last-child { margin-left: 0; }
+}
 /* An event's wrap-up. */
 .wrap-section { margin-top: 26px; }
 .wrap-section h2 { margin: 0 0 8px; font-size: 17px; }

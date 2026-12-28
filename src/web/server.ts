@@ -181,6 +181,8 @@ import * as refundStore from "../db/refundStore.js";
 import * as refundOps from "../ops/refunds.js";
 import { RefundsPage } from "./routes/refunds.js";
 import { EventWrapUp, WrapUpLink } from "./routes/eventWrapUp.js";
+import { MoneyReportPage } from "./routes/moneyReport.js";
+import { buildMonthReport, monthCsv, monthOf, nextMonth, parseMonth, previousMonth, type MonthBounds } from "../moneyReport.js";
 import { buildWrapUp } from "../eventWrapUp.js";
 import { SearchPage, matches, searchWords, snippetOf, type SearchGroup, type SearchHit } from "./routes/search.js";
 import type { IconName } from "./icons.js";
@@ -6396,6 +6398,46 @@ export function createWebServer(
 
     return { excluded: fresh.excluded, applications };
   }
+
+  // A month of money: in by source, out by payroll and spending, the year so
+  // far. Ahead of /treasury/:id, which would take "report" for a run.
+  function reportMonth(c: Context) {
+    const now = monthOf(Date.now());
+    const asked = parseMonth(c.req.query("month"));
+    // Not into the future: there's nothing there to report.
+    return asked && asked.start <= now.start ? asked : now;
+  }
+
+  app.get("/treasury/report", gate("treasury"), (c) => {
+    const bounds = reportMonth(c);
+    const now = monthOf(Date.now());
+    const months: MonthBounds[] = [];
+    for (let month = now, i = 0; i < 24; i += 1, month = previousMonth(month)) months.push(month);
+    if (!months.some((month) => month.key === bounds.key)) months.push(bounds);
+    return shell(
+      c,
+      `Money in ${bounds.label}`,
+      MoneyReportPage({
+        report: buildMonthReport(web.guildId, bounds),
+        months,
+        previous: previousMonth(bounds),
+        next: bounds.key === now.key ? null : nextMonth(bounds),
+        current: bounds.key === now.key,
+      }),
+    );
+  });
+
+  app.get("/treasury/report.csv", gate("treasury"), (c) => {
+    const bounds = reportMonth(c);
+    const csv = monthCsv(web.guildId, buildMonthReport(web.guildId, bounds));
+    return new Response(csv, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="money-${bounds.key}.csv"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
+  });
 
   app.get("/treasury/:id", gate("treasury"), (c) => {
     const run = store.getPayrollRun(Number(c.req.param("id")));

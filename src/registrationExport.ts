@@ -11,7 +11,9 @@ import { voteTotals } from "./ops/registrationJudging.js";
  */
 
 /** A cell, quoted where it has to be, and never read by a spreadsheet as a formula. */
-function cell(value: unknown): string {
+export function csvCell(value: unknown): string {
+  // A number is a number: -3000 is an amount, not a formula.
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
   let text = value === null || value === undefined ? "" : String(value);
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -58,5 +60,5 @@ export function entriesCsv(registration: Registration, publicUrl: string): strin
       return answerText(question, answers.get(entry.id)?.get(question.id));
     }),
   ]);
-  return [header, ...rows].map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+  return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

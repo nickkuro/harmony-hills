@@ -1,7 +1,6 @@
 import * as store from "./db/store.js";
 import * as registrationStore from "./db/registrationStore.js";
 import * as forms from "./db/registrationFormStore.js";
-import * as sponsors from "./db/sponsorStore.js";
 import * as payLinks from "./db/payLinkStore.js";
 import * as refunds from "./db/refundStore.js";
 import { recordName } from "./characters.js";
@@ -12,7 +11,7 @@ import type { ShiftRow } from "./types.js";
 
 /**
  * Everything about an event once it's over, on one page: who worked it, what
- * its registrations took in (entries, votes, sponsors), its payment links, the
+ * its registrations took in (entries and votes), its payment links, the
  * winners, and a summary written to paste into a news post.
  *
  * Read live each time, so a late payment or a result announced afterwards
@@ -90,7 +89,8 @@ export function buildWrapUp(event: ShiftRow, discordNames: Map<string, string>, 
     .map((registration) => {
       const counts = registrationStore.countsFor(registration.id);
       const votes = forms.voteMoney(registration.id);
-      const paidSponsors = sponsors.paidSponsors(registration.id);
+      // The market takes no sponsors; the fields stay so the page reads the same.
+      const paidSponsors: { business: string; amount: number; paidAmount: number | null }[] = [];
       const questions = forms.questionsFor(registration.id).filter((question) => question.public && question.kind !== "image");
       const answers = forms.answersForRegistration(registration.id);
       const winners = registrationStore
@@ -137,11 +137,11 @@ export function buildWrapUp(event: ShiftRow, discordNames: Map<string, string>, 
   };
   money.total = money.entries + money.votes + money.sponsors + money.links;
 
-  // Refunds still owed against this event's entries, votes and sponsors.
+  // Refunds still owed against this event's entries and votes.
   const ids = {
     entry: new Set(registrations.flatMap((row) => registrationStore.listEntries(row.id).map((entry) => entry.id))),
     votes: new Set(registrations.flatMap((row) => forms.voteBuysFor(row.id).map((buy) => buy.id))),
-    sponsor: new Set(registrations.flatMap((row) => sponsors.listSponsors(row.id).map((sponsor) => sponsor.id))),
+    sponsor: new Set<number>(),
   };
   const owed = refunds
     .listRefunds(event.guildId, 1000)
@@ -169,7 +169,7 @@ function list(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** Plain sentences, for a news post: who, how much, who won, who sponsored. */
+/** Plain sentences, for a news post: who, how much, who won. */
 function summaryOf(wrap: Omit<WrapUp, "summary">): string {
   const lines: string[] = [];
   const where = wrap.event.location ? ` at ${wrap.event.location}` : "";
@@ -187,7 +187,7 @@ function summaryOf(wrap: Omit<WrapUp, "summary">): string {
       wrap.money.entries ? `${formatMoney(wrap.money.entries)} from entries` : null,
       wrap.money.votes ? `${formatMoney(wrap.money.votes)} from votes` : null,
       wrap.money.sponsors ? `${formatMoney(wrap.money.sponsors)} from sponsors` : null,
-      wrap.money.links ? `${formatMoney(wrap.money.links)} in payments and donations` : null,
+      wrap.money.links ? `${formatMoney(wrap.money.links)} in payments` : null,
     ].filter((part): part is string => Boolean(part));
     lines.push(`Together we raised ${formatMoney(wrap.money.total)}${parts.length > 1 ? `: ${list(parts)}` : ""}.`);
   }
