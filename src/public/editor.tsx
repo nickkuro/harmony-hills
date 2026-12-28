@@ -113,6 +113,9 @@ export const EditorBar: FC<{ page: SitePageRow; csrf: string; editedBy: string |
       <a class="ed-btn" href="/site/images">
         Photos
       </a>
+      <a class="ed-btn" href="/site/positions">
+        Positions
+      </a>
       {page.draft ? (
         <a class="ed-btn" href={`/site/preview?page=${encodeURIComponent(page.slug)}`}>
           Preview
@@ -191,7 +194,7 @@ export const EditorBar: FC<{ page: SitePageRow; csrf: string; editedBy: string |
 // A block's settings form
 // ---------------------------------------------------------------------------
 
-const Thumbs: FC<{ name: string; assets: SiteAssetRow[]; selected: number[]; multiple: boolean }> = ({ name, assets, selected, multiple }) => (
+export const Thumbs: FC<{ name: string; assets: SiteAssetRow[]; selected: number[]; multiple: boolean }> = ({ name, assets, selected, multiple }) => (
   <div class="ed-thumbs">
     {multiple ? null : (
       <label class="ed-thumb none">
@@ -530,8 +533,8 @@ export const PageList: FC<{ pages: SitePageRow[]; csrf: string }> = ({ pages, cs
     </div>
 
     <p class="muted small">
-      Each position's own page is written on the dashboard, under <a href="/settings/positions">Settings → Positions</a>,
-      with the line on its card. The Positions page here lists them by itself.
+      Each position's own page is built from its words and photo: change them under{" "}
+      <a href="/site/positions">Positions</a>, with the line on its card. The Positions page here lists them by itself.
     </p>
 
     <h2>Start a new page</h2>
@@ -552,7 +555,7 @@ export const PageList: FC<{ pages: SitePageRow[]; csrf: string }> = ({ pages, cs
       </button>
     </form>
     <p class="muted small">
-      <a href="/site/images">The photo library</a> · <a href="/dashboard">Back to the dashboard</a>
+      <a href="/site/images">The photo library</a> · <a href="/site/positions">Positions</a> · <a href="/dashboard">Back to the dashboard</a>
     </p>
   </div>
 );

@@ -122,4 +122,12 @@ export const EDITOR_STYLESHEET = `
   .ed-tr { grid-template-columns: 1fr; }
   .ed-pop > .ed-card { position: fixed; left: 16px; right: 16px; top: 56px; width: auto; }
 }
+.ed-position { margin: 0 0 18px; }
+.ed-position-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.ed-position-head h2 { margin: 0; font-size: 20px; }
+.ed-position-photo { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ed-position-photo summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
+.ed-upload { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-top: 12px; }
+.ed-upload label { margin: 0; }
+.ed-upload input[type="text"] { width: 18em; max-width: 100%; }
 `;

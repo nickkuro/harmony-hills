@@ -740,6 +740,8 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: "registrations", column: "results_at", definition: "INTEGER" },
   // A vote can cost money, as a donation: buy as many as you like.
   { table: "registrations", column: "vote_fee", definition: "INTEGER NOT NULL DEFAULT 0" },
+  // A photo beside a position's words on its page.
+  { table: "position_profiles", column: "photo_id", definition: "INTEGER" },
   // Entries checked by staff before they're shown, and contests announced in Discord.
   { table: "registrations", column: "approve_entries", definition: "INTEGER NOT NULL DEFAULT 0" },
   { table: "registrations", column: "announce", definition: "INTEGER NOT NULL DEFAULT 0" },
@@ -2278,6 +2280,7 @@ function migrate(database: DB): void {
       about        TEXT    NOT NULL DEFAULT '',
       duties       TEXT    NOT NULL DEFAULT '',
       requirements TEXT    NOT NULL DEFAULT '',
+      photo_id     INTEGER,
       updated_at   INTEGER NOT NULL,
       updated_by   TEXT,
       PRIMARY KEY (guild_id, position)

@@ -4350,12 +4350,18 @@ the line on its card on the positions page, what the role is, what you'll do and
 the requirements (the last two in Markdown). Volunteering is one card on the
 website, so its words are in their own box beside the positions.
 
+The same words, and a **photo** for each position, are on the site editor's
+**Positions** page (`/site/positions`, linked from the editor), for anybody who
+can edit the website: pick one from the photo library, or upload one there.
+
 Each position's page, `/positions/<name>`, is built from those words, with the
-pay, the hours ceiling, the minimum age, whether it's hiring and the way to
-apply added live. A section with nothing written is left off. These pages aren't
-in the site editor; staff who can change positions get an **Edit on the
-dashboard** bar on them instead, which opens the right card. Renaming a position
-carries its words with it. The positions page itself stays in the site editor,
+photo beside them where there is one, and the pay, the hours ceiling, the
+minimum age, whether it's hiring and the way to apply added live. A section with
+nothing written is left off. These pages aren't edited section by section;
+website editors get an **Edit this page** bar that opens the position on the
+Positions page, and Configuration holders one that opens its dashboard card. A
+photo a position uses can't be deleted from the library. Renaming a position
+carries its words and photo with it. The positions page itself stays in the site editor,
 and lists the positions by itself.
 
 Words written on a position's page in the site editor before this were moved to

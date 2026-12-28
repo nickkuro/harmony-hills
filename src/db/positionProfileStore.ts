@@ -18,6 +18,8 @@ export interface PositionProfile {
   duties: string;
   /** What an applicant needs, in Markdown. */
   requirements: string;
+  /** A photo from the site's library, beside the words on its page. */
+  photoId: number | null;
   updatedAt: number;
   updatedBy: string | null;
 }
@@ -31,6 +33,7 @@ interface ProfileDbRow {
   about: string;
   duties: string;
   requirements: string;
+  photo_id: number | null;
   updated_at: number;
   updated_by: string | null;
 }
@@ -42,6 +45,7 @@ const toProfile = (row: ProfileDbRow): PositionProfile => ({
   about: row.about,
   duties: row.duties,
   requirements: row.requirements,
+  photoId: row.photo_id ?? null,
   updatedAt: row.updated_at,
   updatedBy: row.updated_by,
 });
@@ -77,4 +81,22 @@ export function renameProfile(guildId: string, from: string, to: string): void {
   getDatabase()
     .prepare("UPDATE OR REPLACE position_profiles SET position = ? WHERE guild_id = ? AND position = ?")
     .run(to, guildId, from);
+}
+
+/** The photo beside a position's words, or none. Its words, if it has none yet, start empty. */
+export function setProfilePhoto(guildId: string, position: string, photoId: number | null, by: string | null): PositionProfile {
+  getDatabase()
+    .prepare(
+      `INSERT INTO position_profiles (guild_id, position, photo_id, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (guild_id, position) DO UPDATE SET photo_id = excluded.photo_id, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    )
+    .run(guildId, position, photoId, Date.now(), by);
+  return getProfile(guildId, position)!;
+}
+
+/** The positions whose page shows this photo. */
+export function positionsUsingPhoto(guildId: string, photoId: number): string[] {
+  return (
+    getDatabase().prepare("SELECT position FROM position_profiles WHERE guild_id = ? AND photo_id = ?").all(guildId, photoId) as { position: string }[]
+  ).map((row) => row.position);
 }

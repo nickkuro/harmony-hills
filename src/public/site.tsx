@@ -256,14 +256,18 @@ export function registerPublicSite(app: Hono<any>, deps: SiteDeps): SiteKit {
     // words from there, and the pay, hiring and the apply button live.
     return kit.renderPage(c, `positions/${slug}`, next, {
       blocks: positionBlocks(position, profiles.getProfile(guildId, profileKey(position))),
-      editBar: (
+      // Website editors change it in the site editor; Configuration, on the dashboard.
+      editBar: (inSiteEditor: boolean) => (
         <div class="ed-bar">
           <div class="ed-wrap">
             <span class="ed-dot" aria-hidden="true" />
-            <span>This page is written on the dashboard, on the Positions page.</span>
+            <span>This page is built from its position's words and photo.</span>
             <span class="ed-spacer" />
-            <a class="ed-btn primary" href={`/settings/positions#website-${position.slug}`}>
-              Edit on the dashboard
+            <a
+              class="ed-btn primary"
+              href={inSiteEditor ? `/site/positions#position-${position.slug}` : `/settings/positions#website-${position.slug}`}
+            >
+              {inSiteEditor ? "Edit this page" : "Edit on the dashboard"}
             </a>
           </div>
         </div>
@@ -289,7 +293,12 @@ export function registerPublicSite(app: Hono<any>, deps: SiteDeps): SiteKit {
 /** The pieces other public routes — the editor, applying — build their pages from. */
 export interface SiteKit {
   frame: (c: Context, frame: Frame, body: unknown) => Promise<Response>;
-  renderPage: (c: Context, slug: string, next: Next | null, built?: { blocks: Block[]; editBar: unknown }) => Promise<Response>;
+  renderPage: (
+    c: Context,
+    slug: string,
+    next: Next | null,
+    built?: { blocks: Block[]; editBar: (inSiteEditor: boolean) => unknown },
+  ) => Promise<Response>;
   /** The site's own "nothing here", with a 404. */
   notFound: (c: Context) => Promise<Response>;
   assetsFor: (blocks: Block[]) => Map<number, site.SiteAssetRow>;
@@ -359,7 +368,7 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
     c: Context,
     slug: string,
     next: Next | null,
-    built?: { blocks: Block[]; editBar: unknown },
+    built?: { blocks: Block[]; editBar: (inSiteEditor: boolean) => unknown },
   ): Promise<Response> => {
     ensureSite(guildId);
     const found = site.getSitePage(guildId, slug);
@@ -404,13 +413,13 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
         path: slug ? `/${slug}` : "/",
         // A built page is changed where its words are kept, by whoever can change those.
         editBar: built
-          ? viewer?.can("config")
-            ? built.editBar
+          ? editor || viewer?.can("config")
+            ? built.editBar(editor)
             : null
           : editor
             ? EditBar({ page: found, hidden: getCookie(c, EDIT_BAR_COOKIE) === "hidden", path: slug ? `/${slug}` : "/" })
             : null,
-        styles: editor || (built && viewer?.can("config")) ? EDITOR_CSS : null,
+        styles: editor || viewer?.can("config") ? EDITOR_CSS : null,
       },
       <>
         {blocks.map((block) => (
@@ -429,14 +438,12 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
  */
 function positionBlocks(position: PublicPosition, profile: profiles.PositionProfile | null): Block[] {
   const about = profile?.about || profile?.summary || "";
+  const eyebrow = position.track === "volunteer" ? "Volunteering" : "Paid position";
   return readBlocks([
-    {
-      id: "intro",
-      type: "intro",
-      eyebrow: position.track === "volunteer" ? "Volunteering" : "Paid position",
-      heading: position.name,
-      body: about,
-    },
+    // With a photo, the words sit beside it; without, they open the page.
+    profile?.photoId
+      ? { id: "intro", type: "split", eyebrow, heading: position.name, body: about, image: profile.photoId, side: "right" }
+      : { id: "intro", type: "intro", eyebrow, heading: position.name, body: about },
     ...(profile?.duties ? [{ id: "duties", type: "text", heading: "What you'll do", body: profile.duties }] : []),
     ...(profile?.requirements ? [{ id: "requirements", type: "text", heading: "Requirements", body: profile.requirements }] : []),
     {

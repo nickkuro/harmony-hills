@@ -65,17 +65,45 @@ check(page.body.includes("Hands-on work on the farm, paid by the shift.") && !pa
 page = await get("/positions/farmhand-worker");
 check(page.body.includes("Get your hands dirty") && page.body.includes("What you'll do") && page.body.includes("Planting, watering") && page.body.includes("Requirements") && page.body.includes("A driving licence"), "the position's page is built from it");
 check(page.body.includes("Interested?") && page.body.includes("$11,000"), "with the pay and the way to apply, live");
-check(!page.body.includes("Edit on the dashboard"), "visitors see no editing bar");
+check(!page.body.includes("Edit on the dashboard") && !page.body.includes("Edit this page"), "visitors see no editing bar");
 page = await get("/positions/volunteer");
 check(page.status === 200 && !page.body.includes("What you'll do") && !page.body.includes("Placeholder"), "empty sections are left off, and no placeholders show");
 page = await get("/positions/farmhand-worker", "sh_session=sess");
-check(page.body.includes("Edit on the dashboard") && page.body.includes("/settings/positions#website-farmhand-worker") && !page.body.includes("Edit this page"), "staff get a link to edit it on the dashboard, not in the site editor");
+check(page.body.includes("Edit this page") && page.body.includes("/site/positions#position-farmhand-worker") && !page.body.includes("/site/edit?page=positions"), "website editors get a link to its words and photo, not the page editor");
 
 // ---- The site editor points elsewhere ------------------------------------------------------------------
 page = await get("/site/edit?page=positions/farmhand-worker", "sh_session=sess");
-check(page.status === 302 && page.location === "/settings/positions#website-farmhand-worker", "the site editor sends a position's page to the dashboard", `${page.status} ${page.location}`);
+check(page.status === 302 && page.location === "/site/positions#position-farmhand-worker", "the page editor sends a position's page to its words and photo", `${page.status} ${page.location}`);
 page = await get("/site/pages", "sh_session=sess");
-check(!page.body.includes("/positions/farmhand-worker") && page.body.includes("Settings → Positions"), "the editor's page list leaves them out and says where they went");
+check(!page.body.includes("/positions/farmhand-worker") && page.body.includes('href="/site/positions"'), "the editor's page list leaves them out and says where they went");
+
+// ---- The site editor's Positions page, and photos ------------------------------------------------------
+page = await get("/site/positions", "sh_session=sess");
+check(page.status === 200 && page.body.includes('id="position-farmhand-worker"') && page.body.includes('id="position-volunteer"') && page.body.includes("Hands-on work on the farm"), "website editors have a Positions page with every position's words");
+const sitePost = async (path, fields) => {
+  const body = new URLSearchParams({ _csrf: "csrf" });
+  for (const [k, v] of Object.entries(fields)) body.append(k, v);
+  const r = await fetch(base + path, { method: "POST", redirect: "manual", headers: { origin, cookie: "sh_session=sess", "content-type": "application/x-www-form-urlencoded" }, body });
+  return { status: r.status, location: r.headers.get("location"), flash: flashOf(r) };
+};
+let siteRes = await sitePost("/site/positions/words", { position: "Farmhand/Worker", slug: "farmhand-worker", summary: "Hands-on work on the farm, paid by the shift.", about: "Get your hands dirty on our farm and nursery.", duties: "Planting, watering and harvesting, most evenings.", requirements: "A driving licence." });
+check(siteRes.location === "/site/positions#position-farmhand-worker" && /Nothing had changed/.test(siteRes.flash), "the words save from there too, back to the same position", siteRes.flash);
+const siteStore = await import(`${B}/db/siteStore.js`);
+const { pngFixture } = await import("./support/env.mjs");
+const photo = siteStore.createSiteAsset ? null : null;
+const fd = new FormData(); fd.append("_csrf", "csrf"); fd.append("back", "/site/positions#position-farmhand-worker"); fd.append("alt", "A farmhand with a crate"); fd.append("file", new Blob([pngFixture(320, 200)], { type: "image/png" }), "farm.png");
+const up = await fetch(base + "/site/images/upload", { method: "POST", redirect: "manual", headers: { origin, cookie: "sh_session=sess" }, body: fd });
+const asset = siteStore.getSiteAssets(guildId)[0];
+check(up.status === 302 && up.headers.get("location") === "/site/positions#position-farmhand-worker" && asset, "a photo uploads from the same page and comes back to it", up.headers.get("location"));
+siteRes = await sitePost("/site/positions/photo", { position: "Farmhand/Worker", slug: "farmhand-worker", photo: String(asset.id) });
+check(profiles.getProfile(guildId, "Farmhand/Worker").photoId === asset.id && /Set the photo/.test(siteRes.flash), "and is set beside the position's words", siteRes.flash);
+page = await get("/positions/farmhand-worker");
+check(page.body.includes(`/site-assets/${asset.id}`) || page.body.includes("A farmhand with a crate"), "the position's page shows it beside the words", page.body.match(/<img[^>]*>/)?.[0]);
+const del = await sitePost("/site/images/delete", { id: String(asset.id), asset: String(asset.id) });
+check(siteStore.getSiteAsset(asset.id) !== null, "a photo a position's page uses can't be deleted", del.flash);
+siteRes = await sitePost("/site/positions/photo", { position: "Farmhand/Worker", slug: "farmhand-worker", photo: "" });
+check(profiles.getProfile(guildId, "Farmhand/Worker").photoId === null, "and it can be taken off again");
+void photo;
 
 // ---- Editing on the dashboard ----------------------------------------------------------------------------
 page = await get("/settings/positions", "sh_session=sess");

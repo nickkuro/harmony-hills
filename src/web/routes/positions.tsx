@@ -56,7 +56,10 @@ const WebsiteWords: FC<{
         {profile?.requirements ?? ""}
       </textarea>
     </label>
-    <p class="muted small">A section with nothing written is left off the page.</p>
+    <p class="muted small">
+      A section with nothing written is left off the page. A photo for it, and the same words, can be set by website editors in
+      the site editor's <a href={`${publicUrl}/site/positions#position-${slug}`}>Positions</a> page.
+    </p>
     <button class="btn" type="submit">
       Save what the website says
     </button>

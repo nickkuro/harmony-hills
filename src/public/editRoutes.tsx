@@ -12,6 +12,10 @@ import { RenderBlock, type RenderContext } from "./render.js";
 import { ensureSite } from "./seed.js";
 import { EDITOR_CSS, EDITOR_JS } from "./assets.js";
 import type { SiteDeps, SiteKit } from "./site.js";
+import * as profiles from "../db/positionProfileStore.js";
+import { profileKey, publicPositions } from "./live.js";
+import { savePositionWords, setPositionPhoto } from "../ops/positionProfiles.js";
+import { PositionsEditor } from "./positionsEditor.js";
 
 /**
  * The editor's routes.
@@ -158,8 +162,8 @@ export function registerEditor(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
 
     const page = site.getSitePage(guildId, c.req.query("page") ?? "");
     if (!page) return c.redirect("/site/pages");
-    // A position's page is written on the dashboard now.
-    if (page.slug.startsWith("positions/")) return c.redirect(`/settings/positions#website-${page.slug.slice("positions/".length)}`);
+    // A position's page is built from its words and photo, changed on their own page.
+    if (page.slug.startsWith("positions/")) return c.redirect(`/site/positions#position-${page.slug.slice("positions/".length)}`);
 
     const blocks = siteOps.workingBlocks(page);
     const ctx: RenderContext = { guildId, page, editing: true, assets: kit.assetsFor(blocks), signedIn: false, organisation: store.getConfig(guildId).organisationName };
@@ -186,8 +190,8 @@ export function registerEditor(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
     if (viewer instanceof Response) return viewer;
     const page = site.getSitePage(guildId, c.req.query("page") ?? "");
     if (!page) return c.redirect("/site/pages");
-    // A position's page is written on the dashboard now.
-    if (page.slug.startsWith("positions/")) return c.redirect(`/settings/positions#website-${page.slug.slice("positions/".length)}`);
+    // A position's page is built from its words and photo, changed on their own page.
+    if (page.slug.startsWith("positions/")) return c.redirect(`/site/positions#position-${page.slug.slice("positions/".length)}`);
 
     const blocks = siteOps.workingBlocks(page);
     const ctx: RenderContext = { guildId, page, editing: false, assets: kit.assetsFor(blocks), signedIn: false, organisation: store.getConfig(guildId).organisationName };
@@ -368,6 +372,49 @@ export function registerEditor(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
   // -------------------------------------------------------------------------
   // Photos
   // -------------------------------------------------------------------------
+
+  // -------------------------------------------------------------------------
+  // Positions: each one's words and photo
+  // -------------------------------------------------------------------------
+
+  app.get("/site/positions", async (c) => {
+    const viewer = await editor(c);
+    if (viewer instanceof Response) return viewer;
+    ensureSite(guildId);
+    const all = profiles.profilesFor(guildId);
+    return kit.frame(
+      c,
+      { title: "Positions", path: "/site/positions", staff: true, noindex: true, styles: EDITOR_CSS, script: EDITOR_JS },
+      <PositionsEditor
+        positions={publicPositions(guildId).map((position) => ({ position, key: profileKey(position), profile: all.get(profileKey(position)) }))}
+        assets={site.getSiteAssets(guildId)}
+        csrf={viewer.session.csrfToken}
+      />,
+    );
+  });
+
+  for (const verb of ["words", "photo"] as const) {
+    app.post(`/site/positions/${verb}`, async (c) => {
+      const viewer = await editor(c);
+      if (viewer instanceof Response) return viewer;
+      const body = await c.req.parseBody();
+      const text = (name: string) => (typeof body[name] === "string" ? (body[name] as string) : "");
+      const slug = /^[a-z0-9-]{1,80}$/.test(text("slug")) ? text("slug") : "";
+      const back = `/site/positions${slug ? `#position-${slug}` : ""}`;
+      const failure = checkCsrf(c, web, viewer, text("_csrf") || undefined);
+      if (failure) return answer(c, { ok: false, reason: failure.reason }, back);
+      const result =
+        verb === "words"
+          ? savePositionWords(client, viewer.member.id, guildId, text("position"), {
+              summary: text("summary"),
+              about: text("about"),
+              duties: text("duties"),
+              requirements: text("requirements"),
+            })
+          : setPositionPhoto(client, viewer.member.id, guildId, text("position"), text("photo") ? Number(text("photo")) : null);
+      return answer(c, result, back);
+    });
+  }
 
   app.get("/site/images", async (c) => {
     const viewer = await editor(c);
