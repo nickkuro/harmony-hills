@@ -1137,7 +1137,7 @@ export async function saveSheet(client: Client, actorId: string, guildId: string
   const guild = await client.guilds.fetch(guildId).catch(() => null);
   const actor = guild ? await guild.members.fetch(actorId).catch(() => null) : null;
   if (!actor || !mayMassEdit(actor, store.getConfig(guildId))) {
-    return { ok: false, reason: "Editing jobs in a sheet is for the Founder, the Co-Founder, and anybody with the Config permission.", rowErrors: {} };
+    return { ok: false, reason: "Editing jobs in a sheet is for the Owner, the Co-Owner, and anybody with the Config permission.", rowErrors: {} };
   }
   const rowErrors: Record<number, string> = {};
   const changes: { task: FarmTaskRow; patch: Parameters<typeof store.updateFarmTask>[1] }[] = [];

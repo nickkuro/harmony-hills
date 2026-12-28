@@ -48,7 +48,7 @@ export interface Registration {
   voteClosesAt: number | null;
   /** When the results were announced, or null while they haven't been. */
   resultsAt: number | null;
-  /** Dollars a vote, as a donation, or 0 for one free vote each. */
+  /** Dollars a vote, or 0 for one free vote each. */
   voteFee: number;
   /** Entries are checked by staff before they're shown on the website. */
   approveEntries: boolean;

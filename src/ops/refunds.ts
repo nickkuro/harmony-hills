@@ -12,8 +12,8 @@ import { fail, ok, type OpResult } from "./types.js";
  * Money owed back. Noted by the bot where it spots it, and settled by staff
  * under Treasury → Refunds: sent back through Fleeca to the account that paid,
  * marked refunded by hand (cash, or sent some other way), or kept, with a note
- * why. A refund that's sent or marked takes the money out of the donations
- * and the donor's year, where it was ever counted there.
+ * why. A refund that's sent or marked takes the money back off the Sales
+ * list.
  */
 
 export const CAUSE_LABEL: Record<RefundCause, string> = {

@@ -189,7 +189,7 @@ function summaryOf(wrap: Omit<WrapUp, "summary">): string {
       wrap.money.sponsors ? `${formatMoney(wrap.money.sponsors)} from sponsors` : null,
       wrap.money.links ? `${formatMoney(wrap.money.links)} in payments` : null,
     ].filter((part): part is string => Boolean(part));
-    lines.push(`Together we raised ${formatMoney(wrap.money.total)}${parts.length > 1 ? `: ${list(parts)}` : ""}.`);
+    lines.push(`In all, it took in ${formatMoney(wrap.money.total)}${parts.length > 1 ? `: ${list(parts)}` : ""}.`);
   }
 
   for (const registration of wrap.registrations) {

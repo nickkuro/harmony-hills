@@ -7301,7 +7301,7 @@ export function createWebServer(
   }
 
   /** The sheet changes many jobs at once, so it's held to the same rule as the bulk tools. */
-  const SHEET_REFUSED = "Editing jobs in a sheet is for the Founder, the Co-Founder, and anybody with the Config permission.";
+  const SHEET_REFUSED = "Editing jobs in a sheet is for the Owner, the Co-Owner, and anybody with the Config permission.";
 
   app.get("/farm/sheet", gate("farmtasks.manage"), (c) => {
     if (!c.get("viewer").mayMassEdit()) {

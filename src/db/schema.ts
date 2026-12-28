@@ -741,7 +741,7 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: "registrations", column: "vote_opens_at", definition: "INTEGER" },
   { table: "registrations", column: "vote_closes_at", definition: "INTEGER" },
   { table: "registrations", column: "results_at", definition: "INTEGER" },
-  // A vote can cost money, as a donation: buy as many as you like.
+  // A vote can cost money: buy as many as you like.
   { table: "registrations", column: "vote_fee", definition: "INTEGER NOT NULL DEFAULT 0" },
   // A photo beside a position's words on its page.
   { table: "position_profiles", column: "photo_id", definition: "INTEGER" },
@@ -2358,8 +2358,8 @@ function migrate(database: DB): void {
     CREATE INDEX IF NOT EXISTS idx_registration_votes_entry ON registration_votes (entry_id);
 
     -- Votes bought, where voting costs money: as many as somebody likes, each
-    -- lot paid through a Fleeca link of its own. The money is a gift, so it's
-    -- left in the donations and counted to the voter's giving. "status" is
+    -- lot paid through a Fleeca link of its own. The money is a sale, so it's
+    -- left on the Sales list. "status" is
     -- unpaid, paid (counted), or late (paid after voting closed: not counted).
     CREATE TABLE IF NOT EXISTS registration_vote_buys (
       id              INTEGER PRIMARY KEY AUTOINCREMENT,

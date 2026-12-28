@@ -4,7 +4,7 @@ import { formatDay } from "../../dates.js";
 import { formatMoney } from "../../treasury.js";
 
 /**
- * An event's wrap-up: who worked it, what it raised and from where, who won,
+ * An event's wrap-up: who worked it, what it took in and from where, who won,
  * and a summary to paste into a news post. Read only.
  */
 
@@ -13,7 +13,7 @@ const ORDINAL = ["", "1st", "2nd", "3rd"];
 /** On an event's own page, once it's started: the way to its wrap-up. */
 export const WrapUpLink: FC<{ href: string }> = ({ href }) => (
   <div class="callout wrap-link">
-    <strong>Wrap-up</strong>: who worked it, what it raised, who won, and a summary for a news post.{" "}
+    <strong>Wrap-up</strong>: who worked it, what it took in, who won, and a summary for a news post.{" "}
     <a href={href}>Open the wrap-up</a>
   </div>
 );
@@ -40,7 +40,7 @@ export const EventWrapUp: FC<{ wrap: WrapUp; canTreasury: boolean; canNews: bool
       <div class="tiles">
         <div class="tile green">
           <div class="n">{formatMoney(money.total)}</div>
-          <div class="l">Raised</div>
+          <div class="l">Took in</div>
           <div class="s">Entries, votes and payment links</div>
         </div>
         <div class="tile blue">
@@ -107,7 +107,7 @@ export const EventWrapUp: FC<{ wrap: WrapUp; canTreasury: boolean; canNews: bool
                 <td class="num">{formatMoney(money.links)}</td>
               </tr>
               <tr class="total">
-                <td>Raised</td>
+                <td>Took in</td>
                 <td class="num">{formatMoney(money.total)}</td>
               </tr>
             </tbody>
@@ -122,7 +122,7 @@ export const EventWrapUp: FC<{ wrap: WrapUp; canTreasury: boolean; canNews: bool
                 , on <a href="/treasury/refunds">Treasury → Refunds</a>
               </>
             ) : null}
-            . They aren't counted in what was raised.
+            . They aren't counted in what it took in.
           </p>
         ) : null}
         {wrap.links.length > 0 ? (

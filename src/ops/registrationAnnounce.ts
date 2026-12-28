@@ -57,7 +57,7 @@ const stamp = (ms: number) => `<t:${Math.floor(ms / 1000)}:f> (<t:${Math.floor(m
 
 function priceLine(registration: Registration): string {
   return registration.voteFee > 0
-    ? `Each vote is a **${formatMoney(registration.voteFee)}** donation, and you can buy as many as you like.`
+    ? `Each vote costs **${formatMoney(registration.voteFee)}**, and you can buy as many as you like.`
     : "Sign in on the website with GTA:World: one vote each.";
 }
 

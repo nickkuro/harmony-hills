@@ -514,7 +514,7 @@ const Results: FC<{ registration: Registration }> = ({ registration }) => {
       </div>
       {registration.voteFee > 0 && forms.voteMoney(registration.id).raised > 0 ? (
         <p class="reg-raised">
-          Votes raised <strong>{formatMoney(forms.voteMoney(registration.id).raised)}</strong>. Thank you.
+          Votes brought in <strong>{formatMoney(forms.voteMoney(registration.id).raised)}</strong>.
         </p>
       ) : null}
       {counts.length > 0 ? (

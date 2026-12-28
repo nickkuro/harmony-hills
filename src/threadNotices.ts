@@ -1,7 +1,7 @@
 import { MessageType, type Message } from "discord.js";
 
 /**
- * Tidying away "Sustainable Horizons started a thread: 🔔 …".
+ * Tidying away "Harmony Hills started a thread: 🔔 …".
  *
  * Discord posts that line in the channel whenever the bot starts a thread
  * under a message, like a shift's reminder thread. The thread is already

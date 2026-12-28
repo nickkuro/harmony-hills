@@ -1505,7 +1505,7 @@ is posted — something nobody is reminded about shouldn't leave an empty thread
 hanging off its message. Its id is then remembered, so every later reminder for
 that shift lands in the same place.
 
-Discord's own "Sustainable Horizons started a thread" line, which it posts in
+Discord's own "Harmony Hills started a thread" line, which it posts in
 the channel whenever the bot opens a thread under a message, is deleted as soon
 as the thread is confirmed to exist: the thread already shows on the post. If
 the thread can't be found, the line stays. Members' own threads are left alone.
@@ -2115,13 +2115,13 @@ Once an event has started, its page links to its **wrap-up**
 
 - **Who worked it**, by their names on our books, with late arrivals and agency
   helpers marked, against how many signed up and how many pressed Interested.
-- **What it raised**, and from where: entries, votes, sponsors and the event's
-  payment links. Refunds still to send for its money are pointed out, and not
+- **What it took in**, and from where: entries, votes and the event's payment
+  links. Refunds still to send for its money are pointed out, and not
   counted.
-- **Each registration at it:** entries, free and paid votes, sponsors, and the
-  winners with what they entered, once results are out.
+- **Each registration at it:** entries, free and paid votes, and the winners
+  with what they entered, once results are out.
 - **For a news post:** plain sentences to copy, thanking the people who worked
-  it and the sponsors, saying what was raised and who won.
+  it, saying what it took in and who won.
 
 It's built fresh each time it's opened, so a late payment or results announced
 afterwards show up next time. An event still running says so.
@@ -2354,8 +2354,8 @@ together. Filter by area or search by name to work on part of it.
   page, a click away from its `#` number.
 
 It changes many jobs at once, so it's held to the same rule as the other bulk
-tools: **Manage farm jobs** plus the **Mass editing** power (the Founder and
-Co-Founder to start with), or the Config permission.
+tools: **Manage farm jobs** plus the **Mass editing** power (the Owner and
+Co-Owner to start with), or the Config permission.
 
 ### Keeping it sane
 
@@ -2935,10 +2935,10 @@ the account **without announcing each one**: one summary instead of a wall.
 payroll**) is a calendar month of money on one page, with the months before it
 a click away:
 
-- **In**, from where: plain donations, payment links (donations and sales
-  apart), registration entries, votes, sponsors and partner orders. Each
-  payment is put down to what it paid for by the link it came through; one that
-  came through none of ours is a plain donation. It's the budget's count: live,
+- **In**, from where: direct payments, payment links (gifts and sales apart),
+  registration entries, votes and wholesale orders. Each payment is put down to
+  what it paid for by the link it came through; one that came through none of
+  ours is a direct payment. It's the budget's count: live,
   successful Fleeca payments, less anything refunded. Of what came in, how much
   was given rather than bought.
 - **Out:** payroll runs paid that month, and spending by category set against
@@ -2958,12 +2958,11 @@ send money. The bot notes each one when it spots it:
 
 | Why | When |
 |-----|------|
-| **Paid twice** | A second payment for an entry, a lot of votes, or a sponsorship already paid |
+| **Paid twice** | A second payment for an entry or a lot of votes already paid |
 | **Paid after it filled** | An entry paid after its last place went (refund it, or keep them in and make room) |
 | **Cancelled after paying** | Staff cancelled an entry that had been paid for |
 | **Paid too late to count** | Votes paid for after voting closed |
 | **For an entry that was hidden** | Paid votes for an entry staff hid. Showing it again takes this off the list; hiding it again notes it afresh |
-| **Paid before being approved** | A sponsor paid without being approved. Approving them takes the money and takes this off the list |
 
 Each one says who paid, how much, why, and links to where it came from. Then,
 with **Run payroll and send money**:
@@ -2975,9 +2974,8 @@ with **Run payroll and send money**:
 - **Refunded by hand**, for cash or money sent another way, with a note of how.
 - **Keep it**, with a reason, for money somebody asked us to keep.
 
-A refund, sent or marked, takes the money out of the donations and the donor's
-giving for the year where it was counted there, and refunded votes stop counting
-for good. Every step is in the audit log.
+A refund, sent or marked, takes the money back off the Sales list, and refunded
+votes stop counting for good. Every step is in the audit log.
 
 ## Audit logging
 
@@ -3177,7 +3175,7 @@ template, which only fills in the form; everything stays editable:
 | **Sign-up** | $1,000 | 1 | None | Phone number, anything else |
 | **Naming contest** | Free | 3 | Public vote | Your suggestion, why this name |
 | **Photo contest** | Free | 1 | Staff pick | Your photo, its title |
-| **Fundraiser vote** | Free | 1 | Public vote at $100 a vote, entries checked first, announced | Your entry, a picture |
+| **Paid vote contest** | Free | 1 | Public vote at $100 a vote, entries checked first, announced | Your entry, a picture |
 | **Blank** | Free | 1 | None | Nothing but their name |
 
 Each registration has:
@@ -3279,21 +3277,15 @@ sent them**, so votes go to the entry rather than the person.
   backs whoever's ahead. The Winners panel shows it live.
 - Hiding an entry takes back the votes already cast for it, so those voters can
   choose again.
-- **Votes can cost money.** Set **A vote costs** (say $100) and each vote is a
-  donation: people buy as many as they like, up to 100 at a time, for any entry
+- **Votes can cost money.** Set **A vote costs** (say $100) and people buy as many as they like, up to 100 at a time, for any entry
   but their own, each lot paid through a Fleeca link of its own. Votes count once
   the bank says they're paid. The ballot shows the price, their votes and whether
   each is counted yet, and the Winners panel shows what's been raised.
-  - Paid votes are **gifts**: recorded with the donations and counted to the
-    voter's giving for the year, so the donation form follows them like any
-    other gift. The ballot warns that past **$50,000** in a year we have to
-    verify the funds and have them fill in a donation form, and tells a signed-in
-    voter what they've given so far. A lot that would take them past the line
-    needs them to tick that they understand.
-  - Paid after voting closed, votes don't count. The money's kept as a donation
-    and flagged in the audit log, to keep or refund.
-  - Hiding an entry with paid votes says how many and how much, to refund by
-    hand or keep as donations.
+  - Paid votes are **sales**, like entry fees, and stay on the Sales list.
+  - Paid after voting closed, votes don't count. The money's kept and flagged in
+    the audit log, and noted under Treasury → Refunds, to keep or refund.
+  - Hiding an entry with paid votes says how many and how much, to refund or
+    keep.
   - Once anybody has voted, free voting can't start costing money, nor paid
     voting become free.
 - **Close voting**, then **Announce results**. Places come from the count; a tie
@@ -3984,7 +3976,7 @@ people, applications, the Records Desk, registrations and their entries
 (including what an entry said), farm jobs, incidents, policies, and your mail,
 and shows what it found grouped by where it lives. Every word typed has to be
 there somewhere, so fewer words find more. Each group is searched only for
-somebody who can open what's in it: a Farmhand sees the Records Desk,
+somebody who can open what's in it: a Store Clerk sees the Records Desk,
 published policies and their own mail, not personnel files. Mail is only ever
 the mailboxes you can open yourself, never somebody else's, and not Deleted
 Items.
@@ -4463,8 +4455,8 @@ is shown, so they can't go out of date:
 What the website says about each position is written on the dashboard, under
 **Settings → Positions**, in the position's own card under **On the website**:
 the line on its card on the positions page, what the role is, what you'll do and
-the requirements (the last two in Markdown). Volunteering is one card on the
-website, so its words are in their own box beside the positions.
+the requirements (the last two in Markdown). Volunteering, where it's shown, is one
+card on the website, so its words are in their own box beside the positions.
 
 The same words, and a **photo** for each position, are on the site editor's
 **Positions** page (`/site/positions`, linked from the editor), for anybody who
