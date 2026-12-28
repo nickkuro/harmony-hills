@@ -31,6 +31,7 @@ export function openDatabase(path: string): DB {
   // anything else, so those become their first two questions, answers and all.
   if (added.has("registrations.max_entries")) seedRegistrationQuestions(db);
   dropStoredAddresses(db);
+  dropVolunteerColumns(db);
   backfillLeaveRequests(db);
   backfillProbation(db);
   seedPositionPay(db);
@@ -127,6 +128,44 @@ function dropStoredAddresses(database: DB): void {
   // Outside any transaction, which VACUUM requires. It is a small table on a
   // small database, and this is the only start-up that pays for it.
   database.exec("VACUUM");
+}
+
+/**
+ * The volunteer track's settings, from before the market removed it.
+ *
+ * Its ping and acceptance roles, panel wording, minimum age and switches
+ * lived on `guild_config`. Nothing reads them any more, so they're dropped
+ * rather than left for somebody to wonder about. The panel's copy is the
+ * only thing in them that isn't a setting, and it's wording the market
+ * wrote for a track it doesn't have.
+ *
+ * Runs once. After the columns are gone the check finds nothing to do, and a
+ * new database never had them.
+ */
+export const VOLUNTEER_COLUMNS = [
+  "volunteer_ping_role_ids",
+  "volunteer_accept_role_ids",
+  "volunteer_hidden",
+  "volunteer_open",
+  "volunteer_heading",
+  "volunteer_body",
+  "volunteer_requirements",
+  "volunteer_button_label",
+  "volunteer_min_age",
+] as const;
+
+function dropVolunteerColumns(database: DB): void {
+  const present = new Set(
+    (database.prepare("PRAGMA table_info(guild_config)").all() as { name: string }[]).map((column) => column.name),
+  );
+  const stale = VOLUNTEER_COLUMNS.filter((column) => present.has(column));
+  if (stale.length === 0) return;
+
+  console.log(`[db] migrating: dropping the volunteer track's ${stale.length} setting column(s)`);
+  database.transaction(() => {
+    // Names from the list above, never user input.
+    for (const column of stale) database.exec(`ALTER TABLE guild_config DROP COLUMN ${column}`);
+  })();
 }
 
 /**
@@ -392,11 +431,6 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: "applications", column: "consent_hash", definition: "TEXT" },
   {
     table: "guild_config",
-    column: "volunteer_accept_role_ids",
-    definition: "TEXT NOT NULL DEFAULT '[]'",
-  },
-  {
-    table: "guild_config",
     column: "paid_accept_role_ids",
     definition: "TEXT NOT NULL DEFAULT '[]'",
   },
@@ -582,11 +616,6 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
     table: "guild_config",
     column: "exempt_hidden",
     definition: "INTEGER NOT NULL DEFAULT 0",
-  },
-  {
-    table: "guild_config",
-    column: "volunteer_hidden",
-    definition: "INTEGER NOT NULL DEFAULT 1",
   },
   {
     table: "guild_config",
@@ -933,7 +962,6 @@ function migrate(database: DB): void {
       lock_on_decision               INTEGER NOT NULL DEFAULT 1,
 
       staff_role_ids                 TEXT    NOT NULL DEFAULT '[]',
-      volunteer_ping_role_ids        TEXT    NOT NULL DEFAULT '[]',
       paid_ping_role_ids             TEXT    NOT NULL DEFAULT '[]',
       -- No longer read. An application thread used to ping the roles the
       -- moment it opened; it now pings only when the applicant presses
@@ -949,7 +977,6 @@ function migrate(database: DB): void {
       strict_character_permissions   INTEGER NOT NULL DEFAULT 0,
       strict_permissions             INTEGER NOT NULL DEFAULT 0,
 
-      volunteer_accept_role_ids      TEXT    NOT NULL DEFAULT '[]',
       paid_accept_role_ids           TEXT    NOT NULL DEFAULT '[]',
       position_role_ids              TEXT    NOT NULL DEFAULT '{}',
       remove_on_accept_role_ids      TEXT    NOT NULL DEFAULT '[]',
@@ -1019,7 +1046,6 @@ function migrate(database: DB): void {
       donation_synced_at             INTEGER,
       exempt_open                    INTEGER NOT NULL DEFAULT 0,
       exempt_hidden                  INTEGER NOT NULL DEFAULT 0,
-      volunteer_hidden               INTEGER NOT NULL DEFAULT 1,
       exempt_ping_role_ids           TEXT NOT NULL DEFAULT '[]',
       exempt_accept_role_ids         TEXT NOT NULL DEFAULT '[]',
       exempt_min_age                 INTEGER NOT NULL DEFAULT 18,
@@ -1028,16 +1054,11 @@ function migrate(database: DB): void {
       exempt_requirements            TEXT NOT NULL DEFAULT '',
       exempt_button_label            TEXT NOT NULL DEFAULT 'Exempt Position',
 
-      volunteer_open                 INTEGER NOT NULL DEFAULT 0,
       paid_open                      INTEGER NOT NULL DEFAULT 1,
       closed_message                 TEXT    NOT NULL,
 
       panel_title                    TEXT    NOT NULL,
       panel_accent_color             INTEGER NOT NULL,
-      volunteer_heading              TEXT    NOT NULL,
-      volunteer_body                 TEXT    NOT NULL,
-      volunteer_requirements         TEXT    NOT NULL,
-      volunteer_button_label         TEXT    NOT NULL,
       paid_heading                   TEXT    NOT NULL,
       paid_body                      TEXT    NOT NULL,
       paid_requirements              TEXT    NOT NULL,
@@ -1047,7 +1068,6 @@ function migrate(database: DB): void {
       panel_image_url                TEXT,
 
       enforce_age                    INTEGER NOT NULL DEFAULT 1,
-      volunteer_min_age              INTEGER NOT NULL DEFAULT 16,
       paid_min_age                   INTEGER NOT NULL DEFAULT 18,
       allow_multiple_open            INTEGER NOT NULL DEFAULT 0,
       allow_reapply                  INTEGER NOT NULL DEFAULT 1,

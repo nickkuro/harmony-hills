@@ -692,22 +692,18 @@ export function getConfig(guildId: string): GuildConfig {
   if (row) return toConfig(row);
 
   const seeded = defaultConfig(guildId);
-  // The volunteer columns are left from before the market removed that track.
-  // Nothing reads them, but they can't be empty, so a new row gets blanks.
   db.prepare(
     `INSERT INTO guild_config (
        guild_id, thread_name_template, thread_name_submitted_template,
        review_post_template, closed_message, panel_title, panel_accent_color,
-       volunteer_heading, volunteer_body, volunteer_requirements,
-       volunteer_button_label, paid_heading, paid_body, paid_requirements,
+       paid_heading, paid_body, paid_requirements,
        paid_button_label, ooc_heading, ooc_requirements,
        organisation_name, organisation_url, signature_title,
        treasury_period, position_pay, agency_role_ids
      ) VALUES (
        @guildId, @threadNameTemplate, @threadNameSubmittedTemplate,
        @reviewPostTemplate, @closedMessage, @panelTitle, @panelAccentColor,
-       '', '', '',
-       '', @paidHeading, @paidBody, @paidRequirements,
+       @paidHeading, @paidBody, @paidRequirements,
        @paidButtonLabel, @oocHeading, @oocRequirements,
        @organisationName, @organisationUrl, @signatureTitle,
        @treasuryPeriod, @positionPay, @agencyRoleIds

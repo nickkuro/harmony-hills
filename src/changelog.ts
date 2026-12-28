@@ -40,6 +40,7 @@ export const RELEASES: Release[] = [
       "The volunteer track is gone. Applications, the panel, `/appconfig`, `/application`, `/personnel` and the website now offer **Paid** and **Exempt** only.",
       "- Its settings (ping and acceptance roles, panel wording, minimum age, hiding it) are gone from Settings and `/appconfig`.",
       "- The website has no volunteering card or Paid/Volunteer filter.",
+      "- Its old settings are dropped from the database the first time the bot starts on this version.",
       "- Anybody somehow still on the volunteer track counts as paid.",
     ].join("\n"),
   },
