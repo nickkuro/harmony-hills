@@ -97,7 +97,7 @@ export async function createPosition(
  * opens and the Discord roles that come with it, all in one go.
  *
  * A new name is carried to everything that wrote the old one down — the
- * records, the pay scale, farm jobs, applications in flight — so renaming a
+ * records, the pay scale, applications in flight — so renaming a
  * post never leaves its people holding a title that no longer exists.
  */
 export async function updatePosition(
@@ -248,13 +248,6 @@ function renameEverywhere(guildId: string, from: string, to: string): void {
 
     // What the website says about it goes with it.
     renameProfile(guildId, from, to);
-
-    for (const task of store.getFarmTasks(guildId, 10_000)) {
-      if (!task.positions.includes(from)) continue;
-      store.updateFarmTask(task.id, {
-        positions: task.positions.map((one) => (one === from ? to : one)),
-      });
-    }
   })();
 }
 

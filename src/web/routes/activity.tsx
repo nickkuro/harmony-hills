@@ -81,7 +81,7 @@ export function goneQuiet(person: PersonActivity): boolean {
  * Who is still about.
  *
  * Every figure here was already written down somewhere — attendance for
- * payroll, farm jobs for the rota, letters for the applicant. What was missing
+ * payroll, shifts for the rota, letters for the applicant. What was missing
  * was anywhere to read across them, so "has anybody seen Marguerite lately?"
  * was a question asked in a channel rather than one the records could answer.
  */
@@ -198,7 +198,7 @@ export const ActivityPage: FC<{
       <h1>Activity</h1>
       <p class="sub">
         Who has been about, read from what the records already hold — shifts and
-        events attended, farm jobs taken on, applications worked. Counting is
+        events attended, applications worked. Counting is
         over the last <strong>{days} days</strong>; the dates are the most
         recent of each whether or not they fall inside it.
       </p>
@@ -374,7 +374,6 @@ export const ActivityPage: FC<{
                 <th>Shifts</th>
                 <th>Meetings</th>
                 <th>Events</th>
-                <th>Farm</th>
                 <th>Applications</th>
                 <th>Last seen</th>
                 <th>Quiet for</th>
@@ -421,9 +420,6 @@ export const ActivityPage: FC<{
                     </td>
                     <td>
                       <Count tally={person.events} />
-                    </td>
-                    <td>
-                      <Count tally={person.farm} />
                     </td>
                     <td>
                       <Count tally={person.handled} />
@@ -545,10 +541,9 @@ export const ActivitySummary: FC<{
       <Line label="Shifts attended" tally={activity.shifts} days={days} />
       <Line label="Meetings attended" tally={activity.meetings} days={days} />
       <Line label="Events worked" tally={activity.events} days={days} />
-      <Line label="Farm jobs taken on" tally={activity.farm} days={days} />
 
       {/* Only where there is any. Two rows of "none recorded" on every
-          Farmhand's file is two rows nobody reads. */}
+          Store Clerk's file is two rows nobody reads. */}
       {activity.handled.total > 0 ? (
         <Line label="Applications worked" tally={activity.handled} days={days} />
       ) : null}
@@ -676,7 +671,6 @@ export const ArchivePage: FC<{
               <th>Shifts</th>
               <th>Meetings</th>
               <th>Events</th>
-              <th>Farm</th>
               <th>Applications</th>
               <th>Last seen</th>
             </tr>
@@ -729,9 +723,6 @@ export const ArchivePage: FC<{
                 </td>
                 <td>
                   <Lifetime tally={person.events} />
-                </td>
-                <td>
-                  <Lifetime tally={person.farm} />
                 </td>
                 <td>
                   <Lifetime tally={person.handled} />

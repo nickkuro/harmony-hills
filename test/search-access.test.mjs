@@ -37,8 +37,6 @@ const vera = person(veraId, "Vera", "Harlow", "Part Time Clerk");
 person("800000000000000003", "Gus", "Harlow", "Store Clerk", { employment: "resigned" });
 const applicant = person("800000000000000004", "Hana", "Harlow", null, { status: "pending", employment: "active" });
 
-store.createFarmTask({ guildId, title: "Feed the Harlow goats", body: "x", createdBy: ownerId, category: "Animals", pay: 250 });
-store.createFarmTask({ guildId, title: "Mend the fence", body: "x", createdBy: ownerId, category: "Fields", location: "Harlow field" });
 store.createIncident({ guildId, reporterId: ownerId, title: "Tractor in the ditch", occurredAt: "Yesterday", location: "Lane", involved: null, description: "Finn Harlow saw the tractor roll into the ditch by the gate.", proof: null });
 store.createPolicy({ guildId, actorId: ownerId, title: "Animal welfare", category: "Farm", summary: "How we look after the animals", body: "Every goat is checked twice a day. Ask Harlow if unsure.", state: "published" });
 store.createPolicy({ guildId, actorId: ownerId, title: "Harlow draft", category: null, summary: null, body: "Not yet.", state: "draft" });
@@ -67,14 +65,13 @@ check(/<form class="tb-search" method="get" action="\/search" role="search">/.te
 page = await get("/search?q=harlow");
 check(page.status === 200, "the search page opens", page.status);
 const groups = groupsOf(page.body);
-check(["people", "applications", "desk", "registrations", "farm", "incidents", "policies", "mail"].every((key) => groups.includes(key)), "it finds Harlow in every kind of place", groups.join());
+check(["people", "applications", "desk", "registrations", "incidents", "policies", "mail"].every((key) => groups.includes(key)), "it finds Harlow in every kind of place", groups.join());
 const peopleHtml = groupHtml(page.body, "people");
 check(peopleHtml.includes(`/personnel/${finn.id}`) && peopleHtml.includes(`/personnel/${vera.id}`) && peopleHtml.includes("also Part Time Clerk"), "people, linked to their files, with a second job shown");
 check(peopleHtml.includes("Gus") && /Resigned|resigned/.test(peopleHtml), "someone who's left is found too, marked as such");
 check(!peopleHtml.includes("Hana") && groupHtml(page.body, "applications").includes(`/applications/${applicant.id}`), "an applicant not yet taken on is under Applications, not People");
 check(groupHtml(page.body, "registrations").includes("Sir Harlowby") && groupHtml(page.body, "registrations").includes(`/registrations/${naming.id}#entry-`), "an entry is found by what it said");
 check(!groupHtml(page.body, "registrations").includes("Buttons"), "and entries that don't match aren't");
-check(groupHtml(page.body, "farm").includes("Feed the Harlow goats") && groupHtml(page.body, "farm").includes("Harlow field"), "farm jobs by name and by where");
 check(groupHtml(page.body, "incidents").includes("Tractor in the ditch") && /<mark>Harlow<\/mark>/.test(page.body.match(/id="search-incidents"[\s\S]*?<\/section>/)?.[0] ?? ""), "an incident found in its description, with the words picked out");
 check(groupHtml(page.body, "policies").includes("Animal welfare") && groupHtml(page.body, "policies").includes("Harlow draft"), "policies, drafts included for somebody who writes them");
 const mailHtml = groupHtml(page.body, "mail");
@@ -98,7 +95,7 @@ check(!page.body.includes("<script>harlow"), "what's typed is escaped");
 // ---- Searching as somebody with less access ----------------------------------------------------------------
 page = await get("/search?q=harlow", "finn");
 const finnGroups = groupsOf(page.body);
-check(!finnGroups.includes("people") && !finnGroups.includes("applications") && !finnGroups.includes("incidents") && !finnGroups.includes("farm") && !finnGroups.includes("registrations"), "a Farmhand isn't shown what they can't open", finnGroups.join());
+check(!finnGroups.includes("people") && !finnGroups.includes("applications") && !finnGroups.includes("incidents") && !finnGroups.includes("registrations"), "a Store Clerk isn't shown what they can't open", finnGroups.join());
 check(finnGroups.includes("desk") && finnGroups.includes("policies"), "but the Records Desk and the policies are for everybody");
 check(!groupHtml(page.body, "policies").includes("Harlow draft"), "drafts only for those who write policies");
 check(groupHtml(page.body, "mail").includes("Private Harlow note") && !groupHtml(page.body, "mail").includes("Harlow goats"), "and their own mail, not the Owner's");
@@ -106,24 +103,24 @@ check(groupHtml(page.body, "mail").includes("Private Harlow note") && !groupHtml
 // ---- Who can do what ----------------------------------------------------------------------------------------
 {
   const features = store.getConfig(guildId).positionFeatures;
-  store.updateConfig(guildId, { positionFeatures: { ...features, "Store Clerk": ["farmtasks.view"], "Part Time Clerk": ["events.view", "events.attendance"] } });
+  store.updateConfig(guildId, { positionFeatures: { ...features, "Store Clerk": ["orders.view"], "Part Time Clerk": ["events.view", "events.attendance"] } });
 }
 page = await get("/access");
 check(page.status === 200 && page.body.includes("Who can do what"), "the page opens for the Owner");
 check(page.body.includes('href="/access"') && page.body.includes("Who can do what</"), "it's on the menu");
 const row = (key) => page.body.match(new RegExp(`<tr id="access-${key}">[\\s\\S]*?</tr>`))?.[0] ?? "";
-check(row("farmtasks-view").includes("Store Clerk") && row("farmtasks-view").includes("Finn Harlow"), "See farm jobs: the Store Clerk position and Finn in it", row("farmtasks-view"));
-check(!row("farmtasks-view").includes("Gus"), "nobody who's left");
+check(row("orders-view").includes("Store Clerk") && row("orders-view").includes("Finn Harlow"), "See wholesale orders: the Store Clerk position and Finn in it", row("orders-view"));
+check(!row("orders-view").includes("Gus"), "nobody who's left");
 check(row("events-attendance").includes("Part Time Clerk") && row("events-attendance").includes("Finn Harlow") && row("events-attendance").includes("Vera Harlow"), "a second job counts: Finn's Part Time Clerk job gives him event attendance", row("events-attendance"));
-check(!row("farmtasks-manage").includes("Finn"), "Manage farm jobs: not Finn", row("farmtasks-manage"));
+check(!row("orders-handle").includes("Finn"), "Handle orders: not Finn", row("orders-handle"));
 check(row("power-board").includes("Owner") && row("power-board").includes("Nick Kuro") && !row("power-board").includes("Finn"), "rank: the board");
 check(page.body.includes("strict permissions are off"), "and it says what Manage Server does here");
 page = await get(`/access?person=${finn.id}`);
-check(page.body.includes("Finn Harlow") && page.body.includes("See farm jobs") && page.body.includes("Record event attendance") && page.body.includes("From their second job: See events, Record event attendance"), "one person: what they can do, and what came from the second job", page.body.match(/access-person[\s\S]{0,1200}/)?.[0]);
-page = await get("/access?only=farmtasks");
-check(page.body.includes('id="access-farmtasks-view"') && !page.body.includes('id="access-events-view"') && !page.body.includes('id="access-power-board"'), "one area alone");
+check(page.body.includes("Finn Harlow") && page.body.includes("See wholesale orders") && page.body.includes("Record event attendance") && page.body.includes("From their second job: See events, Record event attendance"), "one person: what they can do, and what came from the second job", page.body.match(/access-person[\s\S]{0,1200}/)?.[0]);
+page = await get("/access?only=orders");
+check(page.body.includes('id="access-orders-view"') && !page.body.includes('id="access-events-view"') && !page.body.includes('id="access-power-board"'), "one area alone");
 const finnAccess = await get("/access", "finn");
-check(finnAccess.status === 403, "a Farmhand without personnel or configuration can't open it", finnAccess.status);
+check(finnAccess.status === 403, "a Store Clerk without personnel or configuration can't open it", finnAccess.status);
 check(!(await get("/dashboard", "finn")).body.includes('href="/access"'), "nor sees it on the menu");
 
 // ---- In a browser ----------------------------------------------------------------------------------------

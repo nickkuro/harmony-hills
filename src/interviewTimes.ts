@@ -325,7 +325,7 @@ async function updateTheirCopy(
  *
  * Only the applicant. The buttons ride on a message in their own thread, which
  * staff can see and could press, and "the applicant has confirmed" arriving
- * because a Foreman pressed a button is worse than no confirmation at all.
+ * because a General Manager pressed a button is worse than no confirmation at all.
  */
 async function forApplicant(
   interaction: ButtonInteraction | ModalSubmitInteraction,

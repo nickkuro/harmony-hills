@@ -275,15 +275,6 @@ export function defaultConfig(guildId: string): GuildConfig {
     organisationUrl: DEFAULT_ORGANISATION_URL,
     signatureTitle: DEFAULT_SIGNATURE_TITLE,
 
-    farmTaskChannelId: null,
-    // Off until somebody sets a channel and means it. A bot that starts
-    // calling out jobs on its own the moment it updates is a bad surprise.
-    farmTaskEnabled: 0,
-    farmTaskQuietMinutes: 90,
-    farmTaskDailyCap: 6,
-    farmHelperBonus: 0,
-    farmTaskPingRoleIds: [],
-    farmProofChannelId: null,
     agencyRoleIds: { ...DEFAULT_AGENCY_ROLE_IDS },
   };
 }

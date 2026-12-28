@@ -21,7 +21,6 @@ export type Feature =
   | "incidents"
   | "meetings"
   | "events"
-  | "farmtasks"
   | "orders"
   | "policies"
   | "logs"
@@ -37,7 +36,6 @@ export const FEATURES: Feature[] = [
   "incidents",
   "meetings",
   "events",
-  "farmtasks",
   "orders",
   "policies",
   "logs",
@@ -83,10 +81,6 @@ export const FEATURE_META: Record<Feature, FeatureMeta> = {
   events: {
     label: "Events",
     description: "Scheduling and running market events, and recording who worked them",
-  },
-  farmtasks: {
-    label: "Farm jobs",
-    description: "The job catalogue, and calling one out by hand",
   },
   orders: {
     label: "Wholesale orders",
@@ -184,10 +178,6 @@ const ACTIONS: Record<Feature, [action: string, label: string, description: stri
     ["view", "See events", "Events and who signed up, and who's entered a paid registration"],
     ["schedule", "Schedule events", "Post, edit, announce and cancel them, and run paid registrations"],
     ["attendance", "Record event attendance", "Close sign-ups and record who worked them"],
-  ],
-  farmtasks: [
-    ["view", "See farm jobs", "The job catalogue and what's running"],
-    ["manage", "Manage farm jobs", "Edit the catalogue and call jobs out by hand"],
   ],
   orders: [
     ["view", "See wholesale orders", "Orders, wholesale customers and the catalogue"],
@@ -460,8 +450,8 @@ export function mayMassEdit(member: GuildMember, config: GuildConfig): boolean {
  * Positions with the probation power — Human Resources and management to
  * start with — and management. HR because they took the person on and will
  * be the ones asked how it is going; management because it is their rota the
- * probation is being served on. Nobody else — a Foreman extending a
- * Farmhand's probation is the kind of thing that should be a conversation.
+ * probation is being served on. Nobody else — a General Manager extending a
+ * Store Clerk's probation is the kind of thing that should be a conversation.
  */
 export function mayOverrideProbation(
   member: GuildMember,

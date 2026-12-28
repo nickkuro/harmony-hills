@@ -73,27 +73,6 @@ import {
   handleInterviewMoveModal,
   showInterviewMoveModal,
 } from "./interviewTimes.js";
-import {
-  FARM_CLAIM_PREFIX,
-  FARM_NOTIFY_PREFIX,
-  FARM_SHIFT_PREFIX,
-  FARM_DONE_PREFIX,
-  FARM_DROP_PREFIX,
-} from "./farmTasks.js";
-import {
-  FARM_TASK_MODAL_PREFIX,
-  handleFarmTaskCommand,
-  handleNotifyButton,
-  handleRunButton,
-  handleShiftModal,
-  showShiftModal,
-  FARM_SHIFT_MODAL_PREFIX,
-  handleTaskModal,
-  handleProofApprove,
-  handleProofRejectModal,
-  showProofRejectModal,
-} from "./commands/farmtask.js";
-import { FARM_PROOF_NO_MODAL_PREFIX, FARM_PROOF_NO_PREFIX, FARM_PROOF_OK_PREFIX } from "./farmProofPosts.js";
 import { handleLogsCommand } from "./commands/logs.js";
 import {
   SEND_CANCEL_PREFIX,
@@ -198,8 +177,6 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
         await handleIncidentCommand(interaction);
       } else if (interaction.commandName === "treasury") {
         await handleTreasuryCommand(interaction);
-      } else if (interaction.commandName === "farmtask") {
-        await handleFarmTaskCommand(interaction);
       } else if (interaction.commandName === "logs") {
         await handleLogsCommand(interaction);
       } else if (interaction.commandName === "help") {
@@ -252,27 +229,6 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
           return;
         case RECORDING_PREFIX:
           await handleRecordingLink(interaction, Number(args[0]));
-          return;
-        case FARM_NOTIFY_PREFIX:
-          await handleNotifyButton(interaction);
-          return;
-        case FARM_CLAIM_PREFIX:
-          await handleRunButton(interaction, Number(args[0]), "claim");
-          return;
-        case FARM_DROP_PREFIX:
-          await handleRunButton(interaction, Number(args[0]), "drop");
-          return;
-        case FARM_DONE_PREFIX:
-          await handleRunButton(interaction, Number(args[0]), "done");
-          return;
-        case FARM_SHIFT_PREFIX:
-          await showShiftModal(interaction, Number(args[0]));
-          return;
-        case FARM_PROOF_OK_PREFIX:
-          await handleProofApprove(interaction, Number(args[0]));
-          return;
-        case FARM_PROOF_NO_PREFIX:
-          await showProofRejectModal(interaction, Number(args[0]));
           return;
         case RSVP_PREFIX:
           await handleRsvp(interaction, Number(args[0]), args[1] ?? "");
@@ -390,15 +346,6 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
           return;
         case PURGE_MODAL_PREFIX:
           await handlePurgeModal(interaction, args[0] ?? "");
-          return;
-        case FARM_TASK_MODAL_PREFIX:
-          await handleTaskModal(interaction, Number(args[0]));
-          return;
-        case FARM_SHIFT_MODAL_PREFIX:
-          await handleShiftModal(interaction, Number(args[0]));
-          return;
-        case FARM_PROOF_NO_MODAL_PREFIX:
-          await handleProofRejectModal(interaction, Number(args[0]));
           return;
         case INCIDENT_MODAL_ID:
           await handleIncidentModal(interaction);

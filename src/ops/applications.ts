@@ -15,7 +15,6 @@ import {
 } from "../backgroundCheck.js";
 import { STATUS_META, type ApplicationRow, type Status } from "../types.js";
 import { discordTime, parseShiftStart } from "../shiftTime.js";
-import { describeMinutes } from "../farmTasks.js";
 import {
   announceInterview,
   applicantName,
@@ -592,11 +591,23 @@ export async function holdApplication(
 // Interviews
 // ---------------------------------------------------------------------------
 
+/** "day", "3 hours", "45 minutes": a span of minutes, said the way people say it. */
+function describeMinutes(minutes: number): string {
+  if (minutes % 1440 === 0) {
+    const days = minutes / 1440;
+    return days === 1 ? "day" : `${days} days`;
+  }
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return hours === 1 ? "hour" : `${hours} hours`;
+  }
+  return `${minutes} minutes`;
+}
+
 /**
  * A reminder offset as it reads in a sentence.
  *
- * `describeMinutes` gives "day" and "hour" for the round ones, which is right
- * where it is used — "a day of quiet after each" — and wrong here: "reminded
+ * `describeMinutes` gives "day" and "hour" for the round ones, and "reminded
  * day and hour beforehand" needs the articles putting back.
  */
 function lead(offset: number): string {

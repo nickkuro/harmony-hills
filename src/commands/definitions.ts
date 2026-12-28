@@ -2,7 +2,6 @@ import {
   ChannelType,
   PermissionFlagsBits,
   SlashCommandBuilder,
-  type SlashCommandIntegerOption,
 } from "discord.js";
 import { HELP_TOPICS } from "./help.js";
 import { LEAVE_CHOICES } from "../leaves.js";
@@ -52,7 +51,6 @@ const ROLE_TARGET_CHOICES = [
   { name: "Grant on acceptance (exempt)", value: "exempt_accept" },
   { name: "Remove on acceptance", value: "remove_on_accept" },
   { name: "Ping for shifts", value: "shift_ping" },
-  { name: "Ping for farm jobs", value: "farm_ping" },
   { name: "Ping for meetings", value: "meeting_ping" },
   { name: "Ping for events", value: "event_ping" },
   { name: "Ping for incidents", value: "incident_ping" },
@@ -675,36 +673,6 @@ export const appConfigCommand = new SlashCommandBuilder()
       )
       .addBooleanOption((option) =>
         option.setName("watch").setDescription("Turn the watcher on or off"),
-      ),
-  )
-  .addSubcommand((sub) =>
-    sub
-      .setName("farm")
-      .setDescription("Where farm jobs are called out, and how often")
-      .addChannelOption((option) =>
-        option
-          .setName("channel")
-          .setDescription("Channel jobs are called out in")
-          .addChannelTypes(ChannelType.GuildText),
-      )
-      .addBooleanOption((option) =>
-        option
-          .setName("enabled")
-          .setDescription("Let jobs come up on their own"),
-      )
-      .addIntegerOption((option) =>
-        option
-          .setName("quiet")
-          .setDescription("Minutes of quiet after a random job")
-          .setMinValue(0)
-          .setMaxValue(1440),
-      )
-      .addIntegerOption((option) =>
-        option
-          .setName("daily-cap")
-          .setDescription("Most jobs in one day. 0 for no limit")
-          .setMinValue(0)
-          .setMaxValue(50),
       ),
   )
   .addSubcommand((sub) =>
@@ -2290,234 +2258,6 @@ export const employmentCommand = new SlashCommandBuilder()
       ),
   );
 
-/** Shared by every subcommand that names a job. */
-const jobId = (option: SlashCommandIntegerOption) =>
-  option.setName("id").setDescription("The job's number").setRequired(true);
-
-export const farmTaskCommand = new SlashCommandBuilder()
-  .setName("farmtask")
-  .setDescription("Jobs around the farm, called out to whoever is on")
-  .addSubcommand((sub) =>
-    sub
-      .setName("add")
-      .setDescription("Write a new job. Set when it comes up afterwards"),
-  )
-  .addSubcommand((sub) =>
-    sub
-      .setName("edit")
-      .setDescription("Change when a job comes up, or rewrite it")
-      .addIntegerOption(jobId)
-      .addStringOption((option) =>
-        option
-          .setName("trigger")
-          .setDescription("What brings it up")
-          .addChoices(
-            { name: "By chance, through the day", value: "chance" },
-            { name: "Every day, at a set time", value: "daily" },
-            { name: "Weekly, on the days you pick", value: "weekly" },
-            { name: "Monthly, on one day of the month", value: "monthly" },
-            { name: "Every so often, on a cycle", value: "interval" },
-            { name: "Only when someone calls it", value: "manual" },
-          ),
-      )
-      .addIntegerOption((option) =>
-        option
-          .setName("chance")
-          .setDescription("For 'by chance': the chance in any hour, 1 to 100")
-          .setMinValue(1)
-          .setMaxValue(100),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("at")
-          .setDescription("Time of day for daily, weekly or monthly: HH:MM UTC")
-          .setMaxLength(5),
-      )
-      .addIntegerOption((option) =>
-        option
-          .setName("day")
-          .setDescription("For monthly: which day, 1 to 28")
-          .setMinValue(1)
-          .setMaxValue(28),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("season")
-          .setDescription("Times of year, e.g. spring or spring,summer or custom")
-          .setMaxLength(60),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("season-from")
-          .setDescription("For a custom season: DD/MMM, e.g. 20/AUG (or 08/20)")
-          .setMaxLength(12),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("season-until")
-          .setDescription("For a custom season: DD/MMM, e.g. 31/OCT (or 10/31)")
-          .setMaxLength(12),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("area")
-          .setDescription("Area of the farm, for grouping the list")
-          .setMaxLength(60),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("agencies")
-          .setDescription("Partner organisations to call on, e.g. SANFIRE")
-          .setMaxLength(120),
-      )
-      .addIntegerOption((option) =>
-        option
-          .setName("every")
-          .setDescription("For 'on a cycle': minutes between one and the next")
-          .setMinValue(15)
-          .setMaxValue(20160),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("from")
-          .setDescription("Earliest it may come up, HH:MM UTC")
-          .setMaxLength(5),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("until")
-          .setDescription("Latest it may come up, HH:MM UTC")
-          .setMaxLength(5),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("days")
-          .setDescription("Days it may come up, e.g. mon,wed,fri")
-          .setMaxLength(60),
-      )
-      .addIntegerOption((option) =>
-        option
-          .setName("cooldown")
-          .setDescription("Minutes before this one may come up again")
-          .setMinValue(0)
-          .setMaxValue(20160),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("urgency")
-          .setDescription("How much it wants attention")
-          .addChoices(
-            { name: "Routine", value: "routine" },
-            { name: "Wants doing today", value: "timely" },
-            { name: "Needs someone now", value: "urgent" },
-          ),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("who")
-          .setDescription("An open call, or one person picked at random")
-          .addChoices(
-            { name: "Open call to everyone named", value: "anyone" },
-            { name: "One person, picked at random", value: "random" },
-          ),
-      )
-      .addIntegerOption((option) =>
-        option
-          .setName("weight")
-          .setDescription("How often this one wins against other chance jobs")
-          .setMinValue(1)
-          .setMaxValue(100),
-      )
-      .addBooleanOption((option) =>
-        option
-          .setName("claimable")
-          .setDescription("Whether the post carries a button to take it on"),
-      )
-      .addIntegerOption((option) =>
-        option
-          .setName("pay")
-          .setDescription("Whole dollars paid once proof is approved. 0 is unpaid")
-          .setMinValue(0)
-          .setMaxValue(1000000),
-      ),
-  )
-  .addSubcommand((sub) =>
-    sub.setName("list").setDescription("Every job, and how the caller is set up"),
-  )
-  .addSubcommand((sub) =>
-    sub
-      .setName("show")
-      .setDescription("One job in full")
-      .addIntegerOption(jobId),
-  )
-  .addSubcommand((sub) =>
-    sub
-      .setName("fire")
-      .setDescription("Call a job out now, whatever its trigger says")
-      .addIntegerOption(jobId),
-  )
-  .addSubcommand((sub) =>
-    sub
-      .setName("pause")
-      .setDescription("Stop a job coming up, without deleting it")
-      .addIntegerOption(jobId),
-  )
-  .addSubcommand((sub) =>
-    sub
-      .setName("resume")
-      .setDescription("Let a paused job come up again")
-      .addIntegerOption(jobId),
-  )
-  .addSubcommand((sub) =>
-    sub
-      .setName("remove")
-      .setDescription("Delete a job for good")
-      .addIntegerOption(jobId),
-  )
-  .addSubcommand((sub) =>
-    sub.setName("history").setDescription("What has been called out lately"),
-  )
-  .addSubcommand((sub) =>
-    sub
-      .setName("refresh-posts")
-      .setDescription("Put the current buttons back on every job still on the board"),
-  )
-  // Anybody on the books: picking a job to do, and sending proof it's done.
-  .addSubcommand((sub) =>
-    sub
-      .setName("pick")
-      .setDescription("Pick a farm job to do yourself, and be paid for it once it's done")
-      .addStringOption((option) =>
-        option.setName("job").setDescription("Which job").setRequired(true).setAutocomplete(true),
-      ),
-  )
-  .addSubcommand((sub) =>
-    sub
-      .setName("proof")
-      .setDescription("Send proof a farm job is done, so it can be paid")
-      .addIntegerOption((option) =>
-        option.setName("job").setDescription("Which of your jobs").setRequired(true).setAutocomplete(true),
-      )
-      .addAttachmentOption((option) =>
-        option.setName("screenshot").setDescription("A screenshot of the job done (needed for a paid job)"),
-      )
-      .addAttachmentOption((option) => option.setName("screenshot2").setDescription("Another screenshot"))
-      .addStringOption((option) => option.setName("note").setDescription("What you did, in a line").setMaxLength(500))
-      .addUserOption((option) => option.setName("helper").setDescription("Somebody who helped (a bonus for you both)"))
-      .addUserOption((option) => option.setName("helper2").setDescription("Somebody else who helped"))
-      .addUserOption((option) => option.setName("helper3").setDescription("Somebody else who helped"))
-      .addUserOption((option) => option.setName("helper4").setDescription("Somebody else who helped")),
-  )
-  .addSubcommand((sub) => sub.setName("mine").setDescription("Your farm jobs on the go, and how your proof is getting on"))
-  .addSubcommand((sub) =>
-    sub
-      .setName("putback")
-      .setDescription("Put back a job you picked and can't do after all")
-      .addIntegerOption((option) =>
-        option.setName("job").setDescription("Which of your jobs").setRequired(true).setAutocomplete(true),
-      ),
-  );
-
 export const commandDefinitions = [
   applicationCommand,
   appConfigCommand,
@@ -2528,7 +2268,6 @@ export const commandDefinitions = [
   eventCommand,
   incidentCommand,
   treasuryCommand,
-  farmTaskCommand,
   logsCommand,
   helpCommand,
   aboutCommand,

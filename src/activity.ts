@@ -11,7 +11,7 @@ import type {
  * Who is still about, and who has gone quiet.
  *
  * Every piece of this was already being written down — attendance for payroll,
- * farm jobs for the rota, letters for the applicant — and none of it was
+ * shifts for the rota, letters for the applicant — and none of it was
  * anywhere you could read across. "Has Marguerite been around lately?" meant
  * opening four pages and holding the dates in your head, so it got asked out
  * loud in a channel instead, or not at all until somebody had been gone two
@@ -40,8 +40,6 @@ export interface PersonActivity {
   shifts: Tally;
   meetings: Tally;
   events: Tally;
-  /** Farm jobs taken on. */
-  farm: Tally;
   /** Applications moved along or written to. Staff work, so often empty. */
   handled: Tally;
   /** Interviews they held, not the one they sat. */
@@ -142,7 +140,6 @@ export function buildActivity(
   const shifts = indexBy(attendance, "shift");
   const meetings = indexBy(attendance, "meeting");
   const events = indexBy(attendance, "event");
-  const farm = indexBy(store.getFarmActivity(guildId, since));
   const handled = indexBy(store.getApplicationHandling(guildId, since));
   const interviews = indexBy(store.getInterviewsHeld(guildId, since, now));
   const paid = store.getLastPaidAt(guildId);
@@ -163,7 +160,6 @@ export function buildActivity(
       shifts: tallyFrom(shifts, record.userId),
       meetings: tallyFrom(meetings, record.userId),
       events: tallyFrom(events, record.userId),
-      farm: tallyFrom(farm, record.userId),
       handled: tallyFrom(handled, record.userId),
       interviews: tallyFrom(interviews, record.userId),
       lastPaidAt: paid.get(record.userId) ?? null,
@@ -188,7 +184,6 @@ export function buildActivity(
       activity.shifts.lastAt,
       activity.meetings.lastAt,
       activity.events.lastAt,
-      activity.farm.lastAt,
       activity.handled.lastAt,
       activity.interviews.lastAt,
       record.submittedAt,
@@ -253,7 +248,7 @@ export function filterActivity(
       return false;
     }
 
-    // Either job: filtering for Farmhands finds the HR hire still on the farm.
+    // Either job: filtering for Store Clerks finds the HR hire still on the tills.
     if (
       filter.position &&
       person.record.currentPosition !== filter.position &&

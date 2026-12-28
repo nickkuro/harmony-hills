@@ -5,7 +5,7 @@
  * throwaway database and a real copy of the dashboard and website.
  *
  *   npm test                  everything
- *   npm test -- farm          only tests whose names contain "farm"
+ *   npm test -- orders        only tests whose names contain "orders"
  *   npm test -- --no-build    skip the build (it's already fresh)
  *   npm test -- --verbose     show every check, not just failures
  *   TEST_SHOTS=./shots npm test   keep the screenshots the browser checks take

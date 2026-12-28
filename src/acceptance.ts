@@ -177,7 +177,7 @@ export async function applyAcceptance(
  *
  * Not a swap from one position to another, which is what this used to be. One
  * player can work here as two characters, so an account can hold two personnel
- * files at once — and swapping meant accepting a Farmhand alt took the Foreman
+ * files at once — and swapping meant accepting a Store Clerk alt took the Manager
  * roles off the character who had earned them.
  *
  * So it reconciles instead. What they should hold is the union across every

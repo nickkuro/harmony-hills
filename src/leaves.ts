@@ -66,7 +66,7 @@ export function daysRunning(
  * Whether an LOA has outstayed the month it was meant to be.
  *
  * Reported rather than enforced. Nothing here ends somebody's leave for them:
- * the point is that a Foreman looking at the roster can see "on leave, 47
+ * the point is that a General Manager looking at the roster can see "on leave, 47
  * days" and go and ask, which is the conversation that was going to have to
  * happen anyway. Long-term LOAs are exempt, being long by definition, and so
  * is reduced activity, which is not an absence and has no clock on it.

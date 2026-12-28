@@ -56,8 +56,6 @@ export interface NavCounts {
   mail: number;
   /** Registration entries waiting for staff to check them. */
   registrations: number;
-  /** Proof of paid farm jobs waiting on staff. */
-  proofs: number;
   /** Money owed back, waiting on somebody to send it or keep it. */
   refunds: number;
 }
@@ -150,7 +148,6 @@ const NAV: NavGroup[] = [
       { href: "/meetings", label: "Meetings", icon: "meetings", feature: "meetings" },
       { href: "/events", label: "Events", icon: "events", feature: "events" },
       { href: "/registrations", label: "Registrations", icon: "events", feature: "events", count: "registrations" },
-      { href: "/farm", label: "Farm jobs", icon: "farm", feature: "farmtasks", count: "proofs" },
     ],
   },
   {
@@ -408,7 +405,7 @@ const UtcClock: FC<{ path: string; hours: 12 | 24 }> = ({ path, hours }) => {
 };
 
 /** Nothing waiting, for a page that hasn't counted. */
-const NO_COUNTS: NavCounts = { applications: 0, incidents: 0, leaves: 0, orders: 0, shop: 0, registrations: 0, reimbursements: 0, mail: 0, proofs: 0, refunds: 0 };
+const NO_COUNTS: NavCounts = { applications: 0, incidents: 0, leaves: 0, orders: 0, shop: 0, registrations: 0, reimbursements: 0, mail: 0, refunds: 0 };
 
 /**
  * Somebody's initials, in a circle.

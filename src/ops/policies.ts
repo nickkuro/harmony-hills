@@ -12,7 +12,7 @@ import { fail, ok, type OpResult } from "./types.js";
 /**
  * The policy library.
  *
- * The organisation's own written rules — what a Foreman may authorise, how a
+ * The organisation's own written rules — what a General Manager may authorise, how a
  * shift is called off, what happens to a no-show. Not the `/help` topics: those
  * explain how the bot works and ship with the code, and changing one means a
  * deploy. These are written by staff, changed by staff, and the bot has no

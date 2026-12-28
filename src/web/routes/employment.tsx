@@ -1,4 +1,3 @@
-import { YourFarmJobs } from "./farmProofs.js";
 import type { FC } from "hono/jsx";
 import { YourNotices } from "./recordsDesk.js";
 import type { Notice } from "../../db/recordsDeskStore.js";
@@ -71,8 +70,6 @@ export const YourEmployment: FC<{
   };
   /** The Records Desk's notices about them, newest first. */
   notices?: Notice[];
-  /** Farm jobs to pick and their own on the go, for anybody still on the books. */
-  farm?: Parameters<typeof YourFarmJobs>[0] | null;
   /** Null when GTA:W sign-in is off, or they hold only one character. */
   characters: {
     options: CharacterChoice[];
@@ -91,7 +88,6 @@ export const YourEmployment: FC<{
   resignToken,
   reimbursements,
   notices = [],
-  farm = null,
   characters,
 }) => {
   const { record, accruing } = summary;
@@ -416,7 +412,6 @@ export const YourEmployment: FC<{
         </section>
       )}
 
-      {farm && !former ? <YourFarmJobs {...farm} /> : null}
 
       <YourNotices notices={notices} />
 

@@ -83,7 +83,6 @@ import {
 import { fail, type OpResult } from "../ops/types.js";
 import * as personnelOps from "../ops/personnel.js";
 import * as bulkOps from "../ops/bulk.js";
-import * as farmBulkOps from "../ops/farmBulk.js";
 import { registerPublicSite } from "../public/site.js";
 import { PUBLIC_COOKIE, endPublicSession, openPublicSession, safeNext } from "../public/session.js";
 import * as publicStore from "../db/publicStore.js";
@@ -240,25 +239,12 @@ import * as closureOps from "../closures.js";
 import * as closureStore from "../db/closureStore.js";
 import type { Closure } from "../db/closureStore.js";
 import { ClosuresPage } from "./routes/closures.js";
-import * as farmPay from "../ops/farmPay.js";
-import * as farmProofs from "../db/farmProofStore.js";
-import { ProofQueue, type ProofCard } from "./routes/farmProofs.js";
-import { FarmSheet, type SheetFill } from "./routes/farmSheet.js";
-import { trackIsPaid } from "../tracks.js";
 import * as mailOps from "../mail.js";
 import * as mailStore from "../db/mailStore.js";
 import { MailPage, MailSetup, MailboxOptions, NoMailbox, type MailPlace, type MailSide } from "./routes/mail.js";
 import * as agencyMembers from "../db/agencyMemberStore.js";
 import * as agencyOps from "../ops/agencyMembers.js";
 import { findSection, parseValue, type Section } from "./configFields.js";
-import {
-  JobActions,
-  JobDetail,
-  JobForm,
-  JobList,
-  JobRunList,
-} from "./routes/farm.js";
-import * as farmOps from "../ops/farmTasks.js";
 import {
   PolicyActions,
   PolicyEditor,
@@ -334,7 +320,6 @@ import {
   type ApplicationRow,
   type GtawCharacterRef,
   type EmploymentStatus,
-  type FarmTaskRow,
   type PolicyRow,
   type PositionPay,
   type ProbationMeasure,
@@ -580,7 +565,7 @@ export function createWebServer(
    * local SQLite file, and a badge that is a minute stale is a badge that says
    * "nothing to do" to somebody who has something to do.
    *
-   * Only what the reader may act on. Badging applications at a Farmhand who
+   * Only what the reader may act on. Badging applications at a Store Clerk who
    * cannot open them would be pointing at a locked door.
    */
   function navCounts(viewer: Viewer): NavCounts {
@@ -596,7 +581,6 @@ export function createWebServer(
       registrations: viewer.can("events") ? registrationStore.countWaitingApproval(web.guildId) : 0,
       reimbursements:
         viewer.can("treasury.manage") || viewer.can("treasury.pay") ? reimbursementStore.countOpen(web.guildId) : 0,
-      proofs: viewer.can("farmtasks.manage") ? farmProofs.countPendingProofs(web.guildId) : 0,
       refunds: viewer.can("treasury.pay") ? refundStore.countOwed(web.guildId) : 0,
       mail: mailStore.unreadInboxes(mailOps.mailboxesFor(web.guildId, mailReader(viewer)).map((box) => box.id)),
     };
@@ -694,17 +678,28 @@ export function createWebServer(
     },
   });
 
-  /* Proof of a farm job: up to four screenshots of 4 MB, refused as the photos are. */
-  const limitProofUpload = bodyLimit({
+  /*
+   * An entry with pictures for its image questions: up to 16 MB altogether,
+   * refused as the photos are. Back to the page it was sent from, which is the
+   * registration's page on the website, wherever that is.
+   */
+  const limitEntryUpload = bodyLimit({
     maxSize: 16 * 1024 * 1024 + 64 * 1024,
     onError: async (c) => {
       const declared = Number(c.req.header("content-length") ?? 0);
       if (!declared || declared <= UPLOAD_DRAIN_LIMIT) await drainBody(c.req.raw, UPLOAD_DRAIN_LIMIT);
       setFlash(c, web, {
         tone: "bad",
-        lines: ["Those screenshots were over 16 MB altogether, so nothing was sent. Save them smaller, as JPEG or WebP, and try again."],
+        lines: ["Those pictures were over 16 MB altogether, so nothing was sent. Save them smaller, as JPEG or WebP, and try again."],
       });
-      return c.redirect("/employment#farm-jobs");
+      let back = "/";
+      try {
+        const from = new URL(c.req.header("referer") ?? "", web.publicUrl);
+        if (from.origin === new URL(web.publicUrl).origin) back = from.pathname;
+      } catch {
+        // No usable referrer: the home page.
+      }
+      return c.redirect(back);
     },
   });
 
@@ -739,11 +734,8 @@ export function createWebServer(
     // The other: a finished background check, against its application.
     if (/^\/applications\/\d+\/check-files$/.test(path)) return limitCheckUpload(c, next);
 
-    // Screenshots as proof that a farm job was done.
-    if (/^\/employment\/farm\/\d+\/proof$/.test(path)) return limitProofUpload(c, next);
-
     // An entry to a registration, which may carry pictures for its image questions.
-    if (/^\/register\/[a-z0-9-]+(?:\/entries\/\d+\/edit)?$/.test(path)) return limitProofUpload(c, next);
+    if (/^\/register\/[a-z0-9-]+(?:\/entries\/\d+\/edit)?$/.test(path)) return limitEntryUpload(c, next);
 
     // And a post to Facebrowser, with its photos.
     if (path === "/social/posts") return limitSocialUpload(c, next);
@@ -1765,7 +1757,7 @@ export function createWebServer(
    *
    * Reduced activity is deliberately not one of them. Somebody on reduced
    * hours is on the rota, takes shifts and draws pay for them — counting them
-   * as away would tell a Foreman looking for cover that they have fewer people
+   * as away would tell a General Manager looking for cover that they have fewer people
    * than they do.
    */
   const AWAY_FROM_ROTA: EmploymentStatus[] = ["on_leave", "long_leave"];
@@ -2105,94 +2097,8 @@ export function createWebServer(
         },
         characters: characterChoices(viewer, 2),
         notices: deskStore.listNotices(web.guildId, { applicationId: record.id, limit: 20 }),
-        farm: yourFarm(viewer),
       }),
     );
-  });
-
-  // --- Paid farm jobs: picking and proof on Your employment, review on Farm jobs.
-
-  /** A proof, with names, for the page. */
-  function proofCard(proof: farmProofs.FarmProof): ProofCard {
-    const run = store.getFarmTaskRun(proof.runId);
-    const task = run ? store.getFarmTask(run.taskId) : null;
-    const name = (userId: string | null) => (userId ? farmPay.workerName(web.guildId, userId).replace(/^<@\d+>$/, "Somebody") : null);
-    return {
-      proof,
-      title: task?.title ?? "A job no longer in the catalogue",
-      doer: name(proof.doerId) ?? "Somebody",
-      helpers: proof.helpers.map((id) => {
-        const record = store.getPersonnelRecord(web.guildId, id);
-        return { name: name(id) ?? "Somebody", paid: record ? trackIsPaid(record.track) : false };
-      }),
-      imageIds: farmProofs.imageIdsFor(proof.runId),
-      reviewer: name(proof.reviewedBy),
-    };
-  }
-
-  /** The farm jobs section of somebody's employment page. */
-  function yourFarm(viewer: Viewer) {
-    const userId = viewer.session.userId;
-    const open = farmProofs.openJobsFor(web.guildId, userId);
-    const people = store
-      .getRoster(web.guildId)
-      .filter((record) => record.userId !== userId && !EMPLOYMENT_STATUS_META[record.employmentStatus].former)
-      .map((record) => ({ userId: record.userId, name: recordName(record) || `Record #${record.sequence}` }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    return {
-      jobs: farmPay.pickableFor(web.guildId, userId),
-      open: open.map((run) => ({ run, task: store.getFarmTask(run.taskId) })),
-      sent: farmProofs.proofsBy(web.guildId, userId, 10).map(proofCard),
-      people,
-      csrf: viewer.session.csrfToken,
-      bonus: store.getConfig(web.guildId).farmHelperBonus,
-      maxOpen: farmPay.MAX_OPEN_JOBS,
-    };
-  }
-
-  /** A farm form on somebody's own employment page: checked, done, back to it. */
-  function employmentFarmAction(path: string, run: (c: Context, viewer: Viewer, body: FormBody) => Promise<OpResult<unknown>>) {
-    app.post(path, async (c) => {
-      const viewer = c.get("viewer");
-      const body = await c.req.parseBody({ all: true });
-      const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-      if (failure) {
-        c.status(403);
-        return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/employment#farm-jobs" }));
-      }
-      const result = await run(c, viewer, body);
-      setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
-      return c.redirect("/employment#farm-jobs");
-    });
-  }
-
-  employmentFarmAction("/employment/farm/pick", (_c, viewer, body) =>
-    farmPay.pickJob(client, viewer.session.userId, web.guildId, Number(field(body, "task"))),
-  );
-
-  /** A run of theirs, by the number in the path. */
-  const farmRunOf = (c: Context) => {
-    const run = store.getFarmTaskRun(Number(c.req.param("run")));
-    return run && run.guildId === web.guildId ? run : null;
-  };
-
-  employmentFarmAction("/employment/farm/:run/putback", async (c, viewer) => {
-    const run = farmRunOf(c);
-    return run ? farmPay.putBack(viewer.session.userId, run) : { ok: false as const, reason: "That job isn't here." };
-  });
-
-  employmentFarmAction("/employment/farm/:run/proof", async (c, viewer, body) => {
-    const run = farmRunOf(c);
-    if (!run) return { ok: false as const, reason: "That job isn't here." };
-    const files = ([] as unknown[]).concat(body.screenshots ?? []).filter((value): value is File => value instanceof File && value.size > 0);
-    const images = await Promise.all(
-      files.map(async (file) => ({ contentType: file.type, data: Buffer.from(await file.arrayBuffer()) })),
-    );
-    return farmPay.submitProof(client, viewer.session.userId, run, {
-      note: field(body, "note"),
-      helpers: fields(body, "helpers").filter(Boolean),
-      images,
-    });
   });
 
   /**
@@ -2578,7 +2484,7 @@ export function createWebServer(
      * The right-hand column: where this reader actually goes.
      *
      * Built from what they hold rather than listed for everybody, so a
-     * Foreman is not looking at a Settings button they cannot use. It is the
+     * General Manager is not looking at a Settings button they cannot use. It is the
      * rail's contents minus the groups — two clicks saved on the handful of
      * pages somebody opens daily.
      */
@@ -4009,20 +3915,6 @@ export function createWebServer(
           }
         }
         group("registrations", "Registrations and entries", "events", hits);
-      }
-
-      if (viewer.can("farmtasks")) {
-        const hits = store
-          .getFarmTasks(web.guildId, 1000)
-          .filter((task) => matches(words, task.title, task.category, task.location, `#${task.id}`))
-          .map((task): SearchHit => ({
-            title: task.title,
-            href: `/farm/${task.id}`,
-            meta: [task.category ?? "Everything else", task.location, task.pay > 0 ? `pays ${formatMoney(task.pay)}` : null, task.enabled ? null : "paused"]
-              .filter(Boolean)
-              .join(" · "),
-          }));
-        group("farm", "Farm jobs", "farm", hits);
       }
 
       if (viewer.can("incidents")) {
@@ -7006,624 +6898,6 @@ export function createWebServer(
     });
     return c.redirect(back);
   });
-
-  // -------------------------------------------------------------------------
-  // Farm jobs
-  //
-  // The form carries checkbox groups, so these parse the body with
-  // `{ all: true }` and don't go through the `action` helper, which reads
-  // single values only.
-  //
-  // Writing and editing each get their own page rather than sitting under the
-  // list. The catalogue runs to dozens of jobs across a handful of areas, and a
-  // long form beneath a long table made both harder to read.
-  // -------------------------------------------------------------------------
-
-  /** Reads a whole job off the form. Shared by create and edit. */
-  function readJob(body: FormBody): farmOps.TaskInput {
-    return {
-      title: field(body, "title"),
-      body: field(body, "body"),
-      location: field(body, "location"),
-      category: field(body, "category"),
-      urgency: field(body, "urgency"),
-      positions: fields(body, "positions"),
-      agencies: fields(body, "agencies"),
-      assignment: field(body, "assignment"),
-      trigger: field(body, "trigger"),
-      chancePercent: field(body, "chance_percent"),
-      dailyAt: field(body, "daily_at"),
-      monthDay: field(body, "month_day"),
-      intervalMinutes: field(body, "interval_minutes"),
-      activeFrom: field(body, "active_from"),
-      activeUntil: field(body, "active_until"),
-      weekdays: fields(body, "weekdays").map(Number),
-      seasons: fields(body, "seasons"),
-      seasonFrom: field(body, "season_from"),
-      seasonUntil: field(body, "season_until"),
-      cooldownMinutes: field(body, "cooldown_minutes"),
-      weight: field(body, "weight"),
-      claimable: field(body, "claimable") === "1",
-      pay: field(body, "pay").replace(/[$,\s]/g, "") || "0",
-      enabled: field(body, "enabled") === "1",
-    };
-  }
-
-  /** The form, on its own page. `task` null means a new one. */
-  function jobForm(c: Context, task: FarmTaskRow | null) {
-    const viewer = c.get("viewer");
-    return JobForm({
-      task,
-      positions: positionNames(store.getConfig(web.guildId)),
-      agencies: agencyNames(store.getConfig(web.guildId)),
-      categories: store.getFarmTaskCategories(web.guildId),
-      csrf: viewer.session.csrfToken,
-      token: issueActionToken(
-        viewer,
-        task ? `farm:edit:${task.id}` : "farm:new",
-      ),
-      draft: drafts.take(
-        viewer.session.id,
-        task ? `/farm/${task.id}/edit` : "/farm/new",
-      ),
-    });
-  }
-
-  app.get("/farm", gate("farmtasks"), (c) => {
-    const viewer = c.get("viewer");
-    const tasks = store.getFarmTasks(web.guildId);
-
-    return shell(
-      c,
-      "Farm jobs",
-      Columns({
-        cols: [
-          JobList({
-            tasks,
-            config: store.getConfig(web.guildId),
-            csrf: viewer.session.csrfToken,
-            bulkToken: issueActionToken(viewer, "farm:all"),
-            pick: viewer.can("farmtasks.manage") ? bulkFor(viewer, "/farm") : null,
-            canManage: viewer.can("farmtasks.manage"),
-            proofsWaiting: farmProofs.countPendingProofs(web.guildId),
-          }),
-          JobRunList({
-            runs: store.getFarmTaskRuns(web.guildId, 30),
-            titles: new Map(tasks.map((task) => [task.id, task.title])),
-            clear: viewer.can("farmtasks.manage")
-              ? {
-                  waiting: store.getUntakenFarmTaskRuns(web.guildId, Date.now()).length,
-                  csrf: viewer.session.csrfToken,
-                  token: issueActionToken(viewer, "farm:clear"),
-                }
-              : null,
-          }),
-        ],
-      }),
-    );
-  });
-
-  /*
-   * The whole catalogue at once.
-   *
-   * Its own route rather than a mode on the job form: it takes no id, and the
-   * single-use token matters more here than anywhere else on this page — a
-   * refresh that reapplied "by chance, 8%" over a catalogue somebody had since
-   * put right would undo their work silently.
-   */
-  /*
-   * Several live jobs at once: a preview, then the change — the same two
-   * steps, and the same readers, as the records.
-   */
-  const farmBulkFields = ["kind", "urgency", "category", "cooldownHours", "weight", "claimable", "mode", "chance"] as const;
-  const readFarmBulk = (body: FormBody) =>
-    farmBulkOps.readFarmBulkAction({
-      kind: field(body, "kind"),
-      urgency: field(body, "urgency"),
-      category: field(body, "category"),
-      cooldownHours: field(body, "cooldownHours"),
-      weight: field(body, "weight"),
-      claimable: field(body, "claimable"),
-      mode: field(body, "mode"),
-      chance: field(body, "chance"),
-    });
-
-  app.post("/farm/bulk", gate("farmtasks.manage"), async (c) => {
-    const viewer = c.get("viewer");
-    const body = await c.req.parseBody({ all: true });
-
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/farm" }));
-    }
-
-    if (!viewer.mayMassEdit()) {
-      setFlash(c, web, {
-        tone: "bad",
-        lines: ["Changing jobs in bulk is for the Owner, the Co-Owner, and anybody with the Config permission."],
-      });
-      return c.redirect("/farm");
-    }
-
-    const action = readFarmBulk(body);
-    const planned = action.ok
-      ? farmBulkOps.previewFarmBulk(web.guildId, fields(body, "ids").map(Number), action.value)
-      : action;
-    if (!planned.ok) {
-      keepDraft(c, viewer, "/farm", body);
-      setFlash(c, web, { tone: "bad", lines: [planned.reason] });
-      return c.redirect("/farm");
-    }
-
-    const carry: Record<string, string> = {};
-    for (const name of farmBulkFields) {
-      const value = field(body, name);
-      if (value) carry[name] = value;
-    }
-
-    return shell(
-      c,
-      "Check before it's done",
-      BulkPreview({
-        description: farmBulkOps.describeFarmBulk(planned.value.action),
-        warning: planned.value.warning,
-        rows: planned.value.rows.map((row) => ({
-          id: row.task.id,
-          ref: `#${row.task.id}`,
-          href: `/farm/${row.task.id}`,
-          name: row.task.title,
-          change: row.change,
-          applies: row.applies,
-        })),
-        carry,
-        csrf: viewer.session.csrfToken,
-        token: issueActionToken(viewer, "farm:bulk"),
-        back: "/farm",
-        apply: "/farm/bulk/apply",
-        noun: { one: "job", many: "jobs" },
-      }),
-    );
-  });
-
-  app.post("/farm/bulk/apply", gate("farmtasks.manage"), async (c) => {
-    const viewer = c.get("viewer");
-    const body = await c.req.parseBody({ all: true });
-
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/farm" }));
-    }
-
-    if (!once(viewer, "farm:bulk", body)) {
-      setFlash(c, web, spent);
-      return c.redirect("/farm");
-    }
-
-    const action = readFarmBulk(body);
-    const result = action.ok
-      ? await farmBulkOps.applyFarmBulk(client, viewer.member.id, web.guildId, fields(body, "ids").map(Number), action.value)
-      : action;
-
-    setFlash(c, web, {
-      tone: result.ok ? "ok" : "bad",
-      lines: result.ok ? result.notes : [result.reason],
-    });
-    return c.redirect("/farm");
-  });
-
-  app.post("/farm/all", gate("farmtasks.manage"), async (c) => {
-    const viewer = c.get("viewer");
-    const body = await c.req.parseBody();
-
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/farm" }));
-    }
-
-    if (!once(viewer, "farm:all", body)) {
-      setFlash(c, web, spent);
-      return c.redirect("/farm");
-    }
-
-    const result = await farmOps.setAllTriggers(
-      client,
-      viewer.member.id,
-      web.guildId,
-      {
-        mode: field(body, "mode"),
-        chancePercent: field(body, "chance_percent"),
-      },
-    );
-
-    setFlash(c, web, {
-      tone: result.ok ? "ok" : "bad",
-      lines: result.ok ? result.notes : [result.reason],
-    });
-    return c.redirect("/farm");
-  });
-
-  // Clearing away old jobs nobody took. Single-use, so a refresh doesn't run it twice.
-  app.post("/farm/clear-untaken", gate("farmtasks.manage"), async (c) => {
-    const viewer = c.get("viewer");
-    const body = await c.req.parseBody();
-
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/farm" }));
-    }
-    if (!once(viewer, "farm:clear", body)) {
-      setFlash(c, web, spent);
-      return c.redirect("/farm");
-    }
-
-    const result = await farmOps.clearUntakenRuns(client, viewer.member.id, web.guildId, Number(field(body, "hours")));
-    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
-    return c.redirect("/farm");
-  });
-
-  // The sheet: every job a row, edited together. Ahead of /farm/:id too.
-
-  /** The jobs the sheet shows: one area, or a search, or all of them. */
-  function sheetTasks(area: string, query: string) {
-    const all = store.getFarmTasks(web.guildId);
-    const wanted = query.trim().toLowerCase();
-    return {
-      all,
-      shown: all
-        .filter((task) => !area || (task.category ?? "") === area)
-        .filter((task) => !wanted || task.title.toLowerCase().includes(wanted))
-        .sort((a, b) => (a.category ?? "").localeCompare(b.category ?? "") || a.title.localeCompare(b.title)),
-    };
-  }
-
-  function sheetPage(
-    c: Context,
-    area: string,
-    query: string,
-    refused?: { typed: Map<number, farmOps.SheetRow>; rowErrors: Record<number, string>; picked?: Set<number>; fill?: SheetFill },
-  ) {
-    const viewer = c.get("viewer");
-    const { all, shown } = sheetTasks(area, query);
-    return shell(
-      c,
-      "Farm jobs sheet",
-      FarmSheet({
-        tasks: shown,
-        areas: [...new Set(all.map((task) => task.category).filter((name): name is string => Boolean(name)))].sort(),
-        filter: { area, query },
-        csrf: viewer.session.csrfToken,
-        token: issueActionToken(viewer, "farm:sheet"),
-        typed: refused?.typed,
-        rowErrors: refused?.rowErrors,
-        picked: refused?.picked,
-        fill: refused?.fill,
-        total: all.length,
-      }),
-      { wide: true },
-    );
-  }
-
-  /** The sheet changes many jobs at once, so it's held to the same rule as the bulk tools. */
-  const SHEET_REFUSED = "Editing jobs in a sheet is for the Owner, the Co-Owner, and anybody with the Config permission.";
-
-  app.get("/farm/sheet", gate("farmtasks.manage"), (c) => {
-    if (!c.get("viewer").mayMassEdit()) {
-      setFlash(c, web, { tone: "bad", lines: [SHEET_REFUSED] });
-      return c.redirect("/farm");
-    }
-    return sheetPage(c, (c.req.query("area") ?? "").slice(0, 60), (c.req.query("q") ?? "").slice(0, 60));
-  });
-
-  app.post("/farm/sheet", gate("farmtasks.manage"), async (c) => {
-    const viewer = c.get("viewer");
-    const body = await c.req.parseBody({ all: true });
-    const back = field(body, "back").startsWith("/farm/sheet") ? field(body, "back") : "/farm/sheet";
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back }));
-    }
-    if (!viewer.mayMassEdit()) {
-      setFlash(c, web, { tone: "bad", lines: [SHEET_REFUSED] });
-      return c.redirect("/farm");
-    }
-    const backUrl = new URL(back, "http://x");
-    const backArea = (backUrl.searchParams.get("area") ?? "").slice(0, 60);
-    const backQuery = (backUrl.searchParams.get("q") ?? "").slice(0, 60);
-    if (field(body, "fill") === "1") {
-      // Fill saves nothing, so it spends no token: the sheet comes straight
-      // back with the ticked rows filled, to look over and save.
-      const typedRows = readSheetRows(body);
-      const picked = fields(body, "pick").map(Number).filter((id) => id > 0);
-      const asked = { column: field(body, "fill_column"), value: field(body, "fill_value").slice(0, 200) };
-      const filled = farmOps.fillSheetColumn(typedRows, picked, asked.column, asked.value);
-      if (!filled.ok) c.status(400);
-      return sheetPage(c, backArea, backQuery, {
-        typed: new Map((filled.ok ? filled.value.rows : typedRows).map((row) => [row.id, row])),
-        rowErrors: {},
-        picked: new Set(picked),
-        fill: filled.ok ? { ...asked, note: filled.notes[0] } : { ...asked, error: filled.reason },
-      });
-    }
-    if (!once(viewer, "farm:sheet", body)) {
-      setFlash(c, web, spent);
-      return c.redirect(back);
-    }
-    const rows = readSheetRows(body);
-    const result = await farmOps.saveSheet(client, viewer.member.id, web.guildId, rows);
-    if (!result.ok && Object.keys(result.rowErrors).length === 0) {
-      setFlash(c, web, { tone: "bad", lines: [result.reason] });
-      return c.redirect("/farm");
-    }
-    if (!result.ok) {
-      // Straight back, every cell as typed and every wrong row marked.
-      c.status(400);
-      return sheetPage(c, backArea, backQuery, {
-        typed: new Map(rows.map((row) => [row.id, row])),
-        rowErrors: result.rowErrors,
-        picked: new Set(fields(body, "pick").map(Number).filter((id) => id > 0)),
-      });
-    }
-    setFlash(c, web, { tone: "ok", lines: result.notes });
-    return c.redirect(back);
-  });
-
-  /** The sheet's rows as typed. */
-  function readSheetRows(body: Record<string, string | File | (string | File)[]>): farmOps.SheetRow[] {
-    // A tick box sends a hidden 0 and then, ticked, a 1: the last one says.
-    const ticked = (name: string) => fields(body, name).at(-1) === "1";
-    return [...new Set(fields(body, "rows").map(Number))]
-      .filter((id) => id > 0)
-      .map((id) => {
-        const cell = (name: string) => field(body, `r${id}_${name}`);
-        return {
-          id,
-          rev: Number(cell("rev")),
-          title: cell("title"),
-          category: cell("category"),
-          location: cell("location"),
-          urgency: cell("urgency"),
-          pay: cell("pay"),
-          trigger: cell("trigger"),
-          chance: cell("chance"),
-          at: cell("at"),
-          every: cell("every"),
-          cooldown: cell("cooldown"),
-          weight: cell("weight"),
-          claimable: ticked(`r${id}_claimable`),
-          enabled: ticked(`r${id}_enabled`),
-        };
-      });
-  }
-
-  // Proof of paid jobs. Ahead of /farm/:id, which would take "proof" for an id.
-  app.get("/farm/proof", gate("farmtasks"), (c) => {
-    const viewer = c.get("viewer");
-    return shell(
-      c,
-      "Proof of paid jobs",
-      ProofQueue({
-        pending: farmProofs.listProofs(web.guildId, "pending").map(proofCard),
-        decided: [...farmProofs.listProofs(web.guildId, "approved", 10), ...farmProofs.listProofs(web.guildId, "rejected", 10)]
-          .sort((a, b) => (b.reviewedAt ?? 0) - (a.reviewedAt ?? 0))
-          .slice(0, 12)
-          .map(proofCard),
-        review: viewer.can("farmtasks.manage")
-          ? { csrf: viewer.session.csrfToken, token: issueActionToken(viewer, "farm:proof") }
-          : null,
-      }),
-    );
-  });
-
-  app.post("/farm/proof/:run", gate("farmtasks.manage"), async (c) => {
-    const viewer = c.get("viewer");
-    const body = await c.req.parseBody();
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/farm/proof" }));
-    }
-    if (!once(viewer, "farm:proof", body)) {
-      setFlash(c, web, spent);
-      return c.redirect("/farm/proof");
-    }
-    const result = await farmPay.reviewProof(
-      client,
-      viewer.member.id,
-      web.guildId,
-      Number(c.req.param("run")),
-      field(body, "decision") === "approve",
-      field(body, "note"),
-    );
-    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
-    return c.redirect("/farm/proof");
-  });
-
-  /*
-   * A proof screenshot: for whoever looks after farm jobs, and for the one who
-   * sent it. Nobody else, so it isn't a picture anybody can find by number.
-   */
-  app.get("/farm/proof/image/:id", (c) => {
-    const viewer = c.get("viewer");
-    const image = farmProofs.getImage(Number(c.req.param("id")));
-    const proof = image ? farmProofs.getProof(image.runId) : null;
-    if (!image || !proof || proof.guildId !== web.guildId || !(viewer.can("farmtasks") || proof.doerId === viewer.session.userId)) {
-      c.status(404);
-      return shell(c, "Not found", NotFound({}));
-    }
-    return new Response(new Uint8Array(image.data), {
-      headers: {
-        "Content-Type": image.contentType,
-        "Cache-Control": "private, max-age=3600",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  });
-
-  app.get("/farm/new", gate("farmtasks.manage"), (c) =>
-    shell(c, "New farm job", jobForm(c, null) as never),
-  );
-
-  app.post("/farm/new", gate("farmtasks.manage"), async (c) => {
-    const viewer = c.get("viewer");
-    const body = await c.req.parseBody({ all: true });
-
-    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-    if (failure) {
-      c.status(403);
-      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/farm/new" }));
-    }
-
-    // A refresh would otherwise leave two copies of the same job in the
-    // catalogue, both firing.
-    if (!once(viewer, "farm:new", body)) {
-      setFlash(c, web, spent);
-      return c.redirect("/farm");
-    }
-
-    const result = await farmOps.createTask(
-      client,
-      viewer.member.id,
-      web.guildId,
-      readJob(body),
-    );
-
-    setFlash(c, web, {
-      tone: result.ok ? "ok" : "bad",
-      lines: result.ok ? result.notes : [result.reason],
-    });
-    if (!result.ok) keepDraft(c, viewer, "/farm/new", body);
-    return c.redirect(result.ok ? `/farm/${result.value.id}` : "/farm/new");
-  });
-
-  /** Looks a job up, or null when it isn't this guild's. */
-  function findJob(c: Context) {
-    const task = store.getFarmTask(Number(c.req.param("id")));
-    return task && task.guildId === web.guildId ? task : null;
-  }
-
-  app.get("/farm/:id/edit", gate("farmtasks.manage"), (c) => {
-    const task = findJob(c);
-    if (!task) {
-      c.status(404);
-      return shell(c, "Not found", NotFound({}));
-    }
-    return shell(c, `Edit ${task.title}`, jobForm(c, task) as never);
-  });
-
-  app.get("/farm/:id", gate("farmtasks"), (c) => {
-    const task = findJob(c);
-    if (!task) {
-      c.status(404);
-      return shell(c, "Not found", NotFound({}));
-    }
-
-    const viewer = c.get("viewer");
-    const runs = store
-      .getFarmTaskRuns(web.guildId, 200)
-      .filter((run) => run.taskId === task.id)
-      .slice(0, 20);
-
-    return shell(c, task.title, [
-      JobDetail({ task, runs }),
-      !viewer.can("farmtasks.manage") ? null : JobActions({
-        task,
-        csrf: viewer.session.csrfToken,
-        fireToken: issueActionToken(viewer, `farm:fire:${task.id}`),
-        removeToken: issueActionToken(viewer, `farm:remove:${task.id}`),
-        channelSet: store.getConfig(web.guildId).farmTaskChannelId !== null,
-      }),
-      JobRunList({ runs, titles: new Map([[task.id, task.title]]) }),
-    ] as never);
-  });
-
-  /** The three job POSTs, which share their lookup and their CSRF check. */
-  function jobAction(
-    suffix: string,
-    purpose: (id: number) => string,
-    run: (input: {
-      c: Context;
-      viewer: Viewer;
-      task: FarmTaskRow;
-      body: FormBody;
-    }) => Promise<OpResult<unknown> | Response>,
-  ): void {
-    app.post(`/farm/:id${suffix}`, gate("farmtasks.manage"), async (c) => {
-      const task = findJob(c);
-      if (!task) {
-        c.status(404);
-        return shell(c, "Not found", NotFound({}));
-      }
-
-      const viewer = c.get("viewer");
-      const body = await c.req.parseBody({ all: true });
-      const back = `/farm/${task.id}`;
-
-      const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
-      if (failure) {
-        c.status(403);
-        return shell(c, "Not sent", StaleForm({ reason: failure.reason, back }));
-      }
-
-      if (!once(viewer, purpose(task.id), body)) {
-        setFlash(c, web, spent);
-        return c.redirect(back);
-      }
-
-      const outcome = await run({ c, viewer, task, body });
-      if (outcome instanceof Response) return outcome;
-
-      if (!outcome.ok) keepDraft(c, viewer, back, body);
-
-      setFlash(c, web, {
-        tone: outcome.ok ? "ok" : "bad",
-        lines: outcome.ok ? outcome.notes : [outcome.reason],
-      });
-      return c.redirect(back);
-    });
-  }
-
-  jobAction("", (id) => `farm:edit:${id}`, async ({ c, viewer, task, body }) => {
-    const result = await farmOps.updateTask(
-      client,
-      viewer.member.id,
-      task,
-      readJob(body),
-    );
-
-    // A rejected edit goes back to the form, not to the job, so the answer is
-    // in front of the fields it is about — and the fields still hold what was
-    // typed rather than what is on file.
-    if (!result.ok) {
-      keepDraft(c, viewer, `/farm/${task.id}/edit`, body);
-      setFlash(c, web, { tone: "bad", lines: [result.reason] });
-      return c.redirect(`/farm/${task.id}/edit`);
-    }
-    return result;
-  });
-
-  jobAction("/fire", (id) => `farm:fire:${id}`, async ({ viewer, task }) =>
-    farmOps.fireTask(client, viewer.member.id, task),
-  );
-
-  jobAction("/remove", (id) => `farm:remove:${id}`, async ({ c, task, viewer, body }) => {
-    // Typing the title is the guard here: delete sits on the same page as the
-    // rest of the controls, and a misclick shouldn't cost the whole job.
-    if (field(body, "confirm") !== task.title) {
-      return fail("That title doesn't match, so nothing was deleted.");
-    }
-
-    const result = await farmOps.removeTask(client, viewer.member.id, task);
-    if (!result.ok) return result;
-
-    setFlash(c, web, { tone: "ok", lines: result.notes });
-    return c.redirect("/farm");
-  });
-
 
   // -------------------------------------------------------------------------
   // The policy library

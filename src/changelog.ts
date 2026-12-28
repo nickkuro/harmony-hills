@@ -64,12 +64,8 @@ export const RELEASES: Release[] = [
   {
     key: "2026-12-28-market-update",
     at: "2026-12-28T12:00:00Z",
-    title: "Paid farm jobs, contests, refunds and a monthly report",
+    title: "Contests, refunds and a monthly report",
     body: [
-      "**Farm jobs**",
-      "- Paid jobs: pick one with `/farmtask`, send proof, and get paid once staff approve it. Proof can be checked straight from its Discord post.",
-      "- The whole catalogue can be edited in a sheet, a column at a time if need be.",
-      "",
       "**Registrations for any event**",
       "- Each asks its own questions, and can be free or paid, take several entries each, and pick winners by a staff pick or a public vote, at a time set up front.",
       "- Votes can cost money, entries can be checked before they go up, and openings and results are announced in Discord. Entries export to a spreadsheet.",
@@ -80,7 +76,7 @@ export const RELEASES: Release[] = [
       "- Every event gets a **wrap-up**: who worked it, what it took in, who won, and sentences for a news post.",
       "",
       "**The dashboard**",
-      "- **Search** finds people, applications, entries, farm jobs, incidents, policies and your mail. **Who can do what** lists every permission and who holds it.",
+      "- **Search** finds people, applications, entries, incidents, policies and your mail. **Who can do what** lists every permission and who holds it.",
       "- Applications open as cards, with private **case notes**. Activity checks are sent from the Activity page.",
       "- Applications can be **closed on a schedule**, for holidays and the like.",
       "- What the website says about each position is written on the dashboard, and each can have a photo.",
@@ -92,7 +88,7 @@ export const RELEASES: Release[] = [
     at: "2026-12-06T12:00:00Z",
     title: "Welcome to Harmony Hills",
     body: [
-      "The **Harmony Hills Farmers Market** system is up: applications, personnel files, shifts and payroll, farm jobs, mail and the website, all in one place.",
+      "The **Harmony Hills Farmers Market** system is up: applications, personnel files, shifts and payroll, mail and the website, all in one place.",
       "- **Applications** open with a button on the panel and run in a private thread, one question at a time. Owner and Co-Owner are appointed; General Manager, Human Resources, Store Clerk and Part Time Clerk are hired.",
       "- **Shifts, meetings and market events** carry sign-ups, reminders and attendance, and attendance is what payroll pays on.",
       "- **Sales** watches the bank for payments as they come in, and **Wholesale orders** takes bulk orders from business customers on the website.",

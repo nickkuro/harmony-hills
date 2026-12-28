@@ -1153,24 +1153,6 @@ th.pick input, td.pick input { margin: 2px 0 0; }
 .clock-face.quiet .face { font-size: 21px; color: var(--muted); letter-spacing: -0.01em; }
 .clock-face.quiet .on { font-size: 12.5px; }
 
-/* Paid farm jobs: proof cards for staff, and somebody's own jobs on their employment page. */
-.proof-list { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); margin-bottom: 18px; }
-.proof-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
-.proof-card header h3 { margin: 0; font-size: 16px; color: var(--heading); }
-.proof-card header p { margin: 2px 0 0; }
-.proof-card p { margin: 0; }
-.proof-shots { display: flex; flex-wrap: wrap; gap: 8px; }
-.proof-shots img { display: block; width: 140px; height: 100px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--line); }
-.proof-note { font-style: italic; color: var(--text); }
-.proof-review { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.proof-review input[type="text"] { flex: 1 1 180px; margin-top: 0; }
-.proof-actions { display: flex; gap: 8px; }
-.farm-pick { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 6px 0 18px; }
-.farm-pick label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 280px; }
-.your-farm select[multiple] { width: 100%; }
-.your-farm form.stacked { display: flex; flex-direction: column; gap: 10px; }
-.your-farm form.stacked label { display: flex; flex-direction: column; gap: 4px; }
-.your-farm input[type="file"] { max-width: 100%; }
 
 /* Scheduled closures: the line on every Applications tab while one runs, and the form. */
 .closure-banner p { margin: 0; }
@@ -2926,113 +2908,6 @@ td.act .act-form { display: inline; margin-left: 6px; }
 .portal-request button[data-copy] { min-width: 5.6em; }
 .portal-request .btn.copied { color: var(--ok-text); border-color: var(--ok-border); }
 
-/* The farm jobs sheet: every job a row, every cell a box, saved together.
-   The cells are smaller than a form's boxes, since a row is read across, and
-   only the box being typed in looks like a box. */
-.farm-sheet-link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 16px; }
-.sheet-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 0 0 14px; }
-.sheet-filter label {
-  display: flex; flex-direction: column; gap: 4px; margin: 0;
-  color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
-}
-.sheet-filter select, .sheet-filter input[type="search"] { margin: 0; min-width: 0; width: auto; }
-.sheet-filter input[type="search"] { width: 14em; max-width: 100%; }
-.sheet-filter > .muted { align-self: flex-end; padding-bottom: 10px; }
-.sheet-cols { position: relative; margin-left: auto; }
-.sheet-cols[hidden] { display: none; }
-.sheet-cols summary { cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 13px; list-style: none; }
-.sheet-cols summary::-webkit-details-marker { display: none; }
-.sheet-cols summary::after { content: " ▾"; color: var(--muted); }
-.sheet-cols > div {
-  position: absolute; right: 0; z-index: 5; margin-top: 4px; padding: 8px 12px;
-  display: grid; gap: 2px; min-width: 12em;
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow);
-}
-.sheet-cols label.inline { display: flex; align-items: center; gap: 8px; margin: 0; padding: 3px 0; font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
-.sheet-scroll {
-  overflow: auto; max-height: calc(100vh - 230px); min-height: 240px;
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
-}
-/* Tables are clipped for their rounded corners, which would stop the sheet's
-   header row and Job column sticking; the box around the sheet rounds it instead. */
-table.sheet {
-  border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; margin: 0; font-size: 13px;
-  overflow: visible; border: 0; border-radius: 0; box-shadow: none; background: transparent;
-}
-table.sheet th, table.sheet td { padding: 0; border-bottom: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft); vertical-align: middle; background: var(--panel); }
-table.sheet thead th {
-  position: sticky; top: 0; z-index: 2; padding: 8px 8px; text-align: left; white-space: nowrap;
-  background: var(--panel-2); color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
-}
-table.sheet th[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
-table.sheet .sheet-title { position: sticky; left: 0; z-index: 1; min-width: 17em; box-shadow: 1px 0 0 var(--line); }
-table.sheet thead .sheet-title { z-index: 3; }
-table.sheet td.sheet-title { padding-left: 8px; }
-table.sheet .sheet-title-in { display: flex; align-items: center; gap: 4px; }
-table.sheet thead th.num { text-align: right; }
-table.sheet .sheet-id { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; }
-table.sheet .sheet-id a { color: var(--muted); }
-table.sheet input[type="text"], table.sheet input[type="time"], table.sheet select {
-  display: block; width: 100%; min-width: 5.5em; margin: 0; padding: 7px 8px;
-  background-color: transparent; border: 1px solid transparent; border-radius: 0; font-size: 13px;
-}
-table.sheet select { padding-right: 26px; background-position: right 8px center; }
-table.sheet [data-col="where"] input, table.sheet [data-col="area"] input { min-width: 9em; }
-table.sheet [data-col="pay"] input, table.sheet [data-col="chance"] input, table.sheet [data-col="every"] input,
-table.sheet [data-col="cooldown"] input, table.sheet [data-col="weight"] input { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
-table.sheet input:hover, table.sheet select:hover { border-color: var(--line); }
-table.sheet input:focus, table.sheet select:focus { position: relative; z-index: 1; background-color: var(--panel); box-shadow: 0 0 0 2px var(--accent); border-color: transparent; }
-/* An empty time on a job that doesn't come up at a set time: faint until used. */
-table.sheet input[type="time"][value=""]:not(:focus):not(.changed) { opacity: 0.35; }
-table.sheet td.sheet-tick { text-align: center; padding: 0 10px; }
-table.sheet td.sheet-tick input { margin: 0; width: 16px; height: 16px; }
-table.sheet tbody tr:hover td { background: var(--panel-2); }
-/* A changed cell is marked until it's saved, the way a sheet shows an edit. */
-table.sheet .changed { background-color: var(--warn-bg); box-shadow: inset 3px 0 0 var(--warn); }
-table.sheet input[type="checkbox"].changed { outline: 2px solid var(--warn); outline-offset: 2px; box-shadow: none; }
-table.sheet tr.has-error td { background: var(--bad-bg); }
-table.sheet tr.sheet-error td { padding: 6px 10px; color: var(--bad-text); background: var(--bad-bg); border-bottom-color: var(--line); position: sticky; left: 0; }
-.sheet-bar {
-  position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px;
-  margin-top: 12px; padding: 10px 14px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
-}
-.sheet-bar [data-sheet-count] { margin-right: auto; }
-.sheet-bar.dirty { border-color: var(--warn); }
-/* Fill comes after Save in the page, so Enter in a cell saves; shown first. */
-.sheet-fill { order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
-.sheet-fill [hidden] { display: none; }
-.sheet-fill label { font-weight: 600; }
-.sheet-fill select, .sheet-fill input { width: auto; margin: 0; padding: 5px 8px; font-size: 13px; }
-.sheet-fill input[type="text"] { width: 9em; }
-.sheet-fill-note { color: var(--muted); }
-.sheet-fill-note:empty { display: none; }
-.sheet-fill-note.bad { color: var(--bad-text); font-weight: 600; }
-table.sheet .sheet-pick, table.sheet .sheet-all input { flex: none; margin: 0 4px 0 0; width: 15px; height: 15px; }
-table.sheet .sheet-all { display: inline-flex; vertical-align: middle; }
-table.sheet .sheet-all[hidden] { display: none; }
-table.sheet tr.picked td { background: var(--accent-tint); }
-.sheet-bar.dirty [data-sheet-count] { color: var(--warn-text); font-weight: 600; }
-.farm-sheet.hide-area [data-col="area"],
-.farm-sheet.hide-where [data-col="where"],
-.farm-sheet.hide-urgency [data-col="urgency"],
-.farm-sheet.hide-pay [data-col="pay"],
-.farm-sheet.hide-trigger [data-col="trigger"],
-.farm-sheet.hide-chance [data-col="chance"],
-.farm-sheet.hide-at [data-col="at"],
-.farm-sheet.hide-every [data-col="every"],
-.farm-sheet.hide-cooldown [data-col="cooldown"],
-.farm-sheet.hide-weight [data-col="weight"],
-.farm-sheet.hide-takeable [data-col="takeable"],
-.farm-sheet.hide-live [data-col="live"] { display: none; }
-@media (max-width: 640px) {
-  /* On a phone the bar would cover the sheet: Fill shows once a row is ticked. */
-  .sheet-bar.js-fill:not(.has-picks) .sheet-fill { display: none; }
-  .sheet-cols { margin-left: 0; }
-  .sheet-cols > div { left: 0; right: auto; }
-  .sheet-scroll { max-height: calc(100vh - 180px); }
-  table.sheet .sheet-title { min-width: 10em; }
-}
 /* Registrations: the templates to start from, the form's questions, answers
    in the entries list, and the judging panel. */
 .manage label.inline.reg-judging-choice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 6px 0; }

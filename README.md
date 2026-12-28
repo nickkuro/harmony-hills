@@ -8,7 +8,7 @@ Applicants press a button on a public panel, answer the questions one at a time
 in their own private thread, and the finished application lands in a staff
 forum channel where it can be replied to, tracked through a status pipeline, and
 turned into a filled-in LSPD criminal history request with one click. Around
-that sit personnel files, shifts and payroll, market events, farm jobs, sales
+that sit personnel files, shifts and payroll, market events, sales
 and wholesale orders, in-character mail and the market's website.
 
 Built with discord.js v14 (Components V2), TypeScript and SQLite. Adapted from
@@ -64,12 +64,9 @@ pantry and sponsorship features taken out.
 - **Payroll says when it has gone out.** Settling a run posts the period, the
   headcount and the total to a channel you choose — never who got what.
 - **An activity page** reads across everything the records already hold —
-  shifts, events, farm jobs, applications worked — and says who has gone quiet.
+  shifts, events, applications worked — and says who has gone quiet.
   People who have left live in an **Archive** of their own, so a leaver never
   reads as somebody who has stopped turning up.
-- **Farm jobs** get called out to the crew as things come up — by chance, at a
-  set time, or on a cycle — with a button to take one on. Roleplay prompts, not
-  orders.
 - **The budget** puts the month on one page: sales in, wages and receipts
   out, and a bar per category against what it was planned to cost.
 
@@ -647,7 +644,7 @@ and the table above.
 
 | Command | Purpose |
 |---------|---------|
-| `/help [topic:] [public:]` | How to use the system. Topics: Applying, Your employment, Shifts, Farm jobs, Incident reports, Discipline, Meetings, Events, Reviewing applications, Personnel records, Payroll, Setting it up |
+| `/help [topic:] [public:]` | How to use the system. Topics: Applying, Your employment, Shifts, Incident reports, Discipline, Meetings, Events, Reviewing applications, Personnel records, Payroll, Setting it up |
 | `/about` | Version, uptime and credits |
 | `/time [now:] [time:] [from:] [timezone:]` | The time in UTC and where you are, or a time converted either way. See [Converting a time](#converting-a-time) |
 | `/dashboard [public:]` | The link to the staff dashboard |
@@ -860,14 +857,14 @@ role comes off, the new one goes on — while general roles like `@Employee` are
 left alone. `lateral:True` records the move as a transfer rather than a promotion.
 
 **A second job.** Somebody moved into one role can keep doing another: a
-Store Clerk promoted to Human Resources who still works the farm. Tick **They'll
+Store Clerk promoted to Human Resources who still works the tills. Tick **They'll
 still work as … too** when changing their position on the dashboard (or
 `keep_previous:True`), or set it any time under **Second job** on their file
 (`/personnel second-job`). With one:
 
 - they hold **both positions' Discord roles** and both positions' dashboard
   access;
-- they're **called for both positions' farm jobs**;
+- they're **called for both positions' shifts**;
 - they're **paid at whichever rate is higher of the two** for each kind of
   work — Human Resources pays nothing a shift and Store Clerk nothing an
   application, so they're paid Store Clerk rates for shifts and HR rates for
@@ -1184,7 +1181,6 @@ anyway if it's sent by hand.
 | Payroll | **See payroll** (runs, rates, the budget, sales) · **Rates, budget and sales** (pay rates and salaries, budget lines, payment links, reviewing payments) · **Run payroll and send money** |
 | Discipline | **See conduct records** · **File conduct records** (file and withdraw marks, run activity checks) · **Delete conduct records** (current or archived) |
 | Incidents | **See incident reports** · **Handle incident reports** (anyone may file one) · **Delete incident reports** (with their Discord post) |
-| Farm jobs | **See farm jobs** · **Manage farm jobs** (the catalogue, calling one out by hand) |
 | Wholesale orders | **See partner orders** · **Handle orders** · **Order payment links** · **Partners and the catalogue** |
 | Policies | **Write policies**. Everybody can read what is in force |
 | Website | **Edit the website**. Positions with the mass-editing power and anybody with Configuration always hold it |
@@ -1239,7 +1235,7 @@ Each position has:
 
 | | |
 |---|---|
-| **Name** | Up to 40 characters. Renaming it carries the new name to everyone holding it, the pay scale, filled postings, farm jobs and applications in flight. Past history keeps the old name |
+| **Name** | Up to 40 characters. Renaming it carries the new name to everyone holding it, the pay scale, filled postings and applications in flight. Past history keeps the old name |
 | **Track** | Paid (applied for, and paid) or Exempt (appointed, and unpaid). Can't change while somebody holds it |
 | **Standing** | Powers only a position gives, never a role (below) |
 | **Opens** | What it may do, one permission at a time, in a row per area. The only way in: Discord roles open nothing |
@@ -1284,7 +1280,7 @@ is a Store Clerk. The server owner always has them, and Manage Server does unles
 | **Board** | Owner, Co-Owner, Owner | The board's own decisions: deleting an application or record, paying outside the cap. Board positions count as management too |
 | **Management** | The board, General Manager, General Manager | Putting somebody else's name on an application, taking an expense back off the budget |
 | **Probation terms** | Management and Human Resources | Setting, extending and ending somebody's probation |
-| **Mass editing and the website** | Owner, Co-Owner | Changing many records or farm jobs at once, and always editing the website |
+| **Mass editing and the website** | Owner, Co-Owner | Changing many records at once, and always editing the website |
 
 ### Rules
 
@@ -1370,7 +1366,7 @@ TEST_SHOTS=./shots npm test   # keep the screenshots the browser checks take
 Each file in `test/` boots the real dashboard and website against its own
 throwaway database, with a stand-in for Discord (and, for paid votes, for the
 bank), and checks what a person would see and do: entering a contest, voting,
-paying, editing the farm jobs sheet, scheduling a closure and so on. `npm test`
+paying, ordering from the shop, scheduling a closure and so on. `npm test`
 builds into `.testbuild/` first and runs the files one after another, about
 half a minute in all.
 
@@ -1626,21 +1622,20 @@ told, rather than waiting a week for an answer that could never arrive.
 ### The activity page
 
 **Dashboard → Personnel → Activity.** Every figure on it was already being
-written down — attendance for payroll, farm jobs for the rota, letters for the
+written down — attendance for payroll, shifts for the rota, letters for the
 applicant — and none of it was anywhere you could read across. *Has anybody seen
 Marguerite lately?* meant opening four pages and holding the dates in your head,
 so it got asked out loud in a channel instead, or not at all until somebody had
 been gone two months.
 
 The page is that read, done once for the whole roster. It counts nothing new and
-changes nothing: a row per person, with shifts, meetings, events, farm jobs and
+changes nothing: a row per person, with shifts, meetings, events and
 applications worked, the date each was last done, and how long they have been
 quiet.
 
 | Column | Where it comes from |
 |--------|---------------------|
 | Shifts · Meetings · Events | Attendance marked **present** or **late** |
-| Farm | Jobs they took on, dated from when they claimed one |
 | Applications | Statuses they moved, and letters they sent — never their own |
 | Last seen | The most recent of all of those, and of their own joining date |
 | Quiet for | Days since that, green under a fortnight, amber to a month, red past it |
@@ -2131,344 +2126,6 @@ record.
 
 Concluding sends **no DMs**. Unlike a cancellation, nobody who turned up needs
 telling that the thing they attended took place.
-
-## Farm jobs
-
-Jobs around the farm, called out to whoever is on. They exist to give people a
-reason to be somewhere doing something, so nothing about them is binding: a job
-nobody takes simply passes.
-
-```
-/appconfig farm channel:#the-yard enabled:true
-/appconfig role-add target:Ping for farm jobs role:@Crew
-/farmtask add                                     # write one
-/farmtask edit id:1 trigger:weekly at:10:00 days:sat
-/farmtask edit id:2 season:Spring                 # only in spring
-/farmtask fire id:1                               # call it out now
-```
-
-A row in the catalogue is a **template** — something that could need doing, and
-the circumstances under which it should be raised. Each time one is raised it
-writes a **run**, which is the thing somebody claims.
-
-### Pings are opt in
-
-Jobs ping **one role, and only that role**: the one set by
-`role-add target:Ping for farm jobs`. People put themselves in it with the
-**Ping me for jobs** button, which is on every job post.
-
-They used to ping whatever roles the job's positions mapped to, which meant
-holding a job role was the same thing as consenting to be pinged by it. Somebody
-who wanted the work but not the notifications had no way to say so short of
-giving up the role, and a busy day read as noise nobody could turn off.
-
-The button is on **every** post, including finished jobs and ones nobody can
-claim. Opting out has to be reachable from whatever post prompted somebody to
-want out, and a card with no buttons would be a dead end.
-
-**Positions still say who a job is for.** They narrow who a random assignment
-can land on, and they still show on the card. They just no longer decide who
-gets tapped on the shoulder about it. A job assigned to one person by name still
-pings that person, opt-in or not, because it was addressed to them rather than
-broadcast.
-
-With no role configured, jobs post with no ping at all, and the button says so
-rather than doing nothing.
-
-### When one comes up
-
-| Trigger | What it means |
-|---------|---------------|
-| **By chance** | A percentage per hour, so it turns up unannounced |
-| **Every day** | At the same time each day |
-| **Weekly** | At a set time on the days you pick |
-| **Monthly** | At a set time on one day of the month |
-| **Every so often** | On a fixed cycle, in minutes |
-| **Only when called** | Never on its own; `/farmtask fire` only |
-
-The chance figure is **per hour**, and the sweep converts it to the per-tick
-odds that actually produce that rate. Rolling the hourly figure once a minute
-would fire it sixty times too often; rolling only on the hour would skip an
-hour entirely whenever the bot restarted across the boundary.
-
-Daily, weekly and monthly are one mechanism told apart by which dates count, so
-they behave identically in every other respect: each goes at its time, at most
-once that day, and **catches up rather than skipping** if the bot was down when
-the moment passed.
-
-A monthly day is capped at **28**, so no month quietly misses one.
-
-The **random** triggers — by chance and every so often — additionally carry a
-window: the hours they may come up in, and which days. A window written
-backwards (`22:00` to `04:00`) is read as a night shift rather than as an
-empty range, because that is what somebody setting one means by it.
-
-**Scheduled jobs have no window at all.** Their time of day *is* the schedule,
-so a window around it could only ever contradict it. That used to be enforced
-by refusing to save the contradiction; not having it to get wrong is better.
-
-### Time of year
-
-A separate axis from the trigger: the trigger says how often, the season says
-whether the job applies yet.
-
-```
-/farmtask edit id:7 season:Spring
-/farmtask edit id:8 season:spring,summer
-/farmtask edit id:9 season:custom season-from:20/AUG season-until:31/OCT
-```
-
-Frost management is a daily job that only means anything in spring; harvest
-picking runs every day from late August through October and not once otherwise.
-Without this, both would need pausing and resuming by hand twice a year.
-
-**Several can apply at once**, because plenty of jobs do: pruning is spring
-*and* summer, and a job can want doing at either end of the year without wanting
-doing in between. Tick as many named seasons as fit, add a custom range beside
-them, or tick nothing for all year.
-
-The season is checked **before anything else**, so an out-of-season job is not
-a near miss — it does not apply, and nothing after that point is asked about
-it. The list and the job page both mark one as *out of season* so it never
-looks broken.
-
-Named seasons are northern-hemisphere and only fill the two dates in, so a
-custom range behaves identically. A range running backwards (1 December to 28
-February) wraps the year end, which is the case a naive comparison reads as
-"never".
-
-### Partner agencies
-
-A partner farm's hands might help out on market day. They can be
-called on for a job the same way a position can:
-
-```
-/appconfig agency name:SANFIRE role:@SanFire
-/farmtask edit id:12 agencies:SANFIRE
-```
-
-On the dashboard the agencies and their roles are set up on **Partners →
-Agencies → Setup**, a tab beside the people on file, for anybody with the
-Config permission. (It used to be under Settings; an old Settings link lands on
-the tab.) Somebody with Config but not personnel goes straight to Setup.
-
-**Their work is theirs to pay for, not ours.** Attendance recorded against an
-agency never reaches a payroll run and never earns credited hours.
-
-**Alt characters are the reason this isn't a role check.** One account can play
-a Store Clerk here *and* a SanFire hand, and both roles sit on it at once, so no
-amount of looking at roles can say which one turned up today. Instead the
-sign-up carries the answer: anybody holding more than one hat is asked which
-character is coming, and the choice is stored beside their RSVP.
-
-- Somebody with **one** hat is never asked — there is only one answer.
-- Somebody with **none** counts as a guest of ours, which pays nothing anyway.
-- Somebody who has **left** keeps only their agency hat, not both.
-
-Attendance inherits the hat from the sign-up, because that is where the choice
-was made and asking twice would let the two disagree. Somebody who turned up
-without signing up counts as one of ours; `on-behalf-of:` on
-`/shift attendance` corrects it either way.
-
-The sign-up and attendance tables on the dashboard tag agency rows, so an
-absence from payroll reads as intended rather than as a bug.
-
-#### Agency members on file, and what each agency turns up for
-
-The **People & turnout** tab of **Partners → Agencies** keeps people from each agency on file: the agency,
-their Discord account, their character's name and an optional note (a rank or
-a station), and nothing more. They're kept apart from the roster, so they're
-**unpaid**, have **no access** to the dashboard, and never meet payroll,
-activity checks, probation or permissions. Putting somebody on file can give
-them the agency's Discord role; taking them off can take it back.
-
-Being on file is a hat of its own: somebody on file with SANFIRE signs up as
-SANFIRE even without the role. Attendance recorded by hand for somebody who
-never signed up is put down to their agency when they're on file with just one
-and aren't on our books.
-
-The page counts each agency's help from the attendance recorded on shifts,
-meetings and events, over 30 days, 90 days, a year or all time: how many times
-its people **turned up** (present or late), the **hours** worked (as recorded,
-or the shift's length where none was), how many **people** came, how many are
-**on file**, how many of the turn-ups were at **events**, the **no-shows**, and
-when somebody last came. Under the cards, a row per person says the same for
-each of them, including anybody who came wearing the agency's hat without being
-on file, marked *not on file*. Taking somebody off file keeps what they turned
-up for counted.
-
-Seeing the page needs any Personnel permission; putting people on file or
-taking them off needs **Change positions**, as adding to the roster does.
-
-### Areas
-
-`area:` files a job under a part of the farm — Apple Field, the Produce Stand, the
-Lab, whatever suits — and the list groups by it. Nothing else depends on it.
-It exists because a catalogue of fifty jobs in one flat table is unreadable,
-and the areas are yours to invent rather than ours to hardcode.
-
-### Editing many at once: the sheet
-
-**Farm jobs → Edit jobs in a sheet** puts the whole catalogue on one page, a
-row per job, the way a shop owner edits a page of products at once. Change as
-many cells as you like (name, area, where, urgency, pay, how it comes up,
-chance, time, interval, cooldown, weight, takeable, live) and **Save** them
-together. Filter by area or search by name to work on part of it.
-
-- **Changed cells are marked** and the save bar counts them. Enter and the
-  arrow keys move up and down a column. **Columns** hides the ones you don't
-  need, and the page remembers. Leaving with unsaved changes asks first.
-- **All or nothing.** If any row is wrong (a pay of "lots", an empty name),
-  nothing is saved. The sheet comes back with what you typed, and each bad row
-  is marked with why.
-- **Fill a column.** Tick rows in the box beside each name (a box in the
-  header ticks them all, and shift-click ticks a run), pick a column in the
-  save bar, give it a value, and press **Fill**: every ticked row gets it,
-  marked as a change, to look over and save with the rest. Pick and tick
-  columns (urgency, how it comes up, takeable, live) offer their choices.
-  Nothing is saved by filling.
-- **Only changed rows are written**, with one audit entry for the save.
-- **A row somebody else changed** after you opened the sheet is refused rather
-  than overwritten. Reload to see their change.
-- Seasons, days of the week, agencies and the wording stay on each job's own
-  page, a click away from its `#` number.
-
-It changes many jobs at once, so it's held to the same rule as the other bulk
-tools: **Manage farm jobs** plus the **Mass editing** power (the Owner and
-Co-Owner to start with), or the Config permission.
-
-### Keeping it sane
-
-Three things stop a full catalogue turning into a wall of pings:
-
-- **A cooldown per job**, so the same one doesn't repeat too soon.
-- **A quiet window** after each random job, server-wide.
-- **A daily cap** across every trigger.
-
-The quiet window holds back **random jobs only**. A job set for 09:00 is
-somebody's decision about when it should happen, and a stray post ten minutes
-earlier shouldn't cancel it.
-
-At most one random job comes up per tick, and the roll is made **once for the
-group** rather than once per job — so adding jobs makes the farm more varied
-without making it noisier. Which one wins is weighted.
-
-### Who gets called
-
-A job names **positions**, resolved to roles through the same `positionRoleIds`
-mapping that grants those roles on acceptance — so "Store Clerk" means the
-same people here as everywhere else. Naming nothing falls back to the default
-ping roles.
-
-`who:random` picks **one person off the roster** instead of putting it to the
-group, skipping anyone on leave, suspended or gone. If nobody suitable is on the
-roster it goes to the group rather than staying silent: the job still wants
-doing, it just has nobody's name on it.
-
-### Taking one on
-
-Most posts carry **I'll take it**. Once somebody has it the buttons become
-**Done** and **Can't do it after all**. These are open to anyone who can see the
-channel, deliberately — making people pass a permission check to say they
-watered the polytunnel would defeat the point.
-
-Whoever presses **Done** gets the credit even if somebody else claimed it and
-wandered off. The point is that the work happened.
-
-**Make a shift of it** is the one button on a job that isn't open to everybody.
-Some jobs want a crew and an hour set aside rather than one person with a
-spare ten minutes, and this turns the one into the other: it opens a form
-already filled in from the job — its title, where, and what needs doing — with
-only the time left to type. What comes out is an ordinary shift, made by the
-same op `/shift create` uses, so it carries sign-ups, reminders, attendance and
-pay like any other.
-
-It is gated on the **shifts** permission, which already means "may put a shift
-on the board" — a button gated on anything else would open a form and then
-refuse to save it. A shared post can't label itself per reader, so it sits there
-for everyone and turns away anybody without that permission; it disappears once
-the job is marked done, since a shift for finished work is nobody's idea of one.
-
-**`/farmtask refresh-posts` puts it on the jobs that went out before it
-existed.** A Discord message keeps whatever components it was posted with, and
-a job card is only redrawn when something about the run changes — so a job
-nobody has picked up, which is exactly the pile worth making a shift of, is the
-one where nothing ever does. The sweep redraws every job still on the board
-from the same code that draws a fresh one, and reports how many it did, how
-many nobody has taken, and how many it couldn't reach because the message or
-its channel has gone. Nothing about the jobs themselves changes: no claim, no
-completion, no new post, and running it twice does the same thing twice.
-
-It stops there deliberately. *Making* the shift needs a time, and only a person
-knows when the crew can be there — which is what the form asks for.
-
-| Command | Purpose |
-|---------|---------|
-| `/farmtask add` | Write a job: title, what needs doing, where, positions |
-| `/farmtask edit id:` | Set when it comes up, its season, its area. With only `id:`, rewrites the wording |
-| `/farmtask list` | Every job, and how the caller is set up |
-| `/farmtask show id:` | One job in full |
-| `/farmtask fire id:` | Call it out now, ignoring window, cooldown and cap |
-| `/farmtask pause id:` / `resume id:` | Stop or restart one without deleting it |
-| `/farmtask remove id:` | Delete the template. Jobs already called out stay |
-| `/farmtask history` | What has been called out lately, and who took it |
-| `/farmtask refresh-posts` | Redraw every job still on the board, so older posts gain the buttons added since |
-| `/farmtask edit id: pay:` | What a job pays, once proof is approved. `0` is unpaid |
-| `/farmtask pick job:` | Anybody on the books: pick a job to do yourself. See [Paid farm jobs](#paid-farm-jobs) |
-| `/farmtask proof job: screenshot: [note:] [helper:]…` | Send proof a job is done, with up to two screenshots and four helpers |
-| `/farmtask mine` | Your jobs on the go, and how your proof is getting on |
-| `/farmtask putback job:` | Put back a job you picked |
-
-### Paid farm jobs
-
-Jobs can pay. Give one a price (**Pays** on its page, or `/farmtask edit id:
-pay:`) and it's paid to whoever does it, once their proof is approved. Jobs
-still come up on their own exactly as before; on top of that, anybody on our
-books can pick one to do themselves.
-
-- **Picking:** `/farmtask pick` in Discord, or **Your employment → Farm jobs** on
-  the dashboard, offers every live, takeable, in-season job with its pay. A
-  picked job is theirs for 24 hours, then goes back; three at a time at most.
-  The same job can't be picked again by the same person inside its cooldown
-  (an hour at least). Picking doesn't touch the caller: no cooldown, no count,
-  nothing against the day's allowance.
-- **Proof:** a screenshot or up to four (PNG, JPEG, WebP or GIF, 4 MB each), a
-  line about it, and who came along, from `/farmtask proof` or the same page.
-  Screenshots are kept by the bot, as Discord's links stop working after a day.
-  **Done** on a paid job that came up on the board asks for proof the same way;
-  an unpaid job is still marked done with a press.
-- **Review:** **Farm jobs → Proof of paid jobs** (badged on the menu) shows each
-  one with its screenshots, note, helpers and what it comes to. Anybody with
-  **Manage farm jobs** approves or rejects it, with a note; a rejection needs
-  one. Nobody can approve their own. Whoever did it is DMed either way, and paid
-  helpers are told their bonus.
-- **Review in Discord:** set a **Proof channel** under Farm jobs settings and
-  each new proof is posted there too, screenshots and all, with **Approve** and
-  **Reject** buttons (Reject asks for the reason). The same rules hold: only
-  Manage farm jobs, never your own. Once it's decided, there or on the
-  dashboard, the post says who decided it and how, and the buttons come off.
-- **Pay:** approved jobs go on the next payroll run as **Farm jobs** and **Farm
-  job bonuses** lines, in the period the proof was approved in. The pay and
-  bonus are as they stood when the proof was sent, so repricing a job later
-  changes nothing already earned. They count whatever the attendance floor, and
-  on top of an agreed personal rate.
-- **Bringing others along:** set **Bonus for bringing others along** under
-  Settings → Farm jobs. With anybody named as helping, the one who did the job
-  gets it once, and so does each paid employee they brought. Somebody off the
-  payroll (an exempt owner) can be named and counts toward it, but draws
-  nothing; the same goes for one doing a job themselves.
-
-| Setting | Default | Meaning |
-|---------|---------|---------|
-| `farm channel:` | — | Where jobs are called out. Nothing fires while unset |
-| `farm enabled:` | `false` | Whether jobs come up on their own at all |
-| `farm quiet:` | `90` | Minutes of quiet after a random job |
-| `farm daily-cap:` | `6` | Most jobs in one UTC day. `0` for no limit |
-| `role-add target:Ping for farm jobs` | none | The opt-in role jobs ping. Handed out by the **Ping me for jobs** button |
-
-Managing the catalogue sits behind its own **Farm jobs** permission, opened per
-position on the Positions page. The whole thing ships **off**: a bot that starts
-calling out jobs on its own the moment it updates is a bad surprise.
 
 ## Payroll
 
@@ -3643,7 +3300,7 @@ dashboard. Identical either way — one op, one set of rules, two front doors.
 | 🌗 **Reduced activity** | Reduced Activity | Still working, just around less | **Yes** |
 
 **Reduced activity is out of character and is not an absence.** They keep their
-place on the rota, keep taking farm jobs, and keep drawing pay for what they
+place on the rota, keep taking shifts, and keep drawing pay for what they
 work. It exists so somebody who can still do the job but is online less has a way
 to say so — otherwise a quiet fortnight reads as having vanished, and the only
 thing they could file was a leave they did not want.
@@ -3716,7 +3373,7 @@ Under that is **the menu**: **Overview**, then a section each:
 |---------|-------|
 | **Market Ops** | Your employment (anybody with a file), Records Desk, Mail |
 | **Personnel** | Applications, Records, Roster, Activity, Discipline, Incidents, Blacklist |
-| **Scheduling** | Shifts, Meetings, Events, Registrations, Farm jobs |
+| **Scheduling** | Shifts, Meetings, Events, Registrations |
 | **Treasury** | Payroll, Budget, Sales, Reimbursements, Payment links |
 | **Partners** | Wholesale orders, Agencies |
 | **Administration** | Policies, Website, News, Facebrowser, Audit log, Changelog, Positions, Settings |
@@ -3745,7 +3402,7 @@ side** from 1280px wide and stack them below that:
   record and its history on the right.
 - **Your account**: in character on the left, out of character on the right.
 - **Shifts, Meetings, Events**: what's on beside the form to schedule another.
-- **Payroll**, **Farm jobs**, **Payment links**, **Positions**: the list beside
+- **Payroll**, **Payment links**, **Positions**: the list beside
   the form or the history that goes with it.
 - **Reimbursements**: what's waiting beside what's settled.
 - **News**, **Wholesale orders**, **Blacklist**: drafts and published, open and
@@ -3884,7 +3541,7 @@ one genuinely hard-to-reverse step in the whole migration.
 
 ### Working here as more than one character
 
-One player can work the farm as two characters, so **a personnel file belongs to
+One player can work the market as two characters, so **a personnel file belongs to
 a character rather than to a Discord account**. Without that, the second file
 silently shadowed the first: `getPersonnelRecord` returned whichever was newest,
 so a Foreman who took on a Store Clerk alt stopped being a Foreman as far as the
@@ -4017,7 +3674,7 @@ that page.
 
 The box in the top bar (a magnifying glass on a narrow screen) searches
 people, applications, the Records Desk, registrations and their entries
-(including what an entry said), farm jobs, incidents, policies, and your mail,
+(including what an entry said), incidents, policies, and your mail,
 and shows what it found grouped by where it lives. Every word typed has to be
 there somewhere, so fewer words find more. Each group is searched only for
 somebody who can open what's in it: a Store Clerk sees the Records Desk,
@@ -4334,57 +3991,6 @@ current attendance floor and what it does and doesn't gate.
 
 Editing the scale writes an audit entry naming every figure. Changing what people
 are paid is worth a line.
-
-### Farm jobs from the browser
-
-The catalogue is easier to work with here than in Discord. The list groups by
-area and marks anything paused or out of season; writing and editing each get
-their own page, so a long form never sits under a long table.
-
-The form is grouped into **the job**, **who it's put to**, **when it comes up**
-and **time of year**, with the finer controls folded away. Only the fields the
-chosen trigger actually reads are shown — pick Weekly and you get a time and a
-set of days, pick Monthly and you get a time and a day of the month.
-
-That hiding is done by a small inline script, and it **only ever hides**. With
-scripting off every field shows and the form works exactly as it did, which is
-the right way round: a page that degrades to noisy is fine, one that degrades to
-half its fields being unreachable is not.
-
-**Clear jobs nobody took** sits above **Called out lately**, for whoever can
-manage the jobs. It says how many jobs are on the board with nobody's name on
-them, and clears the ones called out more than 6 hours, a day (the default), 3
-days or a week ago. Each one's post comes down from the jobs channel, and its
-buttons stop working if the post couldn't be reached. Jobs somebody has taken
-are left alone, however old. Cleared jobs stay in **Called out lately**, marked
-*nobody took it · cleared*, so the record still shows what went unanswered.
-
-**Call one out** posts it immediately, ignoring the season, the window, the
-cooldown and the daily cap. **Delete** needs the job's title typed back, because
-it sits alongside the rest of the controls and a misclick shouldn't cost the
-whole thing.
-
-**Setting the lot at once** is a panel above the catalogue, shut by default. It
-puts every job on **by chance**, on **only when called**, or **off** — for
-turning the farm quiet for a month without switching the caller off, which would
-stop the jobs you call out by hand as well. Three settings and not six: a bulk
-control offering every trigger would be a way to wipe out a schedule somebody
-spent an evening building with one click. Picking by chance *asks* for the
-chance rather than assuming one, since a quietly defaulted 15% across every job
-on the farm is exactly the kind of thing nobody notices. By chance and only-when
--called switch paused jobs back on; off leaves each trigger alone, so switching
-back on later restores what they were.
-
-**Changing several at once** is the finer tool, under the catalogue, for the
-Owner, the Co-Owner and anybody with Config — the same readers as on the
-records. Tick jobs, or the box in any table's heading, then change how urgent
-they are, how they come up (only when called, or by chance at a chance you
-give), their area, their cooldown, their weight, whether they carry the button
-to take them on, or pause them. **Only live jobs can be ticked**: a paused job
-was put away on purpose, and a change meant for the jobs coming up now has no
-business rewriting it — resume it from its page first. It shows what will
-happen to each job before anything does, and only that page's button acts,
-once.
 
 ### Settings from the browser
 
@@ -4732,8 +4338,7 @@ in opens itself so the answer is in front of the fields it is about.
 
 It covers every form on the dashboard where there is anything to lose: the
 policy editor, the five panels on an application, the five on a personnel
-record, the account page, adding somebody to the roster by hand, the farm job
-form with its forty-odd fields, scheduling a shift and editing one, and a
+record, the account page, adding somebody to the roster by hand, scheduling a shift and editing one, and a
 settings page — which saves a dozen values at once and refuses all of them if
 one is wrong, so a mistyped number used to cost every other change on the page.
 Tick-boxes come back as they were left, including the ones that were cleared: a

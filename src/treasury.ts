@@ -1,4 +1,3 @@
-import { farmComponents, farmEarnings } from "./farmEarnings.js";
 import * as store from "./db/store.js";
 import { trackIsPaid, trackLabel } from "./tracks.js";
 import type { PeriodBounds } from "./periods.js";
@@ -51,8 +50,8 @@ function capped(gross: number, cap: number): { amount: number; cappedAt: number 
  * What somebody is paid at: their position's scale, or, for somebody who also
  * keeps a second job, the better of the two for each kind of work.
  *
- * Human Resources pays nothing a shift and Farmhand nothing an application,
- * so an HR hire still working the farm is paid the Farmhand rate for shifts
+ * Human Resources pays nothing a shift and Store Clerk nothing an application,
+ * so an HR hire still working the tills is paid the Store Clerk rate for shifts
  * and the HR rate for applications, rather than losing one of them. The
  * ceilings take the higher of the two, not the sum: a second job is more of
  * the work, not a second wage.
@@ -236,8 +235,6 @@ export function buildPayrollRun(
   }
 
   const alreadySettled = store.getPaidUserIdsForPeriod(guildId, bounds.key);
-  // Farm jobs whose proof was approved in the window.
-  const farm = farmEarnings(guildId, since, until);
 
   const payable: PayrollLine[] = [];
   const excluded: PayrollLine[] = [];
@@ -299,22 +296,13 @@ export function buildPayrollRun(
       : earned;
 
     /*
-     * Farm jobs are paid on approved proof, job by job, so they're outside the
-     * attendance floor and outside a personal rate alike: a job is its own
-     * piece of work with its own price, and somebody on an agreed figure who
-     * fixed the fence earned the fence on top.
-     */
-    const farmLines = farmComponents(farm.get(record.userId));
-    const farmAmount = farmLines.reduce((sum, component) => sum + component.amount, 0);
-
-    /*
      * A personal override replaces the whole calculation rather than adjusting
      * it. Someone on an agreed personal figure is on that figure, and quietly
      * adding per-shift pay on top would pay them twice.
      */
     const override = record.salaryOverride;
     const amount =
-      (override ?? components.reduce((sum, component) => sum + component.amount, 0)) + farmAmount;
+      override ?? components.reduce((sum, component) => sum + component.amount, 0);
 
     const line: PayrollLine = {
       applicationId: record.id,
@@ -335,7 +323,6 @@ export function buildPayrollRun(
                 cappedAt: null,
               },
             ]),
-        ...farmLines,
       ],
       routingNumber: record.routingNumber,
       creditedMinutes,
@@ -365,8 +352,7 @@ export function buildPayrollRun(
       pay.shiftRate > 0 ||
       pay.meetingRate > 0 ||
       pay.eventRate > 0 ||
-      pay.applicationRate > 0 ||
-      farmAmount > 0;
+      pay.applicationRate > 0;
 
     if (!hasRates) {
       excluded.push({ ...line, excluded: "no_salary" });
@@ -414,10 +400,6 @@ export function earningsForMember(
   until: number,
 ): { components: PayrollComponent[]; total: number } {
   const config = store.getConfig(guildId);
-  // Farm jobs approved in the window, on top of whatever else, as on a payslip.
-  const farmLines = farmComponents(farmEarnings(guildId, since, until).get(record.userId));
-  const farmTotal = farmLines.reduce((sum, component) => sum + component.amount, 0);
-
   if (record.salaryOverride !== null) {
     const component: PayrollComponent = {
       label: "Agreed personal rate",
@@ -427,7 +409,7 @@ export function earningsForMember(
       amount: record.salaryOverride,
       cappedAt: null,
     };
-    return { components: [component, ...farmLines], total: record.salaryOverride + farmTotal };
+    return { components: [component], total: record.salaryOverride };
   }
 
   const worked = store
@@ -449,7 +431,6 @@ export function earningsForMember(
       events: worked?.event ?? 0,
       applications,
     }),
-    ...farmLines,
   ];
 
   return {

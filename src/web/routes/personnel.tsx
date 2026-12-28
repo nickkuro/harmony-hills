@@ -58,7 +58,7 @@ export interface RosterEntry {
 /**
  * Where the people in the list below are, by the clock.
  *
- * The question this answers is the one a Foreman has when they are trying to
+ * The question this answers is the one a General Manager has when they are trying to
  * cover a Tuesday morning: is there anybody about at that hour. Ordered west
  * to east, so reading down the rows is reading across a map, and whoever is
  * next to you on the list is whoever you overlap with.
@@ -457,7 +457,7 @@ export const BulkPanel: FC<{
 /**
  * The page between choosing a bulk change and making it.
  *
- * Shared by the records, the archive and the farm jobs: each hands over its
+ * Shared by the records and the archive: each hands over its
  * rows already described, and where the confirmation goes.
  */
 export const BulkPreview: FC<{
@@ -885,8 +885,8 @@ export const ManagePersonnel: FC<{
         <input type="hidden" name="_csrf" value={csrf} />
         <p class="muted">
           For somebody who still does another job alongside their position — moved into
-          Human Resources, still working the farm. They hold both positions' roles and
-          dashboard access, are called for both positions' farm jobs, and are paid at
+          Human Resources, still working the tills. They hold both positions' roles and
+          dashboard access, are called for both positions' shifts, and are paid at
           whichever rate is higher of the two for each kind of work. Rank comes from
           their position alone.
         </p>

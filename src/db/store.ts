@@ -4,7 +4,6 @@ import { parsePositions } from "../positions.js";
 import {
   DEFAULT_POSITIONS,
   type PositionDef,
-  ALL_WEEKDAYS,
   EMPTY_OOC_INFO,
   DISCIPLINE_ARCHIVE_DAYS,
   APPLICATION_ARCHIVE_DAYS,
@@ -18,9 +17,6 @@ import type {
   BudgetTargetRow,
   ExpenseRow,
   InterviewRecordingRow,
-  SeasonRange,
-  FarmTaskRow,
-  FarmTaskRunRow,
   DisciplinaryRow,
   DisciplinaryState,
   DisciplinaryType,
@@ -175,13 +171,6 @@ interface ConfigDbRow {
   organisation_name: string;
   organisation_url: string;
   signature_title: string;
-  farm_task_channel_id: string | null;
-  farm_task_enabled: number;
-  farm_task_quiet_minutes: number;
-  farm_task_daily_cap: number;
-  farm_helper_bonus: number;
-  farm_proof_channel_id: string | null;
-  farm_task_ping_role_ids: string;
   agency_role_ids: string;
 }
 
@@ -248,24 +237,6 @@ function parseNumberList(raw: string): number[] {
     return Array.isArray(parsed)
       ? parsed.filter((v): v is number => typeof v === "number")
       : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Parses a stored JSON array of {from, until} season ranges. */
-function parseSeasonList(raw: string): SeasonRange[] {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-
-    return parsed.filter(
-      (entry): entry is SeasonRange =>
-        typeof entry === "object" &&
-        entry !== null &&
-        typeof (entry as SeasonRange).from === "number" &&
-        typeof (entry as SeasonRange).until === "number",
-    );
   } catch {
     return [];
   }
@@ -349,7 +320,7 @@ function parsePositionPay(raw: string): Record<string, PositionPay> {
  *
  * A bare string is accepted as a one-element list: this held a single role per
  * position before it held several, and guilds configured back then still have
- * `{"Farmhand-Worker": "123"}` on disk. Reading both shapes migrates them on
+ * `{"Store-Clerk": "123"}` on disk. Reading both shapes migrates them on
  * the next write without a schema change.
  */
 function parseIdMap(raw: string): Record<string, string[]> {
@@ -491,13 +462,6 @@ function toConfig(row: ConfigDbRow): GuildConfig {
     organisationName: row.organisation_name,
     organisationUrl: row.organisation_url,
     signatureTitle: row.signature_title,
-    farmTaskChannelId: row.farm_task_channel_id,
-    farmTaskEnabled: row.farm_task_enabled,
-    farmTaskQuietMinutes: row.farm_task_quiet_minutes,
-    farmTaskDailyCap: row.farm_task_daily_cap,
-    farmHelperBonus: row.farm_helper_bonus ?? 0,
-    farmProofChannelId: row.farm_proof_channel_id ?? null,
-    farmTaskPingRoleIds: parseIdList(row.farm_task_ping_role_ids),
     agencyRoleIds: parseRoleListMap(row.agency_role_ids),
   };
 }
@@ -668,13 +632,6 @@ const CONFIG_COLUMNS: Record<keyof Omit<GuildConfig, "guildId">, string> = {
   organisationName: "organisation_name",
   organisationUrl: "organisation_url",
   signatureTitle: "signature_title",
-  farmTaskChannelId: "farm_task_channel_id",
-  farmTaskEnabled: "farm_task_enabled",
-  farmTaskQuietMinutes: "farm_task_quiet_minutes",
-  farmTaskDailyCap: "farm_task_daily_cap",
-  farmHelperBonus: "farm_helper_bonus",
-  farmProofChannelId: "farm_proof_channel_id",
-  farmTaskPingRoleIds: "farm_task_ping_role_ids",
   agencyRoleIds: "agency_role_ids",
 };
 
@@ -2954,7 +2911,7 @@ export function purgeGuildData(
 /**
  * The personnel file to act on for this member.
  *
- * One Discord account can hold two files, because one player can work the farm
+ * One Discord account can hold two files, because one player can work the market
  * as two characters. Which one is meant comes from the character they are
  * acting as, and only falls back to "the newest" when that cannot answer:
  *
@@ -3527,37 +3484,6 @@ export function getProbationWork(
   };
 }
 
-/** Farm jobs taken on, counted from when they were picked up. */
-export function getFarmActivity(
-  guildId: string,
-  sinceMs: number,
-): ActivityTally[] {
-  const rows = getDatabase()
-    .prepare(
-      `SELECT claimed_by AS user_id,
-              COUNT(*)   AS total,
-              SUM(CASE WHEN claimed_at >= @since THEN 1 ELSE 0 END) AS recent,
-              MAX(claimed_at) AS last_at
-         FROM farm_task_runs
-        WHERE guild_id = @guildId AND claimed_by IS NOT NULL AND claimed_at IS NOT NULL
-        GROUP BY claimed_by`,
-    )
-    .all({ guildId, since: sinceMs }) as {
-    user_id: string;
-    total: number;
-    recent: number;
-    last_at: number;
-  }[];
-
-  return rows.map((row) => ({
-    userId: row.user_id,
-    kind: "farm",
-    recent: row.recent,
-    total: row.total,
-    lastAt: row.last_at,
-  }));
-}
-
 /**
  * Work done *on* applications: statuses moved and letters written.
  *
@@ -4125,489 +4051,6 @@ export function setDisciplinaryPost(id: number, channelId: string, messageId: st
 /** Deletes a conduct record or activity check outright. */
 export function deleteDisciplinary(id: number): boolean {
   return getDatabase().prepare("DELETE FROM disciplinary_actions WHERE id = ?").run(id).changes > 0;
-}
-
-// ---------------------------------------------------------------------------
-// Farm tasks
-// ---------------------------------------------------------------------------
-
-interface FarmTaskDbRow {
-  id: number;
-  guild_id: string;
-  title: string;
-  body: string;
-  location: string | null;
-  category: string | null;
-  urgency: string;
-  positions: string;
-  agencies: string;
-  role_ids: string;
-  assignment: string;
-  trigger_kind: string;
-  chance_percent: number;
-  daily_minute: number | null;
-  month_day: number | null;
-  interval_minutes: number | null;
-  active_from: number;
-  active_until: number;
-  weekdays: string;
-  seasons: string;
-  cooldown_minutes: number;
-  weight: number;
-  claimable: number;
-  pay: number;
-  enabled: number;
-  last_fired_at: number | null;
-  fire_count: number;
-  created_by: string;
-  created_at: number;
-  updated_at: number;
-}
-
-interface FarmTaskRunDbRow {
-  id: number;
-  task_id: number;
-  guild_id: string;
-  channel_id: string | null;
-  message_id: string | null;
-  reason: string;
-  assigned_to: string | null;
-  posted_at: number;
-  claimed_by: string | null;
-  claimed_at: number | null;
-  done_at: number | null;
-  cleared_at: number | null;
-}
-
-function toFarmTask(row: FarmTaskDbRow): FarmTaskRow {
-  return {
-    id: row.id,
-    guildId: row.guild_id,
-    title: row.title,
-    body: row.body,
-    location: row.location,
-    category: row.category,
-    urgency: row.urgency as FarmTaskRow["urgency"],
-    // Position names, not snowflakes, but the parser only cares that they are
-    // strings.
-    positions: parseIdList(row.positions),
-    agencies: parseIdList(row.agencies),
-    assignment: row.assignment as FarmTaskRow["assignment"],
-    trigger: row.trigger_kind as FarmTaskRow["trigger"],
-    chancePercent: row.chance_percent,
-    dailyMinute: row.daily_minute,
-    monthDay: row.month_day,
-    intervalMinutes: row.interval_minutes,
-    activeFrom: row.active_from,
-    activeUntil: row.active_until,
-    weekdays: parseNumberList(row.weekdays),
-    seasons: parseSeasonList(row.seasons),
-    cooldownMinutes: row.cooldown_minutes,
-    weight: row.weight,
-    claimable: row.claimable,
-    pay: row.pay ?? 0,
-    enabled: row.enabled,
-    lastFiredAt: row.last_fired_at,
-    fireCount: row.fire_count,
-    createdBy: row.created_by,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-function toFarmTaskRun(row: FarmTaskRunDbRow): FarmTaskRunRow {
-  return {
-    id: row.id,
-    taskId: row.task_id,
-    guildId: row.guild_id,
-    channelId: row.channel_id,
-    messageId: row.message_id,
-    reason: row.reason,
-    assignedTo: row.assigned_to,
-    postedAt: row.posted_at,
-    claimedBy: row.claimed_by,
-    claimedAt: row.claimed_at,
-    doneAt: row.done_at,
-    clearedAt: row.cleared_at,
-  };
-}
-
-/** Every column a caller may set, and the field it comes from. */
-const FARM_TASK_COLUMNS: Record<string, string> = {
-  title: "title",
-  body: "body",
-  location: "location",
-  category: "category",
-  urgency: "urgency",
-  positions: "positions",
-  agencies: "agencies",
-  assignment: "assignment",
-  trigger: "trigger_kind",
-  chancePercent: "chance_percent",
-  dailyMinute: "daily_minute",
-  monthDay: "month_day",
-  intervalMinutes: "interval_minutes",
-  activeFrom: "active_from",
-  activeUntil: "active_until",
-  weekdays: "weekdays",
-  seasons: "seasons",
-  cooldownMinutes: "cooldown_minutes",
-  weight: "weight",
-  claimable: "claimable",
-  pay: "pay",
-  enabled: "enabled",
-};
-
-export type FarmTaskInput = Pick<
-  FarmTaskRow,
-  "guildId" | "title" | "body" | "createdBy"
-> &
-  Partial<
-    Pick<
-      FarmTaskRow,
-      | "location"
-      | "category"
-      | "urgency"
-      | "positions"
-      | "agencies"
-      | "assignment"
-      | "trigger"
-      | "chancePercent"
-      | "dailyMinute"
-      | "monthDay"
-      | "intervalMinutes"
-      | "activeFrom"
-      | "activeUntil"
-      | "weekdays"
-      | "seasons"
-      | "cooldownMinutes"
-      | "weight"
-      | "claimable"
-      | "pay"
-      | "enabled"
-    >
-  >;
-
-export function createFarmTask(input: FarmTaskInput): FarmTaskRow {
-  const now = Date.now();
-
-  const result = getDatabase()
-    .prepare(
-      `INSERT INTO farm_tasks (
-         guild_id, title, body, location, category, urgency, positions, agencies,
-         assignment, trigger_kind, chance_percent, daily_minute, month_day,
-         interval_minutes, active_from, active_until, weekdays,
-         seasons,
-         cooldown_minutes, weight, claimable, pay, enabled, created_by,
-         created_at, updated_at
-       ) VALUES (
-         @guildId, @title, @body, @location, @category, @urgency, @positions, @agencies,
-         @assignment, @trigger, @chancePercent, @dailyMinute, @monthDay,
-         @intervalMinutes, @activeFrom, @activeUntil, @weekdays,
-         @seasons,
-         @cooldownMinutes, @weight, @claimable, @pay, @enabled, @createdBy,
-         @createdAt, @updatedAt
-       )`,
-    )
-    .run({
-      guildId: input.guildId,
-      title: input.title,
-      body: input.body,
-      location: input.location ?? null,
-      category: input.category ?? null,
-      urgency: input.urgency ?? "routine",
-      positions: JSON.stringify(input.positions ?? []),
-      agencies: JSON.stringify(input.agencies ?? []),
-      assignment: input.assignment ?? "anyone",
-      trigger: input.trigger ?? "chance",
-      chancePercent: input.chancePercent ?? 15,
-      dailyMinute: input.dailyMinute ?? null,
-      monthDay: input.monthDay ?? null,
-      intervalMinutes: input.intervalMinutes ?? null,
-      activeFrom: input.activeFrom ?? 0,
-      activeUntil: input.activeUntil ?? 1440,
-      weekdays: JSON.stringify(input.weekdays ?? ALL_WEEKDAYS),
-      seasons: JSON.stringify(input.seasons ?? []),
-      cooldownMinutes: input.cooldownMinutes ?? 720,
-      weight: input.weight ?? 1,
-      claimable: input.claimable ?? 1,
-      pay: input.pay ?? 0,
-      enabled: input.enabled ?? 1,
-      createdBy: input.createdBy,
-      createdAt: now,
-      updatedAt: now,
-    });
-
-  return getFarmTask(Number(result.lastInsertRowid))!;
-}
-
-export function getFarmTask(id: number): FarmTaskRow | null {
-  const row = getDatabase()
-    .prepare("SELECT * FROM farm_tasks WHERE id = ?")
-    .get(id) as FarmTaskDbRow | undefined;
-  return row ? toFarmTask(row) : null;
-}
-
-export function getFarmTasks(guildId: string, limit = 200): FarmTaskRow[] {
-  const rows = getDatabase()
-    .prepare(
-      `SELECT * FROM farm_tasks WHERE guild_id = ?
-       ORDER BY enabled DESC, id ASC LIMIT ?`,
-    )
-    .all(guildId, limit) as FarmTaskDbRow[];
-  return rows.map(toFarmTask);
-}
-
-/** The ones the sweep has to consider. Everything else is skipped early. */
-export function getEnabledFarmTasks(guildId: string): FarmTaskRow[] {
-  const rows = getDatabase()
-    .prepare(
-      `SELECT * FROM farm_tasks
-       WHERE guild_id = ? AND enabled = 1 AND trigger_kind != 'manual'
-       ORDER BY id ASC`,
-    )
-    .all(guildId) as FarmTaskDbRow[];
-  return rows.map(toFarmTask);
-}
-
-export function updateFarmTask(
-  id: number,
-  patch: Partial<
-    Omit<
-      FarmTaskRow,
-      "id" | "guildId" | "createdBy" | "createdAt" | "updatedAt" | "lastFiredAt" | "fireCount"
-    >
-  >,
-): FarmTaskRow | null {
-  const assignments = ["updated_at = @updatedAt"];
-  const params: Record<string, unknown> = { id, updatedAt: Date.now() };
-
-  for (const [key, value] of Object.entries(patch)) {
-    const column = FARM_TASK_COLUMNS[key];
-    if (!column) continue;
-    assignments.push(`${column} = @${key}`);
-    params[key] = Array.isArray(value) ? JSON.stringify(value) : value;
-  }
-
-  getDatabase()
-    .prepare(`UPDATE farm_tasks SET ${assignments.join(", ")} WHERE id = @id`)
-    .run(params);
-
-  return getFarmTask(id);
-}
-
-/**
- * Applies one patch to every job in a guild.
- *
- * One statement rather than a loop over `updateFarmTask`, so a bulk change is
- * all or nothing: forty jobs half-switched because something threw partway
- * down the list is a catalogue nobody can reason about. Returns how many rows
- * it touched — matched, not necessarily changed, since SQLite counts a row
- * written with the value it already had.
- */
-export function updateFarmTasksForGuild(
-  guildId: string,
-  patch: Partial<
-    Omit<
-      FarmTaskRow,
-      "id" | "guildId" | "createdBy" | "createdAt" | "updatedAt" | "lastFiredAt" | "fireCount"
-    >
-  >,
-): number {
-  const assignments = ["updated_at = @updatedAt"];
-  const params: Record<string, unknown> = {
-    guildId,
-    updatedAt: Date.now(),
-  };
-
-  for (const [key, value] of Object.entries(patch)) {
-    const column = FARM_TASK_COLUMNS[key];
-    if (!column) continue;
-    assignments.push(`${column} = @${key}`);
-    params[key] = Array.isArray(value) ? JSON.stringify(value) : value;
-  }
-
-  const result = getDatabase()
-    .prepare(
-      `UPDATE farm_tasks SET ${assignments.join(", ")} WHERE guild_id = @guildId`,
-    )
-    .run(params);
-
-  return result.changes;
-}
-
-export function deleteFarmTask(id: number): void {
-  getDatabase().prepare("DELETE FROM farm_tasks WHERE id = ?").run(id);
-}
-
-/**
- * Records that a task was raised.
- *
- * The run row and the counters on the task go in together, so a crash between
- * the two can't leave a task that looks unfired but has already been posted.
- */
-export function recordFarmTaskRun(input: {
-  taskId: number;
-  guildId: string;
-  channelId: string | null;
-  messageId: string | null;
-  reason: string;
-  assignedTo: string | null;
-}): FarmTaskRunRow {
-  const db = getDatabase();
-  const now = Date.now();
-
-  const insert = db.transaction((): number => {
-    const result = db
-      .prepare(
-        `INSERT INTO farm_task_runs
-           (task_id, guild_id, channel_id, message_id, reason, assigned_to, posted_at)
-         VALUES (@taskId, @guildId, @channelId, @messageId, @reason, @assignedTo, @postedAt)`,
-      )
-      .run({ ...input, postedAt: now });
-
-    db.prepare(
-      `UPDATE farm_tasks
-       SET last_fired_at = ?, fire_count = fire_count + 1, updated_at = ?
-       WHERE id = ?`,
-    ).run(now, now, input.taskId);
-
-    return Number(result.lastInsertRowid);
-  });
-
-  return getFarmTaskRun(insert())!;
-}
-
-export function getFarmTaskRun(id: number): FarmTaskRunRow | null {
-  const row = getDatabase()
-    .prepare("SELECT * FROM farm_task_runs WHERE id = ?")
-    .get(id) as FarmTaskRunDbRow | undefined;
-  return row ? toFarmTaskRun(row) : null;
-}
-
-export function getFarmTaskRuns(guildId: string, limit = 50): FarmTaskRunRow[] {
-  const rows = getDatabase()
-    .prepare(
-      `SELECT * FROM farm_task_runs WHERE guild_id = ?
-       ORDER BY posted_at DESC LIMIT ?`,
-    )
-    .all(guildId, limit) as FarmTaskRunDbRow[];
-  return rows.map(toFarmTaskRun);
-}
-
-/**
- * Jobs still on the board: posted, not finished, and with a message to edit.
- *
- * Oldest first, so a backfill walks them in the order they were raised and a
- * reader watching the channel sees the oldest tidied first.
- */
-export function getLiveFarmTaskRuns(guildId: string): FarmTaskRunRow[] {
-  const rows = getDatabase()
-    .prepare(
-      `SELECT * FROM farm_task_runs
-        WHERE guild_id = ? AND done_at IS NULL AND cleared_at IS NULL
-          AND message_id IS NOT NULL AND channel_id IS NOT NULL
-        ORDER BY posted_at ASC`,
-    )
-    .all(guildId) as FarmTaskRunDbRow[];
-  return rows.map(toFarmTaskRun);
-}
-
-export function updateFarmTaskRun(
-  id: number,
-  patch: Partial<
-    Pick<FarmTaskRunRow, "messageId" | "claimedBy" | "claimedAt" | "doneAt">
-  >,
-): FarmTaskRunRow | null {
-  const columns: Record<string, string> = {
-    messageId: "message_id",
-    claimedBy: "claimed_by",
-    claimedAt: "claimed_at",
-    doneAt: "done_at",
-  };
-
-  const assignments: string[] = [];
-  const params: Record<string, unknown> = { id };
-
-  for (const [key, value] of Object.entries(patch)) {
-    const column = columns[key];
-    if (!column) continue;
-    assignments.push(`${column} = @${key}`);
-    params[key] = value;
-  }
-
-  if (assignments.length === 0) return getFarmTaskRun(id);
-
-  getDatabase()
-    .prepare(
-      `UPDATE farm_task_runs SET ${assignments.join(", ")} WHERE id = @id`,
-    )
-    .run(params);
-
-  return getFarmTaskRun(id);
-}
-
-/**
- * Jobs still on the board that nobody has taken, called out before a moment,
- * oldest first: the ones worth clearing away.
- */
-export function getUntakenFarmTaskRuns(guildId: string, postedBefore: number): FarmTaskRunRow[] {
-  const rows = getDatabase()
-    .prepare(
-      `SELECT * FROM farm_task_runs
-        WHERE guild_id = ? AND done_at IS NULL AND cleared_at IS NULL AND claimed_by IS NULL
-          AND posted_at < ?
-        ORDER BY posted_at ASC`,
-    )
-    .all(guildId, postedBefore) as FarmTaskRunDbRow[];
-  return rows.map(toFarmTaskRun);
-}
-
-/**
- * Takes a job off the board, kept on record as cleared. Only if it's still
- * untaken, so somebody picking it up in the same moment keeps it.
- */
-export function clearFarmTaskRun(id: number, at: number): boolean {
-  return (
-    getDatabase()
-      .prepare(
-        "UPDATE farm_task_runs SET cleared_at = ? WHERE id = ? AND claimed_by IS NULL AND done_at IS NULL AND cleared_at IS NULL",
-      )
-      .run(at, id).changes > 0
-  );
-}
-
-/** How many were raised since a moment, for the daily cap. */
-export function countFarmTaskRunsSince(
-  guildId: string,
-  sinceMs: number,
-): number {
-  const row = getDatabase()
-    .prepare(
-      // A job somebody picked for themselves isn't a call-out, so it never
-      // uses up the day's allowance of posts.
-      "SELECT COUNT(*) AS n FROM farm_task_runs WHERE guild_id = ? AND posted_at >= ? AND reason <> 'picked'",
-    )
-    .get(guildId, sinceMs) as { n: number };
-  return row.n;
-}
-
-/** When the last one was raised, for the quiet window. */
-export function getLastFarmTaskRunAt(guildId: string): number | null {
-  const row = getDatabase()
-    .prepare("SELECT MAX(posted_at) AS at FROM farm_task_runs WHERE guild_id = ?")
-    .get(guildId) as { at: number | null };
-  return row.at;
-}
-
-/** Categories already in use, for suggesting rather than dictating them. */
-export function getFarmTaskCategories(guildId: string): string[] {
-  const rows = getDatabase()
-    .prepare(
-      "SELECT DISTINCT category AS c FROM farm_tasks WHERE guild_id = ? AND category IS NOT NULL AND category != '' ORDER BY category ASC",
-    )
-    .all(guildId) as { c: string }[];
-  return rows.map((row) => row.c);
 }
 
 // ---------------------------------------------------------------------------

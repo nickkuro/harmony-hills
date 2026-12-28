@@ -14,7 +14,7 @@ const tab = await ctx.newPage();
 const errors = [];
 tab.on("pageerror", (e) => errors.push(`${tab.url()}: ${e.message}`));
 let bad = 0;
-for (const path of ["/dashboard", "/time", "/shifts", "/meetings", "/events", "/personnel", "/records-desk", "/mail", "/applications", "/applications/archived", "/applications/closures", "/positions", "/farm", "/farm/sheet", "/farm/proof", "/registrations", "/registrations/1", "/registrations/1/participants", "/5k", "/employment", "/settings/farm", "/settings/organisation", "/treasury", "/", "/whats-on"]) {
+for (const path of ["/dashboard", "/time", "/shifts", "/meetings", "/events", "/personnel", "/records-desk", "/mail", "/applications", "/applications/archived", "/applications/closures", "/positions", "/registrations", "/registrations/1", "/registrations/1/participants", "/5k", "/employment", "/settings/organisation", "/treasury", "/", "/whats-on"]) {
   const r = await tab.goto(origin + path);
   const ok = r.status() < 400;
   if (!ok) bad++;

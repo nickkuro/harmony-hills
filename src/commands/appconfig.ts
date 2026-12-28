@@ -123,9 +123,6 @@ export async function handleAppConfigCommand(
     case "sales":
       await setDonations(interaction);
       return;
-    case "farm":
-      await setFarmTasks(interaction);
-      return;
     case "agency":
       await setAgency(interaction);
       return;
@@ -349,10 +346,6 @@ async function changeRole(
     donation_ping: {
       key: "donationPingRoleIds",
       label: "Pinged for flagged payments",
-    },
-    farm_ping: {
-      key: "farmTaskPingRoleIds",
-      label: "Pinged for farm jobs naming no positions",
     },
   };
 
@@ -651,53 +644,6 @@ async function setDiscipline(
   await applyPatch(interaction, patch, changes);
 }
 
-/**
- * The farm-job caller.
- *
- * The jobs themselves are written with `/farmtask`; this is only the machinery
- * that decides where they go and how often anyone hears from it.
- */
-async function setFarmTasks(
-  interaction: ChatInputCommandInteraction<"cached">,
-): Promise<void> {
-  const patch: Partial<GuildConfig> = {};
-  const changes: string[] = [];
-
-  const channel = interaction.options.getChannel("channel");
-  if (channel) {
-    patch.farmTaskChannelId = channel.id;
-    changes.push(`Farm jobs called out in → <#${channel.id}>`);
-  }
-
-  const enabled = interaction.options.getBoolean("enabled");
-  if (enabled !== null) {
-    patch.farmTaskEnabled = enabled ? 1 : 0;
-    changes.push(
-      enabled
-        ? "Jobs will come up on their own"
-        : "Jobs will only come up when called with `/farmtask fire`",
-    );
-  }
-
-  const quiet = interaction.options.getInteger("quiet");
-  if (quiet !== null) {
-    patch.farmTaskQuietMinutes = quiet;
-    changes.push(
-      `Quiet for **${quiet} minutes** after a random job. Jobs set for a time ignore this.`,
-    );
-  }
-
-  const cap = interaction.options.getInteger("daily-cap");
-  if (cap !== null) {
-    patch.farmTaskDailyCap = cap;
-    changes.push(
-      cap > 0 ? `At most **${cap}** jobs a day` : "No daily limit on jobs",
-    );
-  }
-
-  await applyPatch(interaction, patch, changes);
-}
-
 async function setIncidents(
   interaction: ChatInputCommandInteraction<"cached">,
 ): Promise<void> {
@@ -817,7 +763,7 @@ async function setAgency(
       "",
       lines.length > 0 ? lines.join("\n") : "*No partner organisations set.*",
       "",
-      "-# Their people can be called on for a farm job, and anything they do as themselves stays off our payroll. Somebody who is both is asked which character is turning up.",
+      "-# Their people can be called on for a shift or an event, and anything they do as themselves stays off our payroll. Somebody who is both is asked which character is turning up.",
     ].join("\n"),
     flags: MessageFlags.Ephemeral,
     allowedMentions: { roles: [] },

@@ -194,7 +194,7 @@ export async function restore(
  */
 const RESERVED = new Set([
   "dashboard", "account", "activity", "applications", "archive", "assets", "auth", "connect",
-  "discipline", "docs", "employment", "farm", "fleeca", "healthz", "incidents", "link", "logs",
+  "discipline", "docs", "employment", "fleeca", "healthz", "incidents", "link", "logs",
   "personnel", "policies", "roster", "settings", "theme", "time", "treasury", "shifts", "meetings",
   "events", "recordings", "site", "site-assets", "characters", "apply", "my-applications", "edit",
   "favicon.ico", "robots.txt", "changelog", "portal", "orders", "articles", "news", "blacklist",

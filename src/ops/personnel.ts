@@ -239,7 +239,7 @@ export async function changePosition(
   return ok(updated, [
     `**${previous ?? "—"} → ${position}** recorded for <@${record.userId}>.`,
     ...(alsoPosition && alsoPosition !== record.alsoPosition
-      ? [`They still work as **${alsoPosition}** too: its roles, its farm jobs, and its pay where it's higher.`]
+      ? [`They still work as **${alsoPosition}** too: its roles, its shifts, and its pay where it's higher.`]
       : []),
     ...roleNotes,
     filed ? "Personnel record updated." : "*No personnel record to update.*",
@@ -251,8 +251,8 @@ export async function changePosition(
  * A second job, kept alongside their position, or taken away.
  *
  * For somebody moved into one role who still does another: an HR hire still
- * working the farm. They hold both positions' roles and dashboard access, are
- * called for both positions' farm jobs, and are paid at whichever rate is
+ * working the tills. They hold both positions' roles and dashboard access, are
+ * called for both positions' shifts, and are paid at whichever rate is
  * higher of the two for each kind of work. Rank comes from their position
  * alone.
  */
@@ -306,7 +306,7 @@ export async function setSecondJob(
 
   return ok(updated, [
     position
-      ? `<@${record.userId}> still works as **${position}** alongside **${record.currentPosition ?? "their position"}**: its roles, its farm jobs, and its pay where it's higher.`
+      ? `<@${record.userId}> still works as **${position}** alongside **${record.currentPosition ?? "their position"}**: its roles, its shifts, and its pay where it's higher.`
       : `<@${record.userId}> no longer works as **${previous}** on the side.`,
     ...roleNotes,
     filed ? "Personnel record updated." : "*No personnel record to update.*",
@@ -778,7 +778,7 @@ export async function editFields(
   /*
    * Written onto the record's own history as well as the audit log. The log
    * is where somebody goes when they already suspect something; the history is
-   * what a Foreman actually reads, and "who changed this date of birth, and
+   * what a General Manager actually reads, and "who changed this date of birth, and
    * when" is a question about the record rather than about the server.
    */
   store.addPersonnelEvent(

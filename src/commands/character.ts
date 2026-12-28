@@ -16,7 +16,7 @@ import type { ApplicationRow, GtawCharacterRef } from "../types.js";
 /**
  * `/character` — which of your characters you are acting as.
  *
- * One player can work the farm as more than one character, so a personnel file
+ * One player can work the market as more than one character, so a personnel file
  * belongs to a character rather than to a Discord account. Slash commands have
  * no picker to read, so the choice is stored once and every surface follows it.
  *

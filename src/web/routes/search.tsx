@@ -91,7 +91,7 @@ export const SearchPage: FC<{ query: string; groups: SearchGroup[]; tooShort: bo
         </button>
       </form>
       <p class="sub">
-        People, applications, the Records Desk, registrations and their entries, farm jobs, incidents, policies, and
+        People, applications, the Records Desk, registrations and their entries, incidents, policies, and
         your mail. Only what you can open is searched.
       </p>
 

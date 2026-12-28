@@ -2,7 +2,6 @@ import { sweepRecordsDesk } from "./recordsDesk.js";
 import { sweepMail } from "./mail.js";
 import { sweepClosures } from "./closures.js";
 import { sweepRegistrationAnnouncements } from "./ops/registrationAnnounce.js";
-import { expirePicks } from "./ops/farmPay.js";
 import { sweepChangelog } from "./changelog.js";
 import { Client, Events, GatewayIntentBits, MessageType, Partials } from "discord.js";
 import { clearThreadNotice } from "./threadNotices.js";
@@ -23,7 +22,6 @@ import {
   sweepExpiredDisciplinary,
 } from "./discipline.js";
 import { sweepDonations } from "./donations.js";
-import { sweepFarmTasks } from "./farmTaskSweep.js";
 import { sweepProbation } from "./probationSweep.js";
 import { sweepInterviewReminders } from "./interviewTimes.js";
 import { createWebServer, type WebServerHandle } from "./web/server.js";
@@ -124,7 +122,6 @@ client.once(Events.ClientReady, (ready) => {
   const sweepReminders = guarded("shifts", () => sweepShiftReminders(ready));
   const sweepActivity = guarded("discipline", () => sweepActivityChecks(ready));
   const sweepMoney = guarded("donations", () => sweepDonations(ready));
-  const sweepJobs = guarded("farmtask", () => sweepFarmTasks(ready, SWEEP_INTERVAL_MS));
   const sweepBookings = guarded("interviews", () => sweepInterviewReminders(ready));
   const sweepProbies = guarded("probation", () => sweepProbation(ready));
   const sweepNotes = guarded("changelog", () => sweepChangelog(ready));
@@ -132,10 +129,6 @@ client.once(Events.ClientReady, (ready) => {
   const sweepLetters = guarded("mail", () => sweepMail(ready));
   const sweepShut = guarded("closures", () => sweepClosures(ready));
   const sweepContests = guarded("contests", () => sweepRegistrationAnnouncements(ready));
-  // Farm jobs picked a day ago and never finished go back.
-  const sweepPicks = guarded("farmpicks", async () => {
-    expirePicks();
-  });
 
   sweepInterviews();
   sweepNotes();
@@ -155,14 +148,12 @@ client.once(Events.ClientReady, (ready) => {
     sweepExpiredDisciplinary();
     // One Fleeca call a minute, well inside the ten-per-minute limit.
     sweepMoney();
-    sweepJobs();
     sweepProbies();
     sweepNotes();
     sweepDesk();
     sweepLetters();
     sweepShut();
     sweepContests();
-    sweepPicks();
     if (env.web) {
       store.pruneWebSessions(IDLE_MS);
       pruneMemberCache();

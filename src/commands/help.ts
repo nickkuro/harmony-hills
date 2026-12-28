@@ -39,7 +39,6 @@ export const HELP_TOPICS: HelpTopic[] = [
   { key: "applying", label: "Applying", staff: false },
   { key: "employment", label: "Your employment", staff: false },
   { key: "shifts", label: "Shifts", staff: false },
-  { key: "farmjobs", label: "Farm jobs", staff: false },
   { key: "incidents", label: "Incident reports", staff: false },
   { key: "policies", label: "Policies", staff: false },
   { key: "discipline", label: "Discipline", staff: true },
@@ -246,62 +245,6 @@ function buildTopicEmbed(
       return embed.setTitle("Shifts").setDescription(lines.join("\n"));
     }
 
-    case "farmjobs": {
-      // Useful to everybody: the crew need the taking-it-on half. The
-      // setting-up half is appended for staff rather than the whole topic
-      // being withheld.
-      const lines = [
-        "Jobs around the farm get called out in the jobs channel as things come up. They're prompts for roleplay, not orders: take one on if you fancy it, leave it if you don't.",
-        "",
-        "**How they work**",
-        "• Some come up at a set time, some on a cycle, and some just happen.",
-        "• Most carry an **I'll take it** button. Press it and your name goes on the job.",
-        "• Changed your mind? **Can't do it after all** puts it back for somebody else.",
-        "• **Done** marks it seen to when you've played it out.",
-        "• A job put to one person names them; the rest are open to whoever is on.",
-        "• Nothing is binding. A job nobody takes just passes.",
-        "",
-        "**Being pinged is opt in.** Holding a job role no longer signs you up for the notifications that come with it. Press **Ping me for jobs** on any job post and you'll be pinged when one comes up; press it again to stop. The button is on every post, finished ones included, so opting out is always one click from whatever prompted it.",
-      ];
-
-      if (staff) {
-        lines.push(
-          "",
-          "**Writing them**",
-          "`/farmtask add` opens a box for the title, what needs doing, the area of the farm, where, and which positions it's put to. Write it as something somebody can act out, not as a ticket.",
-          "",
-          "`/farmtask edit id:` sets when it comes up:",
-          "• **By chance** — `chance:20` for roughly one-in-five each hour",
-          "• **Every day** — `trigger:daily at:09:00`, in UTC",
-          "• **Weekly** — `trigger:weekly at:10:00 days:sat`, any days you like",
-          "• **Monthly** — `trigger:monthly at:08:00 day:1`",
-          "• **Every so often** — `every:360` for every six hours",
-          "• **Only when called** — never on its own, just `/farmtask fire`",
-          "",
-          "**Time of year is a separate thing from how often.** `season:Spring` means the job only applies then, and harvest picking set to run daily stays quiet the other nine months with nobody pausing it. Several fit at once — `season:spring,summer` for pruning — and `season:custom season-from:08-20 season-until:10-31` adds an odd stretch. A range running backwards, like December to February, wraps the year end.",
-          "",
-          "`area:` files it under a part of the farm, which groups the list once you have a few dozen. `cooldown:` stops the same job repeating too soon, and `weight:` decides which of several chance jobs wins. `from:`, `until:` and `days:` narrow the random triggers only — a scheduled job ignores them, since its time already says when it happens.",
-          "",
-          "`who:` chooses between an open call and picking one person at random off the roster.",
-          "",
-          "`/farmtask list` · `show id:` · `fire id:` · `pause id:` · `resume id:` · `remove id:` · `history` · `refresh-posts`",
-          "",
-          "`refresh-posts` redraws every job still on the board, which is how a job posted before a button existed gets one.",
-          "",
-          "**Keeping it sane**",
-          "Set the channel and the master switch with `/appconfig` or on the dashboard. There's a quiet window after each random job and a daily cap, so a full catalogue doesn't turn into a wall of pings. Jobs set for a time ignore the quiet window, because that time was somebody's decision.",
-          "",
-          "**Make a shift of it.** The one button on a job that isn't open to everybody — it needs the shifts permission. Some jobs want a crew and an hour set aside rather than one person with ten spare minutes, so this opens a shift form already filled in from the job, with only the time left to type. What comes out is an ordinary shift: sign-ups, reminders, attendance and pay like any other.",
-          "",
-          "**Setting the lot at once.** The catalogue page on the dashboard has a panel that puts every job on by chance, on only-when-called, or off. It is for turning the farm quiet for a month without switching the caller off, which would stop the jobs you call out by hand as well. Picking by chance asks for the chance and replaces whatever each job had, so it is the one to be careful with.",
-          "",
-          "**Positions say who a job is for, not who gets pinged.** They still narrow who a random assignment can land on, and they still show on the card, but the ping goes to the opt-in role and nothing else. Set that role under Farm jobs in the settings, or with `/appconfig role-add target:Ping for farm jobs`. Without one, jobs post with no ping at all.",
-        );
-      }
-
-      return embed.setTitle("Farm jobs").setDescription(lines.join("\n"));
-    }
-
     case "staff":
       if (!staff) return notForYou(embed);
       return embed
@@ -369,7 +312,7 @@ function buildTopicEmbed(
             "`/personnel view user:` — their record and full history",
             "`/personnel roster [status:]` — everyone, grouped by standing",
             "`/personnel promote user: position:` — change position; its roles swap over",
-            "`/personnel second-job user: [position:]` — a job they still do too (HR still on the farm)",
+            "`/personnel second-job user: [position:]` — a job they still do too (HR still on the tills)",
             "`/personnel track user: track: [position:]` — move between Paid and Exempt. Says whether they have come on or off the payroll",
             "`/personnel status user: status:` — Active, Probation, On Leave, Suspended, Resigned, Terminated, Retired",
             "`/personnel note user: note:` — add a line to their history",
@@ -381,7 +324,7 @@ function buildTopicEmbed(
             "",
             "`/personnel rebuild-records` rewrites every filed record to the current layout. Records filed before the redesign went out as plain embeds; this converts them in place where it can, and re-posts them where it can't. It previews first.",
             "",
-            "**The activity page** *(dashboard → Personnel → Activity)* reads across everything already written down — shifts, meetings and events attended, farm jobs taken on, applications worked — and says how long each person has been quiet. It counts nothing new and changes nothing; the same figures sit on each record under **Activity**. Quietest first, because that is the question it answers.",
+            "**The activity page** *(dashboard → Personnel → Activity)* reads across everything already written down — shifts, meetings and events attended, applications worked — and says how long each person has been quiet. It counts nothing new and changes nothing; the same figures sit on each record under **Activity**. Quietest first, because that is the question it answers.",
             "",
             "It opens on whoever is **working** — somebody on leave being quiet is the arrangement rather than the news — and narrows by standing or by job. Anybody taken on in the last month carries an asterisk, since an empty row for them means there has been nothing to attend yet. Being paid is left out of \"last seen\" on purpose: payroll runs whether or not somebody turned up.",
             "",
@@ -390,7 +333,7 @@ function buildTopicEmbed(
             "The records page on the dashboard breaks the list below it down by **timezone**, read from the OOC block: west to east, so who overlaps with whom is a matter of looking rather than working out. Anything it can't read keeps the words it was given rather than being filed under a guess, and the people who haven't said get a row of their own.",
             "",
             "**Probation.** Everybody accepted starts on it and moves to Active by themselves once they've met the terms — days served, shifts worked, attendances or hours, set with `/appconfig acceptance` or in Settings. Time away doesn't count towards days. It waits for a person instead when they're away, had a warning during it, haven't answered an activity check, or have asked to resign. Any leave or reduced activity a probie files goes to management.",
-            "**Many at once** *(dashboard → Records, the Archive, and Farm jobs)*: mass-editing positions and anybody with Config can tick several and change them in one go — standing, position, track, probation or a note on the records; standing or a note in the archive; urgency, trigger, area and the rest for live farm jobs. It shows what will happen first; nothing does until that page's button.",
+            "**Many at once** *(dashboard → Records, and the Archive)*: mass-editing positions and anybody with Config can tick several and change them in one go — standing, position, track, probation or a note on the records; standing or a note in the archive. It shows what will happen first; nothing does until that page's button.",
             "`/personnel probation user:` shows where somebody is; add `measure:` and `length:` to give them their own terms, or `default:True` to put them back. **Human Resources and management only.** Setting somebody Active by hand passes them.",
             "",
             "Marking someone Resigned, Terminated or Retired stamps a leaving date and takes back the roles the job gave them. Roles they hold for other reasons aren't touched.",
@@ -468,7 +411,7 @@ function buildTopicEmbed(
         .setTitle("Policies")
         .setDescription(
           [
-            "How this place is run, written down: what a Foreman may authorise, how much notice to give before calling off a shift, what happens to a no-show. They are our rules rather than the bot's, so they live on the dashboard where staff can change them without a deploy.",
+            "How this place is run, written down: what a General Manager may authorise, how much notice to give before calling off a shift, what happens to a no-show. They are our rules rather than the bot's, so they live on the dashboard where staff can change them without a deploy.",
             "",
             "**Reading them** — the **Policies** page on the dashboard. Anyone signed in can read what is in force, whether or not they hold any staff permission. `/dashboard` gets you the link.",
             "",
@@ -667,9 +610,6 @@ function buildTopicEmbed(
         "",
         "**Shifts**",
         "Sign up to a shift with the buttons on its post, and you'll be reminded before it starts. `/help topic:Shifts` covers it.",
-        "",
-        "**Farm jobs**",
-        "Jobs get called out in the jobs channel as they come up. Take one on with the button on the post. `/help topic:Farm jobs` covers it.",
         "",
         "**Reporting something**",
         "Anyone can file an incident report with `/incident report`. `/help topic:Incident reports` explains what happens next.",

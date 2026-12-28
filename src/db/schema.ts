@@ -32,6 +32,7 @@ export function openDatabase(path: string): DB {
   if (added.has("registrations.max_entries")) seedRegistrationQuestions(db);
   dropStoredAddresses(db);
   dropVolunteerColumns(db);
+  dropFarmJobs(db);
   backfillLeaveRequests(db);
   backfillProbation(db);
   seedPositionPay(db);
@@ -169,6 +170,52 @@ function dropVolunteerColumns(database: DB): void {
 }
 
 /**
+ * Farm jobs, from before the market removed them: the job catalogue, every
+ * time one was called out, proof sent for paid ones with its screenshots, and
+ * the caller's settings on `guild_config`.
+ *
+ * Dropped whole. Anything already paid for a farm job is on its payroll run,
+ * which keeps its own lines, so nothing owed or settled goes with them. The
+ * VACUUM afterwards gives back the space the screenshots took.
+ *
+ * Runs once. After that there's nothing to find, and a new database never had
+ * any of it.
+ */
+export const FARM_TABLES = ["farm_proof_images", "farm_job_proofs", "farm_task_runs", "farm_tasks"] as const;
+export const FARM_COLUMNS = [
+  "farm_task_channel_id",
+  "farm_task_enabled",
+  "farm_task_quiet_minutes",
+  "farm_task_daily_cap",
+  "farm_helper_bonus",
+  "farm_proof_channel_id",
+  "farm_task_ping_role_ids",
+] as const;
+
+function dropFarmJobs(database: DB): void {
+  const tables = new Set(
+    (database.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((row) => row.name),
+  );
+  const present = new Set(
+    (database.prepare("PRAGMA table_info(guild_config)").all() as { name: string }[]).map((column) => column.name),
+  );
+  const staleTables = FARM_TABLES.filter((table) => tables.has(table));
+  const staleColumns = FARM_COLUMNS.filter((column) => present.has(column));
+  if (staleTables.length === 0 && staleColumns.length === 0) return;
+
+  console.log(`[db] migrating: dropping farm jobs (${staleTables.length} table(s), ${staleColumns.length} setting column(s))`);
+  database.transaction(() => {
+    // Names from the lists above, never user input; children before the
+    // table they point at.
+    for (const table of staleTables) database.exec(`DROP TABLE ${table}`);
+    for (const column of staleColumns) database.exec(`ALTER TABLE guild_config DROP COLUMN ${column}`);
+  })();
+  // Outside any transaction, which VACUUM requires. Only where there were
+  // tables to give back: a settings column or two isn't worth rewriting the file.
+  if (staleTables.length > 0) database.exec("VACUUM");
+}
+
+/**
  * Starts the probation clock for anybody already marked Probation.
  *
  * Probation used to be nothing but a standing, with no start date to count
@@ -297,7 +344,7 @@ interface ColumnAddition {
 
 const COLUMN_ADDITIONS: ColumnAddition[] = [
   // A second job somebody keeps doing alongside their position: an HR hire
-  // who still works the farm. Null for nearly everybody.
+  // who still works the tills. Null for nearly everybody.
   { table: "applications", column: "also_position", definition: "TEXT" },
   // The public website: where an application came from, whether the site
   // takes them, and the invite it sends people to for Discord.
@@ -659,39 +706,6 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
     column: "incident_ping_role_ids",
     definition: "TEXT NOT NULL DEFAULT '[]'",
   },
-  { table: "farm_tasks", column: "month_day", definition: "INTEGER" },
-  { table: "farm_tasks", column: "category", definition: "TEXT" },
-  {
-    table: "farm_tasks",
-    column: "agencies",
-    definition: "TEXT NOT NULL DEFAULT '[]'",
-  },
-  {
-    table: "farm_tasks",
-    column: "seasons",
-    definition: "TEXT NOT NULL DEFAULT '[]'",
-  },
-  { table: "guild_config", column: "farm_task_channel_id", definition: "TEXT" },
-  {
-    table: "guild_config",
-    column: "farm_task_enabled",
-    definition: "INTEGER NOT NULL DEFAULT 0",
-  },
-  {
-    table: "guild_config",
-    column: "farm_task_quiet_minutes",
-    definition: "INTEGER NOT NULL DEFAULT 90",
-  },
-  {
-    table: "guild_config",
-    column: "farm_task_daily_cap",
-    definition: "INTEGER NOT NULL DEFAULT 6",
-  },
-  {
-    table: "guild_config",
-    column: "farm_task_ping_role_ids",
-    definition: "TEXT NOT NULL DEFAULT '[]'",
-  },
   {
     table: "guild_config",
     column: "agency_role_ids",
@@ -760,15 +774,6 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   // organisation's website), and the one after everybody else's.
   { table: "guild_config", column: "mail_domain", definition: "TEXT NOT NULL DEFAULT ''" },
   { table: "guild_config", column: "mail_guest_domain", definition: "TEXT NOT NULL DEFAULT 'mail.sa'" },
-  // Farm jobs that pay: each job's own pay, and the flat bonus for bringing
-  // others along, to the one who did it and each paid employee they brought.
-  { table: "farm_tasks", column: "pay", definition: "INTEGER NOT NULL DEFAULT 0" },
-  { table: "guild_config", column: "farm_helper_bonus", definition: "INTEGER NOT NULL DEFAULT 0" },
-  { table: "guild_config", column: "farm_proof_channel_id", definition: "TEXT" },
-  { table: "farm_job_proofs", column: "post_channel_id", definition: "TEXT" },
-  { table: "farm_job_proofs", column: "post_message_id", definition: "TEXT" },
-  // When a farm job nobody took was cleared off the board, its post taken down.
-  { table: "farm_task_runs", column: "cleared_at", definition: "INTEGER" },
   // Registrations for any event: how many entries a character may send, how
   // winners are chosen, the voting window and when results went out; and on
   // entries, hidden from the public by staff, and the place judged.
@@ -1078,13 +1083,6 @@ function migrate(database: DB): void {
       organisation_url               TEXT    NOT NULL,
       signature_title                TEXT    NOT NULL,
 
-      farm_task_channel_id           TEXT,
-      farm_task_enabled              INTEGER NOT NULL DEFAULT 0,
-      farm_task_quiet_minutes        INTEGER NOT NULL DEFAULT 90,
-      farm_task_daily_cap            INTEGER NOT NULL DEFAULT 6,
-      farm_helper_bonus              INTEGER NOT NULL DEFAULT 0,
-      farm_proof_channel_id          TEXT,
-      farm_task_ping_role_ids        TEXT    NOT NULL DEFAULT '[]',
       agency_role_ids                TEXT    NOT NULL DEFAULT '{}'
     );
 
@@ -1564,97 +1562,6 @@ function migrate(database: DB): void {
 
     CREATE INDEX IF NOT EXISTS idx_background_check_files_app
       ON background_check_files (application_id, uploaded_at);
-
-    CREATE TABLE IF NOT EXISTS farm_tasks (
-      id               INTEGER PRIMARY KEY AUTOINCREMENT,
-      guild_id         TEXT    NOT NULL,
-      title            TEXT    NOT NULL,
-      body             TEXT    NOT NULL,
-      location         TEXT,
-      category         TEXT,
-      urgency          TEXT    NOT NULL DEFAULT 'routine',
-      positions        TEXT    NOT NULL DEFAULT '[]',
-      agencies         TEXT    NOT NULL DEFAULT '[]',
-      role_ids         TEXT    NOT NULL DEFAULT '[]',
-      assignment       TEXT    NOT NULL DEFAULT 'anyone',
-      trigger_kind     TEXT    NOT NULL DEFAULT 'chance',
-      chance_percent   INTEGER NOT NULL DEFAULT 15,
-      daily_minute     INTEGER,
-      month_day        INTEGER,
-      interval_minutes INTEGER,
-      active_from      INTEGER NOT NULL DEFAULT 0,
-      active_until     INTEGER NOT NULL DEFAULT 1440,
-      weekdays         TEXT    NOT NULL DEFAULT '[0,1,2,3,4,5,6]',
-      seasons          TEXT    NOT NULL DEFAULT '[]',
-      cooldown_minutes INTEGER NOT NULL DEFAULT 720,
-      weight           INTEGER NOT NULL DEFAULT 1,
-      claimable        INTEGER NOT NULL DEFAULT 1,
-      enabled          INTEGER NOT NULL DEFAULT 1,
-      last_fired_at    INTEGER,
-      fire_count       INTEGER NOT NULL DEFAULT 0,
-      created_by       TEXT    NOT NULL,
-      created_at       INTEGER NOT NULL,
-      updated_at       INTEGER NOT NULL
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_farm_tasks_guild
-      ON farm_tasks (guild_id, enabled);
-
-    CREATE TABLE IF NOT EXISTS farm_task_runs (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      task_id     INTEGER NOT NULL
-        REFERENCES farm_tasks (id) ON DELETE CASCADE,
-      guild_id    TEXT    NOT NULL,
-      channel_id  TEXT,
-      message_id  TEXT,
-      reason      TEXT    NOT NULL,
-      assigned_to TEXT,
-      posted_at   INTEGER NOT NULL,
-      claimed_by  TEXT,
-      claimed_at  INTEGER,
-      done_at     INTEGER,
-      cleared_at  INTEGER
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_farm_task_runs_guild
-      ON farm_task_runs (guild_id, posted_at);
-    CREATE INDEX IF NOT EXISTS idx_farm_task_runs_task
-      ON farm_task_runs (task_id, posted_at);
-
-    -- Proof that a paying farm job was done, waiting on staff or decided.
-    -- One per run. Pay and bonus are as they stood when it was sent in, so a
-    -- job repriced later doesn't change what was earned. helpers are the
-    -- Discord accounts of anybody they brought along.
-    CREATE TABLE IF NOT EXISTS farm_job_proofs (
-      run_id       INTEGER PRIMARY KEY
-        REFERENCES farm_task_runs (id) ON DELETE CASCADE,
-      guild_id     TEXT    NOT NULL,
-      doer_id      TEXT    NOT NULL,
-      helpers      TEXT    NOT NULL DEFAULT '[]',
-      note         TEXT,
-      pay          INTEGER NOT NULL DEFAULT 0,
-      bonus        INTEGER NOT NULL DEFAULT 0,
-      state        TEXT    NOT NULL DEFAULT 'pending',
-      submitted_at INTEGER NOT NULL,
-      reviewed_by  TEXT,
-      reviewed_at  INTEGER,
-      review_note  TEXT,
-      post_channel_id TEXT,
-      post_message_id TEXT
-    );
-    CREATE INDEX IF NOT EXISTS idx_farm_job_proofs_guild ON farm_job_proofs (guild_id, state, reviewed_at);
-
-    -- The screenshots sent as proof, kept here: a Discord attachment link
-    -- stops working after a day, and staff may not get to it that fast.
-    CREATE TABLE IF NOT EXISTS farm_proof_images (
-      id           INTEGER PRIMARY KEY AUTOINCREMENT,
-      run_id       INTEGER NOT NULL
-        REFERENCES farm_task_runs (id) ON DELETE CASCADE,
-      content_type TEXT    NOT NULL,
-      data         BLOB    NOT NULL,
-      created_at   INTEGER NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_farm_proof_images_run ON farm_proof_images (run_id);
 
     -- Interest in a public event post. Not an RSVP: see EventInterestRow.
     CREATE TABLE IF NOT EXISTS event_interest (

@@ -183,7 +183,7 @@ const PositionCard: FC<{
             Name
             <input type="text" name="name" value={position.name} maxlength={40} autocomplete="off" required />
             <span class="muted">
-              Renaming carries the new name to everyone holding it, the pay scale and farm jobs.
+              Renaming carries the new name to everyone holding it and the pay scale.
             </span>
           </label>
 

@@ -41,7 +41,7 @@ export function profileKey(position: Pick<PublicPosition, "track" | "name">): st
   return position.name;
 }
 
-/** "Farmhand/Worker" → "farmhand-worker". */
+/** "Part Time Clerk" → "part-time-clerk". */
 export function positionSlug(name: string): string {
   return name
     .toLowerCase()
