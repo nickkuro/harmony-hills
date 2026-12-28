@@ -2867,6 +2867,34 @@ under Sales**.
 The first check after switching the watcher on records everything already in
 the account **without announcing each one**: one summary instead of a wall.
 
+## Refunds
+
+**Treasury → Refunds** lists money owed back, badged on the menu for whoever can
+send money. The bot notes each one when it spots it:
+
+| Why | When |
+|-----|------|
+| **Paid twice** | A second payment for an entry, a lot of votes, or a sponsorship already paid |
+| **Paid after it filled** | An entry paid after its last place went (refund it, or keep them in and make room) |
+| **Cancelled after paying** | Staff cancelled an entry that had been paid for |
+| **Paid too late to count** | Votes paid for after voting closed |
+| **For an entry that was hidden** | Paid votes for an entry staff hid. Showing it again takes this off the list; hiding it again notes it afresh |
+| **Paid before being approved** | A sponsor paid without being approved. Approving them takes the money and takes this off the list |
+
+Each one says who paid, how much, why, and links to where it came from. Then,
+with **Run payroll and send money**:
+
+- **Refund through Fleeca** sends it back to the account that paid, after a tick
+  to confirm. The routing number comes from the payment itself (typed in only
+  where the bank doesn't say). It's claimed before it's sent, so two clicks can't
+  send it twice; a failed transfer leaves it owed and says why.
+- **Refunded by hand**, for cash or money sent another way, with a note of how.
+- **Keep it**, with a reason, for money somebody asked us to keep.
+
+A refund, sent or marked, takes the money out of the donations and the donor's
+giving for the year where it was counted there, and refunded votes stop counting
+for good. Every step is in the audit log.
+
 ## Audit logging
 
 ```

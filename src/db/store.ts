@@ -1591,7 +1591,7 @@ export function getDonationTotal(guildId: string, sinceMs: number | null): numbe
   const row = getDatabase()
     .prepare(
       `SELECT COALESCE(SUM(amount), 0) AS total FROM donations
-       WHERE guild_id = ? AND status = 'payment_successful' AND mode = 'live'
+       WHERE guild_id = ? AND status = 'payment_successful' AND mode = 'live' AND refunded_at IS NULL
          AND (? IS NULL OR COALESCE(paid_at, seen_at) >= ?)`,
     )
     .get(guildId, sinceMs, sinceMs ?? 0) as { total: number };
@@ -2072,7 +2072,7 @@ export function getDonationTotalBetween(
     .prepare(
       `SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count
          FROM donations
-        WHERE guild_id = ? AND status = 'payment_successful' AND mode = 'live'
+        WHERE guild_id = ? AND status = 'payment_successful' AND mode = 'live' AND refunded_at IS NULL
           AND COALESCE(paid_at, seen_at) >= ? AND COALESCE(paid_at, seen_at) < ?`,
     )
     .get(guildId, start, end) as { total: number; count: number };

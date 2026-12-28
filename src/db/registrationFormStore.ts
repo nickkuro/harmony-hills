@@ -350,7 +350,7 @@ export function totalVotes(registrationId: number): number {
 
 // --- Votes bought -------------------------------------------------------------------
 
-export type VoteBuyStatus = "unpaid" | "paid" | "late";
+export type VoteBuyStatus = "unpaid" | "paid" | "late" | "refunded";
 
 export interface VoteBuy {
   id: number;
@@ -400,7 +400,7 @@ function toVoteBuy(row: VoteBuyDbRow): VoteBuy {
     userId: row.user_id,
     votes: row.votes,
     amount: row.amount,
-    status: row.status === "paid" || row.status === "late" ? row.status : "unpaid",
+    status: row.status === "paid" || row.status === "late" || row.status === "refunded" ? row.status : "unpaid",
     paidAt: row.paid_at,
     paidAmount: row.paid_amount,
     payerName: row.payer_name,
@@ -561,4 +561,24 @@ export function anyRecentUnpaidVoteLinks(): boolean {
       .prepare("SELECT 1 FROM registration_vote_payments WHERE paid_at IS NULL AND created_at > ? LIMIT 1")
       .get(Date.now() - 7 * 24 * 60 * 60 * 1000),
   );
+}
+
+/** Votes paid for and given back: they don't count, whatever happens to the entry. */
+export function setVoteBuyRefunded(buyId: number): void {
+  getDatabase().prepare("UPDATE registration_vote_buys SET status = 'refunded' WHERE id = ? AND status IN ('paid', 'late')").run(buyId);
+}
+
+/** The payment that paid for a lot of votes, if it has been. */
+export function paidVotePayment(buyId: number): VotePayment | null {
+  const row = getDatabase()
+    .prepare("SELECT * FROM registration_vote_payments WHERE buy_id = ? AND paid_at IS NOT NULL ORDER BY paid_at LIMIT 1")
+    .get(buyId) as VotePaymentDbRow | undefined;
+  return row ? toVotePayment(row) : null;
+}
+
+/** Paid lots for an entry: what hiding it strands. */
+export function paidVoteBuysForEntry(entryId: number): VoteBuy[] {
+  return (
+    getDatabase().prepare("SELECT * FROM registration_vote_buys WHERE entry_id = ? AND status = 'paid'").all(entryId) as VoteBuyDbRow[]
+  ).map(toVoteBuy);
 }

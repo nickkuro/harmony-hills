@@ -740,6 +740,8 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: "registrations", column: "results_at", definition: "INTEGER" },
   // A vote can cost money, as a donation: buy as many as you like.
   { table: "registrations", column: "vote_fee", definition: "INTEGER NOT NULL DEFAULT 0" },
+  // A donation given back: it no longer counts to the totals or the donor's year.
+  { table: "donations", column: "refunded_at", definition: "INTEGER" },
   { table: "registration_entries", column: "hidden_at", definition: "INTEGER" },
   { table: "registration_entries", column: "hidden_by", definition: "TEXT" },
   { table: "registration_entries", column: "place", definition: "INTEGER" },
@@ -2220,6 +2222,34 @@ function migrate(database: DB): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_registration_payments_entry ON registration_payments (entry_id, created_at);
+
+    -- Money owed back: paid twice, paid too late to count, for something taken
+    -- away. Noted when the bot spots it; staff send it back through Fleeca,
+    -- mark it refunded by hand, or keep it. "kind" and "ref_id" say what it was
+    -- for (entry, votes, sponsor); "cause" why it's owed.
+    CREATE TABLE IF NOT EXISTS refunds (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id      TEXT    NOT NULL,
+      kind          TEXT    NOT NULL,
+      ref_id        INTEGER NOT NULL,
+      cause         TEXT    NOT NULL,
+      payment_id    TEXT,
+      amount        INTEGER NOT NULL,
+      payer_name    TEXT,
+      payer_routing TEXT,
+      user_id       TEXT,
+      reason        TEXT    NOT NULL,
+      status        TEXT    NOT NULL DEFAULT 'owed',
+      how           TEXT,
+      transfer_id   TEXT,
+      note          TEXT,
+      settled_by    TEXT,
+      settled_at    INTEGER,
+      created_at    INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_refunds_guild ON refunds (guild_id, status);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_refunds_payment ON refunds (kind, ref_id, cause, COALESCE(payment_id, ''));
 
     -- What the website says about a position: the line on its card, and its own
     -- page's words. Written on the dashboard's Positions page; the pay, whether

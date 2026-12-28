@@ -556,3 +556,11 @@ export function anyRecentUnpaidEntries(): boolean {
       .get(Date.now() - 7 * 24 * 60 * 60 * 1000),
   );
 }
+
+/** The link that paid for an entry, if one did: the money a refund would send back. */
+export function paidPaymentFor(entryId: number): EntryPayment | null {
+  const row = getDatabase()
+    .prepare("SELECT * FROM registration_payments WHERE entry_id = ? AND paid_at IS NOT NULL ORDER BY paid_at LIMIT 1")
+    .get(entryId) as PaymentDbRow | undefined;
+  return row ? toPayment(row) : null;
+}

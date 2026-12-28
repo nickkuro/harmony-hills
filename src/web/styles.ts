@@ -2776,6 +2776,14 @@ table.sheet tr.sheet-error td { padding: 6px 10px; color: var(--bad-text); backg
 /* Registrations: the templates to start from, the form's questions, answers
    in the entries list, and the judging panel. */
 .manage label.inline.reg-judging-choice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 6px 0; }
+.refund-list { display: grid; gap: 12px; margin-bottom: 18px; }
+.refund-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.refund-amount { font-size: 22px; font-variant-numeric: tabular-nums; }
+.refund p { margin: 6px 0; }
+.refund-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.refund-send { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.refund-send label { margin: 0; }
+.refund-send input[type="text"] { width: 14em; margin-top: 4px; }
 .position-website { margin: 6px 0 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line-soft); }
 .position-website h3 { margin-top: 0; }
 .reg-vote-fields { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--line-soft); }

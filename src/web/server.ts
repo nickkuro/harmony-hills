@@ -177,6 +177,9 @@ import * as timePreferences from "../db/timePreferenceStore.js";
 import * as registrationStore from "../db/registrationStore.js";
 import * as registrationOps from "../ops/registrations.js";
 import * as registrationForms from "../db/registrationFormStore.js";
+import * as refundStore from "../db/refundStore.js";
+import * as refundOps from "../ops/refunds.js";
+import { RefundsPage } from "./routes/refunds.js";
 import * as registrationFormOps from "../ops/registrationForms.js";
 import * as judging from "../ops/registrationJudging.js";
 import { parseQuestion, TEMPLATES, TEMPLATE_KEYS, type TemplateKey } from "../registrationQuestions.js";
@@ -565,6 +568,7 @@ export function createWebServer(
       reimbursements:
         viewer.can("treasury.manage") || viewer.can("treasury.pay") ? reimbursementStore.countOpen(web.guildId) : 0,
       proofs: viewer.can("farmtasks.manage") ? farmProofs.countPendingProofs(web.guildId) : 0,
+      refunds: viewer.can("treasury.pay") ? refundStore.countOwed(web.guildId) : 0,
       mail: mailStore.unreadInboxes(mailOps.mailboxesFor(web.guildId, mailReader(viewer)).map((box) => box.id)),
     };
   }
@@ -5824,6 +5828,70 @@ export function createWebServer(
   // happen, then a POST carrying a single-use token and the figure typed back.
   // Neither is reachable in one request, and neither can be replayed.
   // -------------------------------------------------------------------------
+
+  // -------------------------------------------------------------------------
+  // Refunds: money owed back
+  // -------------------------------------------------------------------------
+
+  /** Where a refund came from on the dashboard. */
+  const refundLink = (refund: refundStore.Refund): string | null => {
+    if (refund.kind === "entry") {
+      const entry = registrationStore.getEntry(refund.refId);
+      return entry ? `/registrations/${entry.registrationId}#entry-${entry.id}` : null;
+    }
+    if (refund.kind === "votes") {
+      const buy = registrationForms.getVoteBuy(refund.refId);
+      return buy ? `/registrations/${buy.registrationId}#judging` : null;
+    }
+    // Sponsor refunds came from a feature the market doesn't have.
+    return null;
+  };
+
+  app.get("/treasury/refunds", gate("treasury"), async (c) => {
+    const viewer = c.get("viewer");
+    const all = refundStore.listRefunds(web.guildId);
+    const links = new Map<number, string>();
+    for (const refund of all) {
+      const link = refundLink(refund);
+      if (link) links.set(refund.id, link);
+    }
+    return shell(
+      c,
+      "Refunds",
+      RefundsPage({
+        refunds: all,
+        owedTotal: refundStore.owedTotal(web.guildId),
+        links,
+        members: await memberNames(all.flatMap((refund) => [refund.userId, refund.settledBy])),
+        canSend: viewer.can("treasury.pay"),
+        fleeca: isFleecaConfigured(),
+        csrf: viewer.session.csrfToken,
+      }),
+    );
+  });
+
+  for (const verb of ["send", "hand", "keep"] as const) {
+    app.post(`/treasury/refunds/:id{[0-9]+}/${verb}`, gate("treasury.pay"), async (c) => {
+      const viewer = c.get("viewer");
+      const id = Number(c.req.param("id"));
+      const body = await c.req.parseBody();
+      const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+      if (failure) {
+        c.status(403);
+        return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/treasury/refunds" }));
+      }
+      const result =
+        verb === "send"
+          ? field(body, "confirm") === "1"
+            ? await refundOps.sendRefund(client, viewer.member.id, web.guildId, id, field(body, "routing"))
+            : fail("Tick the box to say you mean to send it.")
+          : verb === "hand"
+            ? refundOps.markRefundedByHand(client, viewer.member.id, web.guildId, id, field(body, "note"))
+            : refundOps.keepRefund(client, viewer.member.id, web.guildId, id, field(body, "note"));
+      setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+      return c.redirect(result.ok ? "/treasury/refunds" : `/treasury/refunds#refund-${id}`);
+    });
+  }
 
   app.get("/treasury/send", gate("treasury.pay"), (c) => {
     const viewer = c.get("viewer");

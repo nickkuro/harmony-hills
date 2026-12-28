@@ -11,6 +11,7 @@ import { fail, ok, type OpResult } from "./types.js";
 import { publicStart } from "../types.js";
 import * as registrationForms from "../db/registrationFormStore.js";
 import { readAnswers } from "../registrationQuestions.js";
+import { oweRefund } from "./refunds.js";
 import type { QuestionFields } from "../db/registrationFormStore.js";
 
 /**
@@ -486,6 +487,22 @@ export function cancelByStaff(client: Client, actorId: string, entry: Registrati
   if (entry.status === "cancelled") return fail(`${entry.name}'s entry is already cancelled.`);
   const cancelled = registrations.cancelEntry(entry.id, actorId)!;
   registrationForms.clearVotesFor(entry.id);
+  // Paid, and not free: the money's owed back unless staff decide otherwise.
+  if (entry.status === "paid" && entry.paidHow !== "free" && entry.paidAmount) {
+    const payment = entry.paidHow === "fleeca" ? registrations.paidPaymentFor(entry.id) : null;
+    oweRefund(client, {
+      guildId: entry.guildId,
+      kind: "entry",
+      refId: entry.id,
+      cause: "cancelled",
+      paymentId: payment?.paymentId ?? null,
+      amount: entry.paidAmount,
+      payerName: entry.payerName ?? entry.name,
+      payerRouting: null,
+      userId: entry.userId,
+      reason: `${entry.name}'s entry to ${registration.title} was cancelled after they paid${entry.paidHow === "hand" ? " in person" : ""}`,
+    });
+  }
   logAction(client, {
     guildId: entry.guildId,
     actorId,
@@ -498,7 +515,7 @@ export function cancelByStaff(client: Client, actorId: string, entry: Registrati
   return ok(cancelled, [
     `Cancelled **${entry.name}**'s entry.`,
     ...(entry.status === "paid" && entry.paidAmount
-      ? [`They paid ${formatMoney(entry.paidAmount)}: refund it by hand if it's owed.`]
+      ? [`They paid ${formatMoney(entry.paidAmount)}. It's on Treasury → Refunds, to send back or keep.`]
       : []),
   ]);
 }
@@ -521,6 +538,18 @@ export function settleRegistrationPayments(client: Client, payments: FleecaPayme
     if (!entry || !registration) continue;
 
     if (entry.status === "paid") {
+      oweRefund(client, {
+        guildId: made.guildId,
+        kind: "entry",
+        refId: entry.id,
+        cause: "paid-twice",
+        paymentId: payment.paymentId,
+        amount: payment.amount,
+        payerName: payment.payerName ?? entry.name,
+        payerRouting: payment.payerRouting,
+        userId: entry.userId,
+        reason: `${entry.name} paid twice for ${registration.title}`,
+      });
       logAction(client, {
         guildId: made.guildId,
         actorId: client.user?.id ?? "fleeca",
@@ -536,6 +565,20 @@ export function settleRegistrationPayments(client: Client, payments: FleecaPayme
     // A link handed out while there was room can still be paid after the
     // last place went. The money's taken, so it's an entry, said loudly.
     const over = isFull(registration);
+    if (over) {
+      oweRefund(client, {
+        guildId: made.guildId,
+        kind: "entry",
+        refId: entry.id,
+        cause: "over",
+        paymentId: payment.paymentId,
+        amount: payment.amount,
+        payerName: payment.payerName ?? entry.name,
+        payerRouting: payment.payerRouting,
+        userId: entry.userId,
+        reason: `${entry.name} paid for ${registration.title} after its ${registration.capacity} places were taken: refund, or keep them in and make room`,
+      });
+    }
     const paid = registrations.markEntryPaid(entry.id, {
       at: paidAt,
       amount: payment.amount,

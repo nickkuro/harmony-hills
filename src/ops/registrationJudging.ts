@@ -9,6 +9,7 @@ import { fail, ok, type OpResult } from "./types.js";
 import { linkToPay, newlyPaid, type LinkOutcome } from "./fleecaLinks.js";
 import type { FleecaPayment } from "../fleeca.js";
 import { formatMoney } from "../treasury.js";
+import { clearOwed, oweRefund } from "./refunds.js";
 
 /**
  * Choosing winners: staff picking them, or the public voting on the website.
@@ -72,6 +73,21 @@ export function hideEntry(client: Client, actorId: string, entry: RegistrationEn
   if (entry.place !== null) registrations.setEntryPlace(entry.id, null);
   const cleared = forms.clearVotesFor(entry.id);
   const bought = forms.paidVotesForEntry(entry.id);
+  for (const buy of forms.paidVoteBuysForEntry(entry.id)) {
+    const payment = forms.paidVotePayment(buy.id);
+    oweRefund(client, {
+      guildId: registration.guildId,
+      kind: "votes",
+      refId: buy.id,
+      cause: "hidden",
+      paymentId: payment?.paymentId ?? null,
+      amount: buy.paidAmount ?? buy.amount,
+      payerName: buy.payerName ?? buy.name,
+      payerRouting: null,
+      userId: buy.userId,
+      reason: `${buy.name}'s ${buy.votes} vote${buy.votes === 1 ? "" : "s"} for #${entry.number} in ${registration.title}, which was hidden`,
+    });
+  }
   log(
     client,
     actorId,
@@ -85,7 +101,7 @@ export function hideEntry(client: Client, actorId: string, entry: RegistrationEn
     `Hid entry #${entry.number ?? entry.id}: it's off the website, the ballot and the results.`,
     ...(cleared > 0 ? [`${cleared} vote${cleared === 1 ? "" : "s"} for it ${cleared === 1 ? "was" : "were"} taken back, so those voters can choose again.`] : []),
     ...(bought.votes > 0
-      ? [`${bought.votes} paid vote${bought.votes === 1 ? " was" : "s were"} for it (${formatMoney(bought.amount)}). They no longer count: refund them by hand, or keep the money.`]
+      ? [`${bought.votes} paid vote${bought.votes === 1 ? " was" : "s were"} for it (${formatMoney(bought.amount)}). They no longer count, and they're on Treasury → Refunds, to send back or keep.`]
       : []),
   ]);
 }
@@ -94,6 +110,8 @@ export function showEntry(client: Client, actorId: string, entry: RegistrationEn
   const registration = registrations.getRegistration(entry.registrationId)!;
   if (entry.hiddenAt === null) return fail("That entry isn't hidden.");
   const shown = registrations.setEntryHidden(entry.id, null)!;
+  // Its paid votes count again, so nothing's owed for them any more.
+  clearOwed(client, "votes", forms.paidVoteBuysForEntry(entry.id).map((buy) => buy.id), "hidden", "the entry was shown again, so its votes count");
   log(client, actorId, registration, "entry-shown", `Showed ${entry.name}'s entry #${entry.number ?? entry.id} in ${registration.title} again`);
   return ok(shown, [`Entry #${entry.number ?? entry.id} is back.`]);
 }
@@ -367,11 +385,37 @@ export function settleVotePayments(client: Client, payments: FleecaPayment[]): v
     const registration = buy ? registrations.getRegistration(buy.registrationId) : null;
     if (!buy || !registration) continue;
     if (buy.status !== "unpaid") {
+      oweRefund(client, {
+        guildId: registration.guildId,
+        kind: "votes",
+        refId: buy.id,
+        cause: "paid-twice",
+        paymentId: payment.paymentId,
+        amount: payment.amount,
+        payerName: payment.payerName ?? buy.name,
+        payerRouting: payment.payerRouting,
+        userId: buy.userId,
+        reason: `${buy.name} paid twice for ${buy.votes} votes in ${registration.title}`,
+      });
       log(client, client.user?.id ?? "fleeca", registration, "votes-paid-twice", `${buy.name} paid twice for ${buy.votes} votes in ${registration.title}: ${formatMoney(payment.amount)} more, kept unless refunded`, "important", buy.userId);
       continue;
     }
     const counted = registration.resultsAt === null && (registration.voteClosesAt === null || paidAt < registration.voteClosesAt);
     forms.markVoteBuyPaid(buy.id, { at: paidAt, amount: payment.amount, payerName: payment.payerName, counted });
+    if (!counted) {
+      oweRefund(client, {
+        guildId: registration.guildId,
+        kind: "votes",
+        refId: buy.id,
+        cause: "late",
+        paymentId: payment.paymentId,
+        amount: payment.amount,
+        payerName: payment.payerName ?? buy.name,
+        payerRouting: payment.payerRouting,
+        userId: buy.userId,
+        reason: `${buy.name} paid for ${buy.votes} votes in ${registration.title} after voting closed`,
+      });
+    }
     const entry = registrations.getEntry(buy.entryId);
     log(
       client,

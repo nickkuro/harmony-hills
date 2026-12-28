@@ -192,7 +192,7 @@ page = await pubGet("/vote");
 check(page.body.includes("Votes raised") && page.body.includes("$500") && page.body.includes("<b>5</b> votes"), "the results say what votes raised");
 res = await staffPost(`/registrations/${calf.id}/results/withdraw`, {});
 res = await staffPost(`/registrations/entries/${entries.Clover.id}/hide`, {});
-check(/5 paid votes were for it \(\$500\)/.test(res.flash) && /refund them by hand, or keep them as donations/.test(res.flash), "hiding an entry with paid votes says what to do about the money", res.flash);
+check(/5 paid votes were for it \(\$500\)/.test(res.flash) && /on Treasury → Refunds, to send back or keep as donations/.test(res.flash), "hiding an entry with paid votes says what to do about the money", res.flash);
 
 await handle.stop?.();
 console.log(fails.length ? `${fails.length} failed` : "all passed");
