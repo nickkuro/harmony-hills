@@ -93,8 +93,8 @@ export const TEMPLATES: Record<TemplateKey, Template> = {
     questions: [q("image", "Your photo", { required: true, public: true }), q("text", "Its title", { public: true, max: 80 })],
   },
   fundraiser: {
-    label: "Fundraiser vote",
-    blurb: "Free to enter; each vote is a $100 donation, as many as people like; entries checked first",
+    label: "Paid vote contest",
+    blurb: "Free to enter; each vote costs $100, as many as people like; entries checked first",
     fee: 0,
     maxEntries: 1,
     judging: "vote",
