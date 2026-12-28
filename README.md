@@ -21,8 +21,8 @@ pantry and sponsorship features taken out.
 
 **For applicants**
 
-- One panel with three independently openable tracks: **Volunteer**, **Paid** and
-  **Exempt**. All three are listed; a closed one says so and its button greys out.
+- One panel with two independently openable tracks: **Paid** and **Exempt**.
+  Both are listed; a closed one says so and its button greys out.
 - Pressing a track's button opens a private thread just for them.
 - The bot asks each question in turn. Constrained answers (title, gender, race,
   position) use a dropdown; everything else is typed. Answers are validated and
@@ -168,15 +168,8 @@ everything still works, just without tags.
 |-------|-----------|---------|-----------------|
 | **Paid** | General Manager, Human Resources, Store Clerk, Part Time Clerk | paid per shift, event, meeting or application | yes |
 | **Exempt** | Owner, Co-Owner | **never** | no |
-| **Volunteer** | none, set afterwards | never | no, and hidden |
 
-**Volunteer** ships **closed and hidden** from the panel: the market hires paid
-staff. A server that wants volunteers too can bring it back:
-
-```
-/appconfig rules hide-volunteer:False
-/application open track:Volunteer
-```
+There's no volunteer track: the market hires paid staff and appoints its owners.
 
 **Exempt** covers the owners. They hold a position, a personnel record and a
 background check like anyone else, but draw no salary, so `/treasury generate`
@@ -189,7 +182,7 @@ have just come **on** or **off** the payroll. Pass `position:` at the same time,
 since the two tracks offer different lists.
 
 It ships **closed**, and appears on the panel as a closed track, the same way
-Volunteer and Paid do when they're shut. A server that appoints its owners
+Paid does when it's shut. A server that appoints its owners
 privately can leave it off the panel altogether:
 
 ```
@@ -213,19 +206,18 @@ for one, then close it again:
 Each track has its own ping roles, on-acceptance roles, minimum age, panel
 wording and forum tag. Per-track behaviour lives in
 [`src/tracks.ts`](src/tracks.ts) as a set of small lookups rather than
-`track === "paid" ? … : …` scattered through the codebase, so adding a fourth
+`track === "paid" ? … : …` scattered through the codebase, so adding a third
 track is a line in each table. Questions default to **every** track and only
 name `tracks:` when deliberately limited, so a new track gets the whole form
 instead of silently inheriting an empty one.
 
 ## The questions
 
-Asked in this order. Volunteer applications skip the position question, so
-they're 16 questions to Paid's and Exempt's 17.
+Asked in this order: 17 questions on both tracks.
 
 | # | Question | Type | Notes |
 |---|----------|------|-------|
-| 1 | Position applied for | dropdown | **Paid and Exempt only.** Paid: General Manager, Human Resources, Store Clerk, Part Time Clerk. Exempt: Owner, Co-Owner |
+| 1 | Position applied for | dropdown | Paid: General Manager, Human Resources, Store Clerk, Part Time Clerk. Exempt: Owner, Co-Owner |
 | 2 | Your Title | dropdown + typed | Mr. Ms. Mrs. Miss Mx. Dr. Prof. Rev., or type your own |
 | 3 | First name | text | |
 | 4 | Surname | text | |
@@ -243,9 +235,8 @@ they're 16 questions to Paid's and Exempt's 17.
 | 16 | Discord ((OOC)) | text | Their handle. `same` uses the account they applied from |
 | 17 | Timezone ((OOC)) | text | Optional. `skip` stores a blank |
 
-The consent wording adapts per track: "as a condition of my volunteer
-employment" for Volunteer, "of my employment" for Paid, "of my appointment" for
-Exempt. It uses whatever organisation name is configured.
+The consent wording adapts per track: "as a condition of my employment" for
+Paid, "of my appointment" for Exempt. It uses whatever organisation name is configured.
 
 The last three are an **out-of-character section**, asked together at the end so
 the in-character interview isn't interrupted by questions about the player. They
@@ -372,7 +363,7 @@ When an application is submitted, the signed consent statement is rendered to a
 PNG and posted in the review thread — the applicant's typed signature, the date
 they gave, and a footer tying it to the application number, their Discord
 account and the submission time. The wording matches what they were actually
-shown, including the volunteer/paid difference. **Consent Record** on the review
+shown, including the paid/exempt difference. **Consent Record** on the review
 post regenerates it on demand.
 
 This is the artefact the request's "Link to the signed authorisation" is meant
@@ -676,8 +667,8 @@ staff-only and are refused for everyone else.
 
 | Command | Purpose |
 |---------|---------|
-| `/application open track:` | Open Volunteer, Paid, or both. Refreshes the panel |
-| `/application close track:` | Close Volunteer, Paid, or both |
+| `/application open track:` | Open Paid, Exempt, or both. Refreshes the panel |
+| `/application close track:` | Close Paid, Exempt, or both |
 | `/application closure schedule track: from: until: reason: [yearly:]` | Close applications for a while on a schedule. See [Scheduled closures](#scheduled-closures) |
 | `/application closure list` | Closures running now and still to come, with their numbers |
 | `/application closure cancel id:` | Call one off; a running one reopens applications now |
@@ -792,7 +783,6 @@ Setting an application to **Accepted** can grant roles and set the member's
 server nickname to their character name. Both are off until configured.
 
 ```
-/appconfig role-add target:Grant on acceptance (volunteer)  role:@Volunteer
 /appconfig role-add target:Grant on acceptance (paid)       role:@Employee
 /appconfig role-add target:Remove on acceptance             role:@Applicant
 /appconfig acceptance rename:True nickname-template:{fullname}
@@ -853,7 +843,7 @@ happened to that person.
 | `/personnel roster [status:]` | Everyone taken on, grouped by standing |
 | `/personnel promote user: position: [note:] [lateral:] [keep_previous:]` | Change their position. `keep_previous:True` keeps the old one as a second job |
 | `/personnel second-job user: [position:] [note:]` | A job they still do alongside their position; no position takes it away |
-| `/personnel track user: track: [position:] [note:]` | Move them between Volunteer, Paid and Exempt |
+| `/personnel track user: track: [position:] [note:]` | Move them between Paid and Exempt |
 | `/personnel status user: status: [note:]` | Active, Probation, Reduced Activity, On Leave, Long-term LOA, Suspended, Resigned, Terminated, Retired |
 | `/personnel probation user: [measure:] [length:] [default:]` | See or set one person's probation terms. **HR and management only** |
 | `/personnel note user: note:` | Add a line to their history |
@@ -931,7 +921,7 @@ heading, or **Everybody listed**, which respects the standing filter you're on
 |--------|------|
 | **Standing** | Sets it, exactly as `/personnel status` would — a departure stamps a leaving date and takes the job's roles back |
 | **Position** | Promotes, or with the box ticked records a sideways move |
-| **Track** | Moves them between Volunteer, Paid and Exempt, swapping the track roles |
+| **Track** | Moves them between Paid and Exempt, swapping the track roles |
 | **Probation terms** | Gives everybody ticked who is on probation the same terms. Human Resources and management only, as on a single record |
 | **Just a note** | Adds a line to each history |
 
@@ -1250,7 +1240,7 @@ Each position has:
 | | |
 |---|---|
 | **Name** | Up to 40 characters. Renaming it carries the new name to everyone holding it, the pay scale, filled postings, farm jobs and applications in flight. Past history keeps the old name |
-| **Track** | Paid (applied for, and paid), Exempt (appointed, and unpaid) or Volunteer (held by volunteers, unpaid). Can't change while somebody holds it |
+| **Track** | Paid (applied for, and paid) or Exempt (appointed, and unpaid). Can't change while somebody holds it |
 | **Standing** | Powers only a position gives, never a role (below) |
 | **Opens** | What it may do, one permission at a time, in a row per area. The only way in: Discord roles open nothing |
 | **Discord roles** | Given to whoever holds it, as their position or second job, and taken off when they stop |
@@ -1258,17 +1248,8 @@ Each position has:
 **Make** one at the bottom of the page (it starts last, opening nothing), use
 **↑/↓** to move it up or down the order, and **Delete** one nobody currently
 holds. Every change is in the audit log. A server that never opens the page
-keeps the positions it always had: Owner, Co-Owner, Owner,
-General Manager, General Manager, Store Clerk, Human Resources,
-Store Clerk and Volunteer, with the standing below.
-
-**Volunteers hold a position too.** An accepted volunteer is taken on as the
-first volunteer position in the order (**Volunteer** to start with), and so is
-anybody moved onto the volunteer track or added to the roster as a volunteer
-without one named. Give it permissions and roles like any other. There's always
-at least one: the last can't be deleted or moved to another track. Only a
-volunteer position may be called "Volunteer", and renaming it leaves the
-volunteer posting on the website and in Discord as it is.
+keeps the positions it always had: Owner, Co-Owner, General Manager, Human
+Resources, Store Clerk and Part Time Clerk, with the standing below.
 
 #### Who can hand out a position
 
@@ -1311,7 +1292,6 @@ is a Store Clerk. The server owner always has them, and Manage Server does unles
 |---------|---------|---------|
 | `enforce-age` | on | Reject a DOB below the track's minimum |
 | `hide-exempt` | off | Leave the exempt track off the panel entirely |
-| `volunteer-min-age` | 16 | |
 | `paid-min-age` | 18 | |
 | `allow-multiple-open` | off | Whether one member can hold several open applications |
 | `allow-reapply` | on | Whether they can apply again after a decision |
@@ -1333,13 +1313,13 @@ applications for it again. A filled position:
   updates by itself.
 
 With every paid position filled, the Paid track reads **FILLED** on the panel
-and its button says so rather than opening a thread; the same for
-**Volunteer**. Each change is in the audit log.
+and its button says so rather than opening a thread. Each change is in the audit
+log.
 
 ### Panel wording
 
 `/appconfig text section:` opens a modal for each part — header (title, accent
-colour, image), Volunteer, Paid, OOC requirements, and the message shown when
+colour, image), Paid, Exempt, OOC requirements, and the message shown when
 someone clicks a closed track. Modals are used rather than command options
 because the requirement lists are multi-line. The panel re-renders on save.
 
@@ -1413,7 +1393,7 @@ helpers.
 
 ```
 /appconfig shifts channel:#shifts reminders:60,15,0
-/appconfig role-add target:Ping for shifts role:@Volunteers
+/appconfig role-add target:Ping for shifts role:@Staff
 /shift create title:Saturday Market starts:09:00 duration:4h location:The Stalls
 ```
 
@@ -2474,9 +2454,9 @@ books can pick one to do themselves.
   on top of an agreed personal rate.
 - **Bringing others along:** set **Bonus for bringing others along** under
   Settings → Farm jobs. With anybody named as helping, the one who did the job
-  gets it once, and so does each paid employee they brought. Volunteers can be
-  named and count toward it, but payroll never pays volunteers, so they draw
-  nothing; the same goes for a volunteer doing a job themselves.
+  gets it once, and so does each paid employee they brought. Somebody off the
+  payroll (an exempt owner) can be named and counts toward it, but draws
+  nothing; the same goes for one doing a job themselves.
 
 | Setting | Default | Meaning |
 |---------|---------|---------|
@@ -2666,7 +2646,7 @@ simply be drafted again.
 
 Someone appears in a run when **all** of these hold:
 
-- they're on the **paid** track — volunteers are unpaid by definition;
+- they're on the **paid** track — the exempt owners draw no salary;
 - their standing is **Active**, **Probation** or **Reduced Activity** — both
   leaves, Suspended and former staff are left out entirely. Reduced Activity is
   in on purpose: they are working, and pay is per attendance, so somebody doing
@@ -4101,7 +4081,7 @@ well, with no separate status message on top of the letter.
 
 **The queue narrows.** Status chips carry their own counts, and a filter bar
 underneath takes an applicant's name, a track and a date range. It is a plain
-`GET` form, so what comes back is a URL — "every volunteer application from
+`GET` form, so what comes back is a URL — "every paid application from
 August" is a link you can send a colleague rather than four boxes you have to
 describe. The chips carry the rest of the filter with them, so looking at a
 different status doesn't throw away the name you typed.
@@ -4519,8 +4499,8 @@ is shown, so they can't go out of date:
 What the website says about each position is written on the dashboard, under
 **Settings → Positions**, in the position's own card under **On the website**:
 the line on its card on the positions page, what the role is, what you'll do and
-the requirements (the last two in Markdown). Volunteering, where it's shown, is one
-card on the website, so its words are in their own box beside the positions.
+the requirements (the last two in Markdown). Every paid position has its own card on the
+website.
 
 The same words, and a **photo** for each position, are on the site editor's
 **Positions** page (`/site/positions`, linked from the editor), for anybody who

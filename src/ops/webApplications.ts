@@ -137,9 +137,7 @@ export function closedReason(config: GuildConfig, position: PublicPosition): str
     return forWeb(closedMessageFor(config, position.track)) || "This position isn't taking applications right now.";
   }
   if (position.filled) {
-    return position.track === "volunteer"
-      ? "We have all the volunteers we need for the moment, so we're not taking volunteer applications right now. Do check back with us."
-      : `The ${position.name} position has been filled, so we're not taking applications for it right now. Have a look at our other open positions.`;
+    return `The ${position.name} position has been filled, so we're not taking applications for it right now. Have a look at our other open positions.`;
   }
   return null;
 }
@@ -260,7 +258,7 @@ export async function submitWebApplication(
 
   // What the page answered for them, then what they typed.
   const save = (id: string, raw: string, value = raw) => store.saveAnswer(created.id, id, raw, value);
-  if (position.track !== "volunteer") save("position", position.name);
+  save("position", position.name);
   save("first_name", input.character.firstname);
   save("surname", input.character.lastname);
   save("ooc_discord", member.user.username);

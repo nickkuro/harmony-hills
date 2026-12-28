@@ -2,10 +2,13 @@
  * Shared domain types for the Harmony Hills Farmers Market application system.
  */
 
-/** Which of the two application tracks an applicant is going through. */
-export type Track = "volunteer" | "paid" | "exempt";
+/**
+ * Which of the two application tracks an applicant is going through: hired
+ * and paid, or appointed and unpaid. The market has no volunteers.
+ */
+export type Track = "paid" | "exempt";
 
-export const TRACKS: Track[] = ["volunteer", "paid", "exempt"];
+export const TRACKS: Track[] = ["paid", "exempt"];
 
 export function isTrack(value: string): value is Track {
   return (TRACKS as string[]).includes(value);
@@ -135,23 +138,12 @@ export const DEFAULT_POSITIONS: PositionDef[] = [
   { name: "Part Time Clerk", track: "paid", powers: [] },
 ];
 
-/**
- * The volunteer posting: what volunteers apply for, and what can be marked
- * filled like any paid position. Also the name of the starting volunteer
- * position, which is the only position allowed to share it.
- */
-export const VOLUNTEER_POSTING = "Volunteer";
-
-/**
- * Which track a position sits on: hired and paid, appointed and unpaid, or
- * volunteering.
- */
-export type PositionTrack = "paid" | "exempt" | "volunteer";
+/** Which track a position sits on: hired and paid, or appointed and unpaid. */
+export type PositionTrack = "paid" | "exempt";
 
 export const POSITION_TRACK_LABEL: Record<PositionTrack, string> = {
   paid: "Paid",
   exempt: "Exempt",
-  volunteer: "Volunteer",
 };
 
 /**
@@ -1581,15 +1573,11 @@ export interface GuildConfig {
    * so this can't lock everyone out.
    */
   strictPermissions: number;
-  /** Roles pinged when a volunteer application is submitted. */
-  volunteerPingRoleIds: string[];
   /** Roles pinged when a paid application is submitted. */
   paidPingRoleIds: string[];
   exemptPingRoleIds: string[];
 
   // --- On acceptance -------------------------------------------------------
-  /** Roles granted when a volunteer application is accepted. */
-  volunteerAcceptRoleIds: string[];
   /** Roles granted when a paid application is accepted. */
   paidAcceptRoleIds: string[];
   exemptAcceptRoleIds: string[];
@@ -1639,7 +1627,7 @@ export interface GuildConfig {
   /** A seasonal touch on the website's look, or none. */
   siteSeason: SiteSeason;
   /**
-   * Postings marked filled: paid positions, and `VOLUNTEER_POSTING`. A filled posting
+   * Paid positions marked filled. A filled posting
    * takes no applications, on the website or in Discord, while its track
    * stays open for the rest.
    */
@@ -1778,7 +1766,6 @@ export interface GuildConfig {
   donationSyncedAt: number | null;
 
   // --- Track availability --------------------------------------------------
-  volunteerOpen: number;
   paidOpen: number;
   exemptOpen: number;
   /**
@@ -1789,22 +1776,12 @@ export interface GuildConfig {
    * books and `/personnel track` are unaffected either way.
    */
   exemptHidden: number;
-  /**
-   * Leave the volunteer track off the panel entirely. On by default: the
-   * market hires paid staff, and volunteering is there for a server that
-   * wants it. Presentational, like `exemptHidden`.
-   */
-  volunteerHidden: number;
   /** Shown to applicants when a closed track's button is pressed. */
   closedMessage: string;
 
   // --- Panel copy ----------------------------------------------------------
   panelTitle: string;
   panelAccentColor: number;
-  volunteerHeading: string;
-  volunteerBody: string;
-  volunteerRequirements: string;
-  volunteerButtonLabel: string;
   paidHeading: string;
   paidBody: string;
   paidRequirements: string;
@@ -1822,7 +1799,6 @@ export interface GuildConfig {
   // --- Rules ---------------------------------------------------------------
   /** Enforce a minimum character age from the date of birth answer. */
   enforceAge: number;
-  volunteerMinAge: number;
   paidMinAge: number;
   exemptMinAge: number;
   /** Allow a user to hold more than one open application at a time. */

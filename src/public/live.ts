@@ -6,7 +6,6 @@ import { recordName } from "../characters.js";
 import { isSeniorPosition, paidPositions, positionRank } from "../positions.js";
 import {
   EMPLOYMENT_STATUS_META,
-  VOLUNTEER_POSTING,
   type ShiftRow,
   type Track,
 } from "../types.js";
@@ -28,7 +27,7 @@ export interface PublicPosition {
   open: boolean;
   /** Marked filled, which is why it's closed where it is. */
   filled: boolean;
-  /** "$11,000 a shift", or "Unpaid". */
+  /** "$11,000 a shift", or "Paid". */
   pay: string;
   /** "up to $33,000 a week", where the pay scale has a ceiling. */
   ceiling: string | null;
@@ -37,9 +36,9 @@ export interface PublicPosition {
   summary: string;
 }
 
-/** The key a position's words are kept under: its name, or "Volunteer" for the volunteer listing. */
+/** The key a position's words are kept under: its name. */
 export function profileKey(position: Pick<PublicPosition, "track" | "name">): string {
-  return position.track === "volunteer" ? VOLUNTEER_POSTING : position.name;
+  return position.name;
 }
 
 /** "Farmhand/Worker" → "farmhand-worker". */
@@ -53,8 +52,8 @@ export function positionSlug(name: string): string {
 /**
  * The positions somebody from outside can apply for.
  *
- * Every paid post, and volunteering. The exempt track — the board — is not
- * applied for; people are appointed to it.
+ * Every paid post. The exempt track (the owners) is not applied for; people
+ * are appointed to it.
  */
 export function publicPositions(guildId: string): PublicPosition[] {
   const config = store.getConfig(guildId);
@@ -85,23 +84,8 @@ export function publicPositions(guildId: string): PublicPosition[] {
     };
   });
 
-  const volunteer: PublicPosition = {
-    slug: "volunteer",
-    name: "Volunteer",
-    track: "volunteer",
-    open: trackIsOpen(config, "volunteer") && !isPositionFilled(config, VOLUNTEER_POSTING),
-    filled: isPositionFilled(config, VOLUNTEER_POSTING),
-    pay: "Unpaid",
-    ceiling: null,
-    minAge: config.enforceAge ? trackMinAge(config, "volunteer") : null,
-    summary: summaryFor(guildId, VOLUNTEER_POSTING),
-  };
-
-  // Volunteering is left off while its track is hidden from the panel, which
-  // it is by default: the market hires paid staff.
-  const all = config.volunteerHidden === 1 ? paid : [...paid, volunteer];
   // Open ones first, so the list leads with something that can be acted on.
-  return all.sort((a, b) => Number(b.open) - Number(a.open));
+  return paid.sort((a, b) => Number(b.open) - Number(a.open));
 }
 
 export function publicPosition(guildId: string, slug: string): PublicPosition | null {

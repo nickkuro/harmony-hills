@@ -3,7 +3,7 @@ import { getDatabase } from "./schema.js";
 /**
  * What the website says about each position, written on the dashboard: the
  * line on its card on the positions page, and the words on its own page.
- * Keyed by the position's name (the volunteer listing by "Volunteer"), and
+ * Keyed by the position's name, and
  * carried along when a position is renamed.
  */
 

@@ -450,9 +450,9 @@ const PositionCard: FC<{ position: PublicPosition }> = ({ position }) => (
   <article class="card pos">
     <div class="meta">
       <span class={`tag ${position.open ? "ok" : "warn"}`}>
-        {position.open ? (position.track === "volunteer" ? "Always welcome" : "Hiring") : position.filled ? "Filled" : "Closed for now"}
+        {position.open ? "Hiring" : position.filled ? "Filled" : "Closed for now"}
       </span>
-      <span class="tag">{position.track === "volunteer" ? "Volunteer" : "Paid"}</span>
+      <span class="tag">Paid</span>
     </div>
     <h3>{position.name}</h3>
     {position.summary ? <p class="muted small">{position.summary}</p> : null}
@@ -465,13 +465,9 @@ const PositionCard: FC<{ position: PublicPosition }> = ({ position }) => (
   </article>
 );
 
-const Positions: FC<{ ctx: RenderContext; block: Block; filter: string | null }> = ({ ctx, block, filter }) => {
+const Positions: FC<{ ctx: RenderContext; block: Block; filter: string | null }> = ({ ctx, block }) => {
   const limit = num(block.limit);
-  const all = publicPositions(ctx.guildId);
-  let positions = all;
-  if (block.filters === true && (filter === "paid" || filter === "volunteer")) {
-    positions = positions.filter((position) => position.track === filter);
-  }
+  const positions = publicPositions(ctx.guildId);
   const shown = limit > 0 ? positions.slice(0, limit) : positions;
   const teaser = limit > 0 && positions.length > limit;
 
@@ -488,22 +484,6 @@ const Positions: FC<{ ctx: RenderContext; block: Block; filter: string | null }>
           </a>
         ) : null}
       </div>
-      {block.filters === true && all.some((position) => position.track === "volunteer") ? (
-        <nav class="filters" aria-label="Filter positions">
-          {[
-            ["", "Everything"],
-            ["paid", "Paid"],
-            ["volunteer", "Volunteer"],
-          ].map(([value, label]) => (
-            <a
-              href={value ? `?track=${value}` : "?"}
-              aria-current={(filter ?? "") === value ? "page" : undefined}
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
-      ) : null}
       <div class="grid cards-3">
         {shown.map((position) => (
           <PositionCard position={position} />

@@ -1487,8 +1487,7 @@ export const AddToRoster: FC<{
   draft?: Draft | null;
   paid: string[];
   exempt: string[];
-  volunteer: string[];
-}> = ({ csrf, token, draft, paid, exempt, volunteer }) => {
+}> = ({ csrf, token, draft, paid, exempt }) => {
   // Fifteen boxes, and a refusal used to cost all of them.
   const kept = valuesFor(draft, "/personnel/new");
   const was = (field: string) => text(kept, field) ?? "";
@@ -1553,7 +1552,7 @@ export const AddToRoster: FC<{
           Position
           <select name="position">
             <option value="" selected={!text(kept, "position")}>
-              Volunteers: the starting volunteer position
+              Pick one…
             </option>
             {paid.map((position) => (
               <option value={position} selected={position === text(kept, "position")}>
@@ -1563,11 +1562,6 @@ export const AddToRoster: FC<{
             {exempt.map((position) => (
               <option value={position} selected={position === text(kept, "position")}>
                 {position} (exempt)
-              </option>
-            ))}
-            {volunteer.map((position) => (
-              <option value={position} selected={position === text(kept, "position")}>
-                {position} (volunteer)
               </option>
             ))}
           </select>

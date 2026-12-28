@@ -1,4 +1,4 @@
-import { VOLUNTEER_POSTING, type GuildConfig, type Track } from "./types.js";
+import type { GuildConfig, Track } from "./types.js";
 import { paidPositions } from "./positions.js";
 import { activeClosureFor } from "./db/closureStore.js";
 import { formatMoment } from "./dates.js";
@@ -9,7 +9,7 @@ import { formatMoment } from "./dates.js";
  * Everything used to be a `track === "paid" ? … : …` ternary at each call site,
  * which quietly assumed there would only ever be two tracks. Gathering them
  * here means adding a track is a line in each table rather than a hunt through
- * the codebase for branches that silently fall through to Volunteer.
+ * the codebase for branches. Two tracks: paid, and exempt.
  */
 
 export function trackLabel(track: Track): string {
@@ -18,8 +18,6 @@ export function trackLabel(track: Track): string {
       return "Paid";
     case "exempt":
       return "Exempt";
-    default:
-      return "Volunteer";
   }
 }
 
@@ -30,8 +28,6 @@ export function trackSwitchOn(config: GuildConfig, track: Track): boolean {
       return config.paidOpen === 1;
     case "exempt":
       return config.exemptOpen === 1;
-    default:
-      return config.volunteerOpen === 1;
   }
 }
 
@@ -63,8 +59,6 @@ export function trackPingRoleIds(config: GuildConfig, track: Track): string[] {
       return config.paidPingRoleIds;
     case "exempt":
       return config.exemptPingRoleIds;
-    default:
-      return config.volunteerPingRoleIds;
   }
 }
 
@@ -74,8 +68,6 @@ export function trackAcceptRoleIds(config: GuildConfig, track: Track): string[] 
       return config.paidAcceptRoleIds;
     case "exempt":
       return config.exemptAcceptRoleIds;
-    default:
-      return config.volunteerAcceptRoleIds;
   }
 }
 
@@ -85,8 +77,6 @@ export function trackMinAge(config: GuildConfig, track: Track): number {
       return config.paidMinAge;
     case "exempt":
       return config.exemptMinAge;
-    default:
-      return config.volunteerMinAge;
   }
 }
 
@@ -97,8 +87,6 @@ export function trackEngagement(track: Track): string {
       return "my employment";
     case "exempt":
       return "my appointment";
-    default:
-      return "my volunteer employment";
   }
 }
 
@@ -109,14 +97,12 @@ export function trackRoleWording(track: Track): string {
       return "our paid positions";
     case "exempt":
       return "our exempt positions";
-    default:
-      return "our volunteer roles";
   }
 }
 
-/** Tracks that choose a position during the interview. */
-export function trackPicksPosition(track: Track): boolean {
-  return track === "paid" || track === "exempt";
+/** Tracks that choose a position during the interview: both of them. */
+export function trackPicksPosition(_track: Track): boolean {
+  return true;
 }
 
 /**
@@ -147,9 +133,6 @@ export function openPaidPositions(config: GuildConfig): string[] {
  * pressing the button deserves to hear which it is.
  */
 export function filledReason(config: GuildConfig, track: Track): string | null {
-  if (track === "volunteer" && isPositionFilled(config, VOLUNTEER_POSTING)) {
-    return "We have all the volunteers we need for the moment, so we're not taking volunteer applications right now. Do check back with us.";
-  }
   if (track === "paid" && openPaidPositions(config).length === 0) {
     return "Every one of our paid positions is filled at the moment, so we're not taking applications for them right now. Do check back with us.";
   }

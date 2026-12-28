@@ -68,8 +68,8 @@ const SHOW_LABEL: Record<RosterShow, string> = {
   suspended: "Suspended",
 };
 
-/** People on the volunteer track hold no title, so the rank speaks for them. */
-const UNTITLED = "Volunteers";
+/** Somebody on the books with no position on file. */
+const UNTITLED = "No position";
 
 /**
  * The colour of the dot on somebody's face.

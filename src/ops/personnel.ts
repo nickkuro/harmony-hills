@@ -19,7 +19,6 @@ import {
   paidPositions,
   positionNames,
   positionsForTrack,
-  startingVolunteerPosition,
 } from "../positions.js";
 import {
   EMPLOYMENT_STATUS_META,
@@ -324,13 +323,7 @@ export async function changeTrack(
   record: ApplicationRow,
   input: { track: Track; position: string | null; note: string | null },
 ): Promise<OpResult<ApplicationRow>> {
-  // Onto the volunteer track with no position named: the starting volunteer
-  // position, rather than keeping a paid title they no longer hold.
-  const position =
-    input.position?.trim() ||
-    (input.track === "volunteer" && record.track !== "volunteer"
-      ? startingVolunteerPosition(store.getConfig(record.guildId))
-      : null);
+  const position = input.position?.trim() || null;
   if (position) {
     const offered = positionsForTrack(store.getConfig(record.guildId), input.track);
     if (!offered.includes(position)) {
@@ -985,10 +978,7 @@ export async function addToRoster(
   if (fullName.length > 96) return fail("That name is too long for a record.");
 
   const config = store.getConfig(guildId);
-  // A volunteer named with no position is taken on as the starting one, the
-  // same as an accepted volunteer application.
-  const position =
-    input.position.trim() || (track === "volunteer" ? startingVolunteerPosition(config) : "");
+  const position = input.position.trim();
   const offered = positionsForTrack(config, track);
 
   if (offered.length > 0 && !offered.includes(position)) {
@@ -1062,7 +1052,7 @@ export async function addToRoster(
     state: "submitted",
     status: "accepted",
     submittedAt: Date.now(),
-    currentPosition: trackPicksPosition(track) || track === "volunteer" ? position || null : null,
+    currentPosition: trackPicksPosition(track) ? position || null : null,
     employmentStatus,
     // Somebody added as Probation is on one from today, like a new hire.
     // Anything else predates the system and is left off it.

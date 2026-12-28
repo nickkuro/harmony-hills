@@ -1242,11 +1242,7 @@ export async function relayApplicantReply(
   // an unclaimed application still reaches someone.
   const ping = handler
     ? `<@${handler}>`
-    : mentionRoles(
-        application.track === "paid"
-          ? config.paidPingRoleIds
-          : config.volunteerPingRoleIds,
-      );
+    : mentionRoles(trackPingRoleIds(config, application.track));
 
   /*
    * A run of edits posts every time and pings once.
@@ -1267,12 +1263,7 @@ export async function relayApplicantReply(
         ? { parse: [] }
         : handler
         ? { users: [handler] }
-        : {
-            roles:
-              application.track === "paid"
-                ? config.paidPingRoleIds
-                : config.volunteerPingRoleIds,
-          },
+        : { roles: trackPingRoleIds(config, application.track) },
     })
     .catch(() => undefined);
 

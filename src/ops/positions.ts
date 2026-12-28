@@ -12,7 +12,6 @@ import {
   EMPLOYMENT_STATUS_META,
   POSITION_TRACK_LABEL,
   POWER_META,
-  VOLUNTEER_POSTING,
   isPower,
   type GuildConfig,
   type PositionDef,
@@ -38,25 +37,16 @@ const MAX_NAME = 40;
 function checkName(
   config: GuildConfig,
   raw: string,
-  track: PositionTrack,
   except?: string,
 ): OpResult<string> {
   const name = raw.trim().replace(/\s+/g, " ");
   if (!name) return fail("A position needs a name.");
   if (name.length > MAX_NAME) return fail(`Keep the name to ${MAX_NAME} characters.`);
-  if (name.toLowerCase() === VOLUNTEER_POSTING.toLowerCase() && track !== "volunteer") {
-    return fail(`**${VOLUNTEER_POSTING}** is the volunteer posting, so only a volunteer position can take the name.`);
-  }
   const clash = positionsOf(config).find(
     (position) => position.name.toLowerCase() === name.toLowerCase() && position.name !== except,
   );
   if (clash) return fail(`There's already a position called **${clash.name}**.`);
   return ok(name);
-}
-
-/** Whether a position is the server's only volunteer position. */
-function lastVolunteer(config: GuildConfig, name: string): boolean {
-  return positionsOf(config).every((one) => one.track !== "volunteer" || one.name === name);
 }
 
 /** Records currently holding a position, as their job or their second job. */
@@ -79,7 +69,7 @@ export async function createPosition(
   input: { name: string; track: PositionTrack },
 ): Promise<OpResult<PositionDef>> {
   const config = store.getConfig(guildId);
-  const named = checkName(config, input.name, input.track);
+  const named = checkName(config, input.name);
   if (!named.ok) return named;
 
   const position: PositionDef = { name: named.value, track: input.track, powers: [] };
@@ -127,7 +117,7 @@ export async function updatePosition(
   const existing = findPosition(config, name);
   if (!existing) return fail("That position doesn't exist any more.");
 
-  const named = checkName(config, input.name, input.track, existing.name);
+  const named = checkName(config, input.name, existing.name);
   if (!named.ok) return named;
   const newName = named.value;
   const renamed = newName !== existing.name;
@@ -139,11 +129,6 @@ export async function updatePosition(
     );
   }
 
-  if (input.track !== existing.track && existing.track === "volunteer" && lastVolunteer(config, existing.name)) {
-    return fail(
-      `**${existing.name}** is the only volunteer position, and accepted volunteers are taken on as it. Make another volunteer position first.`,
-    );
-  }
 
   const badRole = input.roleIds.find((id) => !/^\d{17,20}$/.test(id));
   if (badRole) return fail(`\`${badRole}\` isn't a Discord role ID.`);
@@ -177,7 +162,7 @@ export async function updatePosition(
     positionFeatures: moveKey(config.positionFeatures, features.length > 0 ? features : null),
     positionRoleIds: moveKey(config.positionRoleIds, roleIds.length > 0 ? roleIds : null),
     ...(renamed && pay ? { positionPay: moveKey(config.positionPay, pay) } : {}),
-    // The volunteer posting keeps its own name whatever its position is called.
+    // Only paid positions can be marked filled, so only theirs follow a rename.
     ...(renamed && existing.track === "paid"
       ? {
           filledPositions: config.filledPositions.map((one) =>
@@ -331,11 +316,6 @@ export async function deletePosition(
   }
   if (positionsOf(config).length <= 1) {
     return fail("That's the last position. Make another before taking this one away.");
-  }
-  if (existing.track === "volunteer" && lastVolunteer(config, existing.name)) {
-    return fail(
-      `**${existing.name}** is the only volunteer position, and accepted volunteers are taken on as it. Make another volunteer position first.`,
-    );
   }
 
   const without = <T,>(map: Record<string, T>): Record<string, T> => {

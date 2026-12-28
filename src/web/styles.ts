@@ -2778,7 +2778,7 @@ ${MAIL_STYLES}
  * The filter bar: the questions the chips can't answer.
  *
  * A plain GET form, so what comes back is a URL — somebody can send a
- * colleague "every volunteer application from August" rather than a sentence
+ * colleague "every paid application from August" rather than a sentence
  * telling them which four boxes to fill in. It works with scripting off for
  * the same reason everything else here does.
  *

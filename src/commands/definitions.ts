@@ -39,7 +39,6 @@ const WORKSPACE_MODE_CHOICES = WORKSPACE_MODES.map((mode) => ({
 }));
 
 const TRACK_CHOICES = [
-  { name: "Volunteer", value: "volunteer" },
   { name: "Paid", value: "paid" },
   { name: "Exempt", value: "exempt" },
   { name: "All", value: "both" },
@@ -47,9 +46,7 @@ const TRACK_CHOICES = [
 
 const ROLE_TARGET_CHOICES = [
   { name: "Staff (can manage applications)", value: "staff" },
-  { name: "Ping on volunteer application", value: "volunteer_ping" },
   { name: "Ping on paid application", value: "paid_ping" },
-  { name: "Grant on acceptance (volunteer)", value: "volunteer_accept" },
   { name: "Grant on acceptance (paid)", value: "paid_accept" },
   { name: "Ping on exempt application", value: "exempt_ping" },
   { name: "Grant on acceptance (exempt)", value: "exempt_accept" },
@@ -99,7 +96,6 @@ const LEAVE_CHOICE_OPTIONS = LEAVE_CHOICES.map((kind) => ({
 
 const TEXT_SECTION_CHOICES = [
   { name: "Panel header (title, colour, image)", value: "header" },
-  { name: "Volunteer section", value: "volunteer" },
   { name: "Paid section", value: "paid" },
   { name: "Exempt section", value: "exempt" },
   { name: "OOC requirements", value: "ooc" },
@@ -531,7 +527,7 @@ export const appConfigCommand = new SlashCommandBuilder()
           .addChoices(
             { name: "Off", value: "off" },
             { name: "Paid applicants only", value: "paid" },
-            { name: "Volunteers and paid", value: "both" },
+            { name: "Everybody, paid and exempt", value: "both" },
           ),
       )
       .addStringOption((option) =>
@@ -742,13 +738,6 @@ export const appConfigCommand = new SlashCommandBuilder()
       )
       .addIntegerOption((option) =>
         option
-          .setName("volunteer-min-age")
-          .setDescription("Minimum age for volunteer applicants")
-          .setMinValue(0)
-          .setMaxValue(100),
-      )
-      .addIntegerOption((option) =>
-        option
           .setName("paid-min-age")
           .setDescription("Minimum age for paid applicants")
           .setMinValue(0)
@@ -765,11 +754,6 @@ export const appConfigCommand = new SlashCommandBuilder()
         option
           .setName("hide-exempt")
           .setDescription("Leave the exempt track off the panel entirely"),
-      )
-      .addBooleanOption((option) =>
-        option
-          .setName("hide-volunteer")
-          .setDescription("Leave the volunteer track off the panel entirely"),
       )
       .addBooleanOption((option) =>
         option
@@ -1134,7 +1118,7 @@ export const personnelCommand = new SlashCommandBuilder()
   .addSubcommand((sub) =>
     sub
       .setName("track")
-      .setDescription("Move someone between the Volunteer, Paid and Exempt tracks")
+      .setDescription("Move someone between the Paid and Exempt tracks")
       .addUserOption((option) =>
         option.setName("user").setDescription("The member").setRequired(true),
       )
@@ -1144,7 +1128,6 @@ export const personnelCommand = new SlashCommandBuilder()
           .setDescription("Which track they should be on")
           .setRequired(true)
           .addChoices(
-            { name: "Volunteer (no payroll)", value: "volunteer" },
             { name: "Paid (salaried)", value: "paid" },
             { name: "Exempt (no payroll)", value: "exempt" },
           ),
@@ -1279,10 +1262,9 @@ export const personnelCommand = new SlashCommandBuilder()
       .addStringOption((option) =>
         option
           .setName("track")
-          .setDescription("Paid or volunteer (defaults to paid)")
+          .setDescription("Paid or exempt (defaults to paid)")
           .addChoices(
             { name: "Paid", value: "paid" },
-            { name: "Volunteer", value: "volunteer" },
             { name: "Exempt", value: "exempt" },
           ),
       ),

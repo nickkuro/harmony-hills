@@ -63,7 +63,7 @@ const Proof: FC<{ card: ProofCard; review: { csrf: string; token: string } | nul
               <>
                 {i > 0 ? ", " : ""}
                 {helper.name}
-                {helper.paid ? "" : " (volunteer)"}
+                {helper.paid ? "" : " (not on the payroll)"}
               </>
             ))}
             .{" "}

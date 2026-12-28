@@ -1,7 +1,6 @@
 import {
   DEFAULT_POSITIONS,
   POWERS,
-  VOLUNTEER_POSTING,
   isPower,
   type GuildConfig,
   type PositionDef,
@@ -55,29 +54,14 @@ export function exemptPositions(config: GuildConfig): string[] {
   return positionNames(config, "exempt");
 }
 
-/** Every posting somebody can apply for: the paid positions, and volunteering. */
+/** Every posting somebody can apply for: the paid positions. */
 export function hireablePostings(config: GuildConfig): string[] {
-  return [...paidPositions(config), VOLUNTEER_POSTING];
-}
-
-/** Volunteer positions: unpaid, and held by people on the volunteer track. */
-export function volunteerPositions(config: GuildConfig): string[] {
-  return positionNames(config, "volunteer");
-}
-
-/**
- * The position a volunteer is taken on as: the first volunteer position, or
- * the posting's own name where the server has none.
- */
-export function startingVolunteerPosition(config: GuildConfig): string {
-  return volunteerPositions(config)[0] ?? VOLUNTEER_POSTING;
+  return paidPositions(config);
 }
 
 /** Positions a track offers. */
 export function positionsForTrack(config: GuildConfig, track: Track): string[] {
-  if (track === "exempt") return exemptPositions(config);
-  if (track === "paid") return paidPositions(config);
-  return volunteerPositions(config);
+  return track === "exempt" ? exemptPositions(config) : paidPositions(config);
 }
 
 /**
@@ -154,10 +138,13 @@ export function parsePositions(raw: string | null | undefined): PositionDef[] {
       if (typeof entry !== "object" || entry === null) continue;
       const { name, track, powers } = entry as Record<string, unknown>;
       if (typeof name !== "string" || !name.trim() || seen.has(name.trim())) continue;
+      // The market has no volunteer track: a volunteer position saved before
+      // it was removed is left off the list.
+      if (track === "volunteer") continue;
       seen.add(name.trim());
       out.push({
         name: name.trim(),
-        track: track === "exempt" || track === "volunteer" ? track : "paid",
+        track: track === "exempt" ? "exempt" : "paid",
         powers: Array.isArray(powers)
           ? orderPowers(powers.filter((one): one is string => typeof one === "string"))
           : [],

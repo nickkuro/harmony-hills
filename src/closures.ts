@@ -22,12 +22,12 @@ import type { Track } from "./types.js";
  * track is closed by hand: only starting one is refused.
  */
 
-export const ALL_TRACKS: Track[] = ["volunteer", "paid", "exempt"];
+export const ALL_TRACKS: Track[] = ["paid", "exempt"];
 
 const LONGEST_MS = 60 * 24 * 60 * 60 * 1000;
 const REASON_MAX = 80;
 
-/** "Volunteer and Paid", or "all applications". */
+/** "Paid", or "all applications". */
 export function tracksLabel(tracks: Track[]): string {
   if (ALL_TRACKS.every((track) => tracks.includes(track))) return "all applications";
   const names = tracks.map((track) => trackLabel(track));

@@ -191,7 +191,6 @@ async function setTrackOpen(
   const value = open ? 1 : 0;
 
   const patch: Record<string, number> = {};
-  if (track === "volunteer" || track === "both") patch.volunteerOpen = value;
   if (track === "paid" || track === "both") patch.paidOpen = value;
   if (track === "exempt" || track === "both") patch.exemptOpen = value;
 

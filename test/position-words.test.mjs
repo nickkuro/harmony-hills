@@ -12,9 +12,6 @@ if (process.argv[2] === "old") {
   openDatabase(dbPath);
   const store = await import(`${B}/db/store.js`);
   store.getConfig(guildId);
-  // Harmony Hills hides volunteering by default. Shown here, so the volunteer
-  // card's words are covered too.
-  getDatabase().prepare("UPDATE guild_config SET volunteer_hidden = 0, volunteer_open = 1 WHERE guild_id = ?").run(guildId);
   const { ensureSite } = await import(`${B}/public/seed.js`);
   ensureSite(guildId);
   const site = await import(`${B}/db/siteStore.js`);
@@ -59,8 +56,8 @@ await get("/");
 const farm = profiles.getProfile(guildId, "Store Clerk");
 check(farm?.summary === "Hands-on work on the farm, paid by the shift." && farm.about === "Get your hands dirty on our farm and nursery.", "what somebody wrote on the page came across: the line and the intro", JSON.stringify(farm));
 check(farm?.duties === "Planting, watering and harvesting, most evenings." && farm.requirements === "A driving licence.", "and what you'll do and the requirements, split apart");
-const vol = profiles.getProfile(guildId, "Volunteer");
-check(vol && vol.summary === "" && vol.about === "" && vol.duties === "", "placeholders were left behind", JSON.stringify(vol));
+const untouched = profiles.getProfile(guildId, "Part Time Clerk");
+check(untouched && untouched.summary === "" && untouched.about === "" && untouched.duties === "", "placeholders were left behind", JSON.stringify(untouched));
 
 // ---- On the website -------------------------------------------------------------------------------
 let page = await get("/positions");
@@ -69,7 +66,7 @@ page = await get("/positions/store-clerk");
 check(page.body.includes("Get your hands dirty") && page.body.includes("What you'll do") && page.body.includes("Planting, watering") && page.body.includes("Requirements") && page.body.includes("A driving licence"), "the position's page is built from it");
 check(page.body.includes("Interested?") && page.body.includes("$11,000"), "with the pay and the way to apply, live");
 check(!page.body.includes("Edit on the dashboard") && !page.body.includes("Edit this page"), "visitors see no editing bar");
-page = await get("/positions/volunteer");
+page = await get("/positions/part-time-clerk");
 check(page.status === 200 && !page.body.includes("What you'll do") && !page.body.includes("Placeholder"), "empty sections are left off, and no placeholders show");
 page = await get("/positions/store-clerk", "sh_session=sess");
 check(page.body.includes("Edit this page") && page.body.includes("/site/positions#position-store-clerk") && !page.body.includes("/site/edit?page=positions"), "website editors get a link to its words and photo, not the page editor");
@@ -82,7 +79,7 @@ check(!page.body.includes("/positions/store-clerk") && page.body.includes('href=
 
 // ---- The site editor's Positions page, and photos ------------------------------------------------------
 page = await get("/site/positions", "sh_session=sess");
-check(page.status === 200 && page.body.includes('id="position-store-clerk"') && page.body.includes('id="position-volunteer"') && page.body.includes("Hands-on work on the farm"), "website editors have a Positions page with every position's words");
+check(page.status === 200 && page.body.includes('id="position-store-clerk"') && page.body.includes('id="position-part-time-clerk"') && page.body.includes("Hands-on work on the farm"), "website editors have a Positions page with every position's words");
 const sitePost = async (path, fields) => {
   const body = new URLSearchParams({ _csrf: "csrf" });
   for (const [k, v] of Object.entries(fields)) body.append(k, v);
@@ -110,7 +107,7 @@ void photo;
 
 // ---- Editing on the dashboard ----------------------------------------------------------------------------
 page = await get("/settings/positions", "sh_session=sess");
-check(page.body.includes('id="website-store-clerk"') && page.body.includes('id="website-volunteer"') && page.body.includes("Hands-on work on the farm") && page.body.includes("Volunteering, on the website"), "the Positions page has the words for each paid position and for volunteering");
+check(page.body.includes('id="website-store-clerk"') && page.body.includes('id="website-part-time-clerk"') && page.body.includes("Hands-on work on the farm") && !page.body.includes("Volunteering"), "the Positions page has the words for each paid position, and nothing for volunteering");
 let res = await staffPost("/settings/positions/website", { position: "Store Clerk", anchor: "website-store-clerk", summary: "Real farm work,   paid by the shift.", about: "You'll be part of the crew.", duties: "- Planting\n- Harvesting", requirements: "" });
 check(res.location === "/settings/positions#website-store-clerk" && /Saved what the website says about \*\*Store Clerk\*\*/.test(res.flash), "saved, and back to the same form", res.location + res.flash);
 const after = profiles.getProfile(guildId, "Store Clerk");
@@ -124,9 +121,9 @@ res = await staffPost("/settings/positions/website", { position: "Store Clerk", 
 check(/under 300 characters/.test(res.flash), "a card line that's too long is refused", res.flash);
 res = await staffPost("/settings/positions/website", { position: "Owner", summary: "Nope", about: "", duties: "", requirements: "" });
 check(/isn't on the website/.test(res.flash), "a position that isn't on the website is refused", res.flash);
-res = await staffPost("/settings/positions/website", { position: "Volunteer", anchor: "website-volunteer", summary: "Give a few hours when you can.", about: "", duties: "", requirements: "Be 16 or over." });
+res = await staffPost("/settings/positions/website", { position: "Volunteer", anchor: "website-volunteer", summary: "Give a few hours when you can.", about: "", duties: "", requirements: "" });
 page = await get("/positions");
-check(page.body.includes("Give a few hours when you can."), "the volunteer card's line is set the same way", res.flash);
+check(/isn't on the website/.test(res.flash) && !page.body.includes("Give a few hours") && !page.body.includes("/positions/volunteer"), "there's no volunteering on the website to write words for", res.flash);
 
 // ---- Renaming carries the words ---------------------------------------------------------------------------
 res = await staffPost("/settings/positions/edit", { position: "Store Clerk", name: "Farmhand", track: "paid", powers: "", features: "", roles: "" });

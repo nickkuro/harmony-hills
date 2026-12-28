@@ -318,13 +318,6 @@ export const SECTIONS: Section[] = [
       },
       { key: "enforceAge", label: "Enforce a minimum age", kind: "toggle" },
       {
-        key: "volunteerMinAge",
-        label: "Volunteer minimum age",
-        kind: "number",
-        min: 0,
-        max: 120,
-      },
-      {
         key: "paidMinAge",
         label: "Employee minimum age",
         kind: "number",
@@ -362,12 +355,6 @@ export const SECTIONS: Section[] = [
       { key: "renameOnAccept", label: "Set their nickname", kind: "toggle" },
       { key: "nicknameTemplate", label: "Nickname", kind: "text" },
       { key: "personnelTitleTemplate", label: "Personnel record title", kind: "text" },
-      {
-        key: "volunteerAcceptRoleIds",
-        label: "Roles granted to volunteers",
-        kind: "snowflakes",
-        picks: "role",
-      },
       {
         key: "paidAcceptRoleIds",
         label: "Roles granted to employees",
@@ -413,12 +400,6 @@ export const SECTIONS: Section[] = [
     title: "Who gets pinged",
     blurb: "Role IDs, one per line. Nobody is pinged for an empty list.",
     fields: [
-      {
-        key: "volunteerPingRoleIds",
-        label: "New volunteer application",
-        kind: "snowflakes",
-        picks: "role",
-      },
       {
         key: "paidPingRoleIds",
         label: "New employee application",
@@ -600,7 +581,7 @@ export const SECTIONS: Section[] = [
         kind: "number",
         min: 0,
         max: 100000,
-        hint: "Paid once the proof is approved, to whoever did the job and to each paid employee they brought. Volunteers count toward it but aren't paid. 0 means no bonus. Each job's own pay is set on the job.",
+        hint: "Paid once the proof is approved, to whoever did the job and to each paid employee they brought. Anybody off the payroll counts toward it but isn't paid. 0 means no bonus. Each job's own pay is set on the job.",
       },
       {
         key: "farmProofChannelId",
@@ -690,22 +671,11 @@ export const SECTIONS: Section[] = [
       { key: "panelTitle", label: "Title", kind: "text" },
       { key: "panelAccentColor", label: "Accent colour", kind: "colour" },
       { key: "panelImageUrl", label: "Image URL", kind: "text" },
-      { key: "volunteerOpen", label: "Volunteer applications open", kind: "toggle" },
-      { key: "volunteerHeading", label: "Volunteer heading", kind: "text" },
-      { key: "volunteerBody", label: "Volunteer blurb", kind: "longtext" },
-      { key: "volunteerRequirements", label: "Volunteer requirements", kind: "longtext" },
-      { key: "volunteerButtonLabel", label: "Volunteer button", kind: "text" },
       { key: "paidOpen", label: "Employee applications open", kind: "toggle" },
       { key: "paidHeading", label: "Employee heading", kind: "text" },
       { key: "paidBody", label: "Employee blurb", kind: "longtext" },
       { key: "paidRequirements", label: "Employee requirements", kind: "longtext" },
       { key: "paidButtonLabel", label: "Employee button", kind: "text" },
-      {
-        key: "volunteerHidden",
-        label: "Hide the volunteer track from the panel",
-        kind: "toggle",
-        hint: "On by default: the market hires paid staff. Hiding does not close the track — close it as well, or it still accepts applications with no button to start one.",
-      },
       { key: "exemptOpen", label: "Exempt applications open", kind: "toggle" },
       {
         key: "exemptHidden",

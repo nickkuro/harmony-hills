@@ -77,7 +77,7 @@ function standing(guildId: string, character: GtawCharacterRef): { text: string;
 
 function applicationTitle(application: ApplicationRow): string {
   const answers = store.getAnswerMap(application.id);
-  return answers.get("position") || (application.track === "volunteer" ? "Volunteer" : trackLabel(application.track));
+  return answers.get("position") || trackLabel(application.track);
 }
 
 const STAGES = ["Submitted", "Under review", "Interview", "Decision"];

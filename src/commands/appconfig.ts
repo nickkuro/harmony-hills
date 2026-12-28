@@ -325,12 +325,7 @@ async function changeRole(
     { key: keyof GuildConfig & string; label: string }
   > = {
     staff: { key: "staffRoleIds", label: "Staff roles" },
-    volunteer_ping: { key: "volunteerPingRoleIds", label: "Volunteer ping roles" },
     paid_ping: { key: "paidPingRoleIds", label: "Paid ping roles" },
-    volunteer_accept: {
-      key: "volunteerAcceptRoleIds",
-      label: "Granted when a volunteer is accepted",
-    },
     paid_accept: {
       key: "paidAcceptRoleIds",
       label: "Granted when a paid applicant is accepted",
@@ -372,9 +367,7 @@ async function changeRole(
 
   const key = entry.key as
     | "staffRoleIds"
-    | "volunteerPingRoleIds"
     | "paidPingRoleIds"
-    | "volunteerAcceptRoleIds"
     | "paidAcceptRoleIds"
     | "exemptPingRoleIds"
     | "exemptAcceptRoleIds"
@@ -437,7 +430,7 @@ async function setAcceptance(
           ? "never"
           : routing === "paid"
             ? "paid applicants only"
-            : "volunteers and paid"
+            : "everybody, paid and exempt"
       }**`,
     );
   }
@@ -940,12 +933,6 @@ async function setRules(
     changes.push(`Age enforcement → **${enforceAge ? "on" : "off"}**`);
   }
 
-  const volunteerMinAge = interaction.options.getInteger("volunteer-min-age");
-  if (volunteerMinAge !== null) {
-    patch.volunteerMinAge = volunteerMinAge;
-    changes.push(`Volunteer minimum age → **${volunteerMinAge}**`);
-  }
-
   const paidMinAge = interaction.options.getInteger("paid-min-age");
   if (paidMinAge !== null) {
     patch.paidMinAge = paidMinAge;
@@ -976,19 +963,6 @@ async function setRules(
     if (hideExempt && store.getConfig(interaction.guildId).exemptOpen === 1) {
       notes.push(
         "⚠️ Exempt is still **open**, so it accepts applications with nothing on the panel to start one. Close it with `/application close track:Exempt` if that isn't what you meant.",
-      );
-    }
-  }
-
-  const hideVolunteer = interaction.options.getBoolean("hide-volunteer");
-  if (hideVolunteer !== null) {
-    patch.volunteerHidden = hideVolunteer ? 1 : 0;
-    changes.push(
-      `Volunteer track on the panel → **${hideVolunteer ? "hidden" : "shown"}**`,
-    );
-    if (hideVolunteer && store.getConfig(interaction.guildId).volunteerOpen === 1) {
-      notes.push(
-        "⚠️ Volunteer is still **open**, so it accepts applications with nothing on the panel to start one. Close it with `/application close track:Volunteer` if that isn't what you meant.",
       );
     }
   }
@@ -1094,43 +1068,6 @@ const TEXT_SECTIONS: Record<string, { title: string; fields: TextField[] }> = {
         key: "panelImageUrl",
         style: TextInputStyle.Short,
         maxLength: 400,
-        required: false,
-      },
-    ],
-  },
-  volunteer: {
-    title: "Volunteer section",
-    fields: [
-      {
-        id: "heading",
-        label: "Heading",
-        key: "volunteerHeading",
-        style: TextInputStyle.Short,
-        maxLength: 100,
-        required: true,
-      },
-      {
-        id: "button_label",
-        label: "Button label",
-        key: "volunteerButtonLabel",
-        style: TextInputStyle.Short,
-        maxLength: 80,
-        required: true,
-      },
-      {
-        id: "body",
-        label: "Description",
-        key: "volunteerBody",
-        style: TextInputStyle.Paragraph,
-        maxLength: 1200,
-        required: false,
-      },
-      {
-        id: "requirements",
-        label: "Requirements (markdown, one per line)",
-        key: "volunteerRequirements",
-        style: TextInputStyle.Paragraph,
-        maxLength: 1800,
         required: false,
       },
     ],
@@ -1398,7 +1335,6 @@ async function setupTags(
       moderated: false,
       emoji: { id: null, name: STATUS_META[status].emoji },
     })),
-    { name: "Volunteer", moderated: false, emoji: { id: null, name: "🤝" } },
     { name: "Paid", moderated: false, emoji: { id: null, name: "💼" } },
     { name: "Exempt", moderated: false, emoji: { id: null, name: "🎖️" } },
   ];
@@ -1494,7 +1430,6 @@ async function showConfig(
         name: "Roles",
         value: [
           `Staff: ${roleList(config.staffRoleIds)}`,
-          `Volunteer ping: ${roleList(config.volunteerPingRoleIds)}`,
           `Paid ping: ${roleList(config.paidPingRoleIds)}`,
           `Exempt ping: ${roleList(config.exemptPingRoleIds)}`,
         ].join("\n"),
@@ -1502,7 +1437,6 @@ async function showConfig(
       {
         name: "On acceptance",
         value: [
-          `Volunteer roles: ${roleList(config.volunteerAcceptRoleIds)}`,
           `Paid roles: ${roleList(config.paidAcceptRoleIds)}`,
           `Per-position: ${
             Object.keys(config.positionRoleIds).length > 0
@@ -1524,9 +1458,6 @@ async function showConfig(
         name: "Availability",
         value: [
           // Closed on a schedule reads as closed, with what for and until when.
-          `Volunteer: **${trackIsOpen(config, "volunteer") ? "OPEN" : "CLOSED"}**${closureNote(config, "volunteer")}${
-            config.volunteerHidden ? " · hidden from the panel" : ""
-          }`,
           `Paid: **${trackIsOpen(config, "paid") ? "OPEN" : "CLOSED"}**${closureNote(config, "paid")}`,
           `Exempt: **${trackIsOpen(config, "exempt") ? "OPEN" : "CLOSED"}**${closureNote(config, "exempt")}${
             config.exemptHidden ? " · hidden from the panel" : ""
@@ -1537,7 +1468,7 @@ async function showConfig(
       {
         name: "Rules",
         value: [
-          `Age enforcement: **${onOff(config.enforceAge)}** (${config.volunteerMinAge}+ volunteer / ${config.paidMinAge}+ paid / ${config.exemptMinAge}+ exempt)`,
+          `Age enforcement: **${onOff(config.enforceAge)}** (${config.paidMinAge}+ paid / ${config.exemptMinAge}+ exempt)`,
           `Multiple open: **${config.allowMultipleOpen ? "allowed" : "blocked"}**`,
           `Re-apply: **${config.allowReapply ? "allowed" : "blocked"}**`,
           `Cooldown: **${config.reapplyCooldownHours}h**`,
@@ -1589,10 +1520,6 @@ async function resetPanelText(
   store.updateConfig(interaction.guildId, {
     panelTitle: fresh.panelTitle,
     panelAccentColor: fresh.panelAccentColor,
-    volunteerHeading: fresh.volunteerHeading,
-    volunteerBody: fresh.volunteerBody,
-    volunteerRequirements: fresh.volunteerRequirements,
-    volunteerButtonLabel: fresh.volunteerButtonLabel,
     paidHeading: fresh.paidHeading,
     paidBody: fresh.paidBody,
     paidRequirements: fresh.paidRequirements,

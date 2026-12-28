@@ -22,7 +22,7 @@ const person = (userId, first, track, position, status = "active") => {
 };
 person(boss, "Boss", "exempt", "Owner");
 person(ids.finn, "Finn", "paid", "Store Clerk");
-person(ids.vera, "Vera", "volunteer", "Volunteer");
+person(ids.vera, "Vera", "exempt", "Co-Owner");
 person(ids.hal, "Hal", "paid", "Store Clerk");
 person(ids.gone, "Gus", "paid", "Store Clerk", "resigned");
 person(ids.lea, "Lea", "paid", "Store Clerk", "on_leave");
@@ -99,7 +99,7 @@ r = await pay.reviewProof(dmClient, boss, guildId, posted.id, false, "That's the
 check(r.ok && proofs.getProof(posted.id).state === "rejected" && dms.some((d) => d.id === ids.hal && /wrong fence/.test(d.text)), "rejected, and they're told why");
 r = await pay.reviewProof(dmClient, boss, guildId, finnRun.id, true, "Lovely work.");
 check(r.ok && proofs.getProof(finnRun.id).state === "approved", "approved", r.reason);
-check(dms.some((d) => d.id === ids.finn && /\$900/.test(d.text)) && dms.some((d) => d.id === ids.hal && /\$100/.test(d.text)) && !dms.some((d) => d.id === ids.vera), "Finn told $900 (job and bonus), Hal his $100; the volunteer isn't paid so isn't told", JSON.stringify(dms));
+check(dms.some((d) => d.id === ids.finn && /\$900/.test(d.text)) && dms.some((d) => d.id === ids.hal && /\$100/.test(d.text)) && !dms.some((d) => d.id === ids.vera), "Finn told $900 (job and bonus), Hal his $100; Vera, an exempt owner, isn't paid so isn't told", JSON.stringify(dms));
 r = await pay.reviewProof(null, boss, guildId, finnRun.id, true, "");
 check(!r.ok && /already approved/.test(r.reason), "decided once");
 
@@ -110,7 +110,7 @@ const finn = line(ids.finn), hal = line(ids.hal);
 check(finn && finn.amount === 900 && finn.components.some((c) => c.label === "Farm jobs" && c.amount === 800 && c.count === 1) && finn.components.some((c) => c.label === "Farm job bonuses" && c.amount === 100), "Finn's payslip: the job and the bonus, on their own lines", JSON.stringify(finn));
 check(run.payable.some((l) => l.userId === ids.finn), "and he's payable though he has no shifts, as farm pay is outside the attendance floor");
 check(hal && hal.amount === 100 && hal.components.length === 1 && hal.components[0].label === "Farm job bonuses", "Hal gets his helper's bonus only (his own proof was rejected)", JSON.stringify(hal));
-check(!line(ids.vera), "the volunteer draws nothing");
+check(!line(ids.vera), "Vera, off the payroll, draws nothing");
 const finnFile = store.getPersonnelRecord(guildId, ids.finn);
 const est = earningsForMember(guildId, finnFile, Date.now() - 86_400_000, Date.now() + 1000);
 check(est.total === 900, "his own earnings page says the same", JSON.stringify(est));

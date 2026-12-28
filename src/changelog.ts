@@ -33,6 +33,17 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-28-no-volunteers",
+    at: "2026-12-28T20:00:00Z",
+    title: "Two tracks: Paid and Exempt",
+    body: [
+      "The volunteer track is gone. Applications, the panel, `/appconfig`, `/application`, `/personnel` and the website now offer **Paid** and **Exempt** only.",
+      "- Its settings (ping and acceptance roles, panel wording, minimum age, hiding it) are gone from Settings and `/appconfig`.",
+      "- The website has no volunteering card or Paid/Volunteer filter.",
+      "- Anybody somehow still on the volunteer track counts as paid.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-28-order-portals",
     at: "2026-12-28T18:00:00Z",
     title: "Order online, and every business its own portal",

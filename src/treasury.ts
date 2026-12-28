@@ -244,8 +244,7 @@ export function buildPayrollRun(
   const alreadyPaid: PayrollLine[] = [];
 
   for (const record of store.getRoster(guildId)) {
-    // Salaries are for employees; volunteers are unpaid by definition.
-    // Volunteers and the exempt owners draw no salary, so a run never sees them.
+    // Salaries are for employees: the exempt owners draw none, so a run never sees them.
     if (!trackIsPaid(record.track)) continue;
     if (!PAYABLE_STANDINGS.includes(record.employmentStatus)) continue;
 

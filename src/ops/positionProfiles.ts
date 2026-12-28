@@ -28,7 +28,7 @@ export function savePositionWords(
   raw: { summary: string; about: string; duties: string; requirements: string },
 ): OpResult<PositionProfile> {
   const position = publicPositions(guildId).find((one) => profileKey(one) === key);
-  if (!position) return fail("That position isn't on the website: only paid positions and volunteering are.");
+  if (!position) return fail("That position isn't on the website: only paid positions are.");
 
   const tidy = (text: string) => text.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const fields = {

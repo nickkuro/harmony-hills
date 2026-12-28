@@ -3,7 +3,6 @@ import { defaultConfig } from "../defaults.js";
 import { parsePositions } from "../positions.js";
 import {
   DEFAULT_POSITIONS,
-  VOLUNTEER_POSTING,
   type PositionDef,
   ALL_WEEKDAYS,
   EMPTY_OOC_INFO,
@@ -78,14 +77,12 @@ interface ConfigDbRow {
   inactivity_timeout_minutes: number;
   lock_on_decision: number;
   staff_role_ids: string;
-  volunteer_ping_role_ids: string;
   paid_ping_role_ids: string;
   exempt_ping_role_ids: string;
   feature_role_ids: string;
   position_features: string;
   strict_character_permissions: number;
   strict_permissions: number;
-  volunteer_accept_role_ids: string;
   paid_accept_role_ids: string;
   exempt_accept_role_ids: string;
   position_role_ids: string;
@@ -151,18 +148,12 @@ interface ConfigDbRow {
   donation_panel_channel_id: string | null;
   donation_panel_message_id: string | null;
   donation_synced_at: number | null;
-  volunteer_open: number;
   paid_open: number;
   exempt_open: number;
   exempt_hidden: number;
-  volunteer_hidden: number;
   closed_message: string;
   panel_title: string;
   panel_accent_color: number;
-  volunteer_heading: string;
-  volunteer_body: string;
-  volunteer_requirements: string;
-  volunteer_button_label: string;
   paid_heading: string;
   paid_body: string;
   paid_requirements: string;
@@ -175,7 +166,6 @@ interface ConfigDbRow {
   ooc_requirements: string;
   panel_image_url: string | null;
   enforce_age: number;
-  volunteer_min_age: number;
   paid_min_age: number;
   exempt_min_age: number;
   allow_multiple_open: number;
@@ -285,13 +275,7 @@ function parseSeasonList(raw: string): SeasonRange[] {
 /** The stored positions, or the starting list where none have been set. */
 function storedPositions(raw: string | null): PositionDef[] {
   const positions = parsePositions(raw);
-  if (positions.length === 0) return DEFAULT_POSITIONS;
-  // Lists saved before volunteers had a position of their own gain the
-  // starting one, which is what accepted volunteers have always been called.
-  if (!positions.some((position) => position.track === "volunteer")) {
-    return [...positions, { name: VOLUNTEER_POSTING, track: "volunteer", powers: [] }];
-  }
-  return positions;
+  return positions.length === 0 ? DEFAULT_POSITIONS : positions;
 }
 
 function parseRoleListMap(raw: string): Record<string, string[]> {
@@ -406,14 +390,12 @@ function toConfig(row: ConfigDbRow): GuildConfig {
     inactivityTimeoutMinutes: row.inactivity_timeout_minutes,
     lockOnDecision: row.lock_on_decision,
     staffRoleIds: parseIdList(row.staff_role_ids),
-    volunteerPingRoleIds: parseIdList(row.volunteer_ping_role_ids),
     paidPingRoleIds: parseIdList(row.paid_ping_role_ids),
     exemptPingRoleIds: parseIdList(row.exempt_ping_role_ids),
     featureRoleIds: parseRoleListMap(row.feature_role_ids),
     positionFeatures: parseRoleListMap(row.position_features),
     strictCharacterPermissions: row.strict_character_permissions,
     strictPermissions: row.strict_permissions,
-    volunteerAcceptRoleIds: parseIdList(row.volunteer_accept_role_ids),
     paidAcceptRoleIds: parseIdList(row.paid_accept_role_ids),
     exemptAcceptRoleIds: parseIdList(row.exempt_accept_role_ids),
     positionRoleIds: parseIdMap(row.position_role_ids),
@@ -482,18 +464,12 @@ function toConfig(row: ConfigDbRow): GuildConfig {
     donationPanelChannelId: row.donation_panel_channel_id,
     donationPanelMessageId: row.donation_panel_message_id,
     donationSyncedAt: row.donation_synced_at,
-    volunteerOpen: row.volunteer_open,
     paidOpen: row.paid_open,
     exemptOpen: row.exempt_open,
     exemptHidden: row.exempt_hidden,
-    volunteerHidden: row.volunteer_hidden,
     closedMessage: row.closed_message,
     panelTitle: row.panel_title,
     panelAccentColor: row.panel_accent_color,
-    volunteerHeading: row.volunteer_heading,
-    volunteerBody: row.volunteer_body,
-    volunteerRequirements: row.volunteer_requirements,
-    volunteerButtonLabel: row.volunteer_button_label,
     paidHeading: row.paid_heading,
     paidBody: row.paid_body,
     paidRequirements: row.paid_requirements,
@@ -506,7 +482,6 @@ function toConfig(row: ConfigDbRow): GuildConfig {
     oocRequirements: row.ooc_requirements,
     panelImageUrl: row.panel_image_url,
     enforceAge: row.enforce_age,
-    volunteerMinAge: row.volunteer_min_age,
     paidMinAge: row.paid_min_age,
     exemptMinAge: row.exempt_min_age,
     allowMultipleOpen: row.allow_multiple_open,
@@ -532,7 +507,9 @@ function toApplication(row: ApplicationDbRow): ApplicationRow {
     id: row.id,
     guildId: row.guild_id,
     userId: row.user_id,
-    track: row.track as Track,
+    // Anything that isn't exempt reads as paid, including an application made
+    // on the volunteer track before the market removed it.
+    track: row.track === "exempt" ? "exempt" : "paid",
     state: row.state as ApplicationState,
     status: row.status as Status,
     workspaceId: row.workspace_id,
@@ -594,14 +571,12 @@ const CONFIG_COLUMNS: Record<keyof Omit<GuildConfig, "guildId">, string> = {
   inactivityTimeoutMinutes: "inactivity_timeout_minutes",
   lockOnDecision: "lock_on_decision",
   staffRoleIds: "staff_role_ids",
-  volunteerPingRoleIds: "volunteer_ping_role_ids",
   paidPingRoleIds: "paid_ping_role_ids",
   exemptPingRoleIds: "exempt_ping_role_ids",
   featureRoleIds: "feature_role_ids",
   positionFeatures: "position_features",
   strictCharacterPermissions: "strict_character_permissions",
   strictPermissions: "strict_permissions",
-  volunteerAcceptRoleIds: "volunteer_accept_role_ids",
   paidAcceptRoleIds: "paid_accept_role_ids",
   exemptAcceptRoleIds: "exempt_accept_role_ids",
   positionRoleIds: "position_role_ids",
@@ -666,18 +641,12 @@ const CONFIG_COLUMNS: Record<keyof Omit<GuildConfig, "guildId">, string> = {
   donationPanelChannelId: "donation_panel_channel_id",
   donationPanelMessageId: "donation_panel_message_id",
   donationSyncedAt: "donation_synced_at",
-  volunteerOpen: "volunteer_open",
   paidOpen: "paid_open",
   exemptOpen: "exempt_open",
   exemptHidden: "exempt_hidden",
-  volunteerHidden: "volunteer_hidden",
   closedMessage: "closed_message",
   panelTitle: "panel_title",
   panelAccentColor: "panel_accent_color",
-  volunteerHeading: "volunteer_heading",
-  volunteerBody: "volunteer_body",
-  volunteerRequirements: "volunteer_requirements",
-  volunteerButtonLabel: "volunteer_button_label",
   paidHeading: "paid_heading",
   paidBody: "paid_body",
   paidRequirements: "paid_requirements",
@@ -690,7 +659,6 @@ const CONFIG_COLUMNS: Record<keyof Omit<GuildConfig, "guildId">, string> = {
   oocRequirements: "ooc_requirements",
   panelImageUrl: "panel_image_url",
   enforceAge: "enforce_age",
-  volunteerMinAge: "volunteer_min_age",
   paidMinAge: "paid_min_age",
   exemptMinAge: "exempt_min_age",
   allowMultipleOpen: "allow_multiple_open",
@@ -724,6 +692,8 @@ export function getConfig(guildId: string): GuildConfig {
   if (row) return toConfig(row);
 
   const seeded = defaultConfig(guildId);
+  // The volunteer columns are left from before the market removed that track.
+  // Nothing reads them, but they can't be empty, so a new row gets blanks.
   db.prepare(
     `INSERT INTO guild_config (
        guild_id, thread_name_template, thread_name_submitted_template,
@@ -736,8 +706,8 @@ export function getConfig(guildId: string): GuildConfig {
      ) VALUES (
        @guildId, @threadNameTemplate, @threadNameSubmittedTemplate,
        @reviewPostTemplate, @closedMessage, @panelTitle, @panelAccentColor,
-       @volunteerHeading, @volunteerBody, @volunteerRequirements,
-       @volunteerButtonLabel, @paidHeading, @paidBody, @paidRequirements,
+       '', '', '',
+       '', @paidHeading, @paidBody, @paidRequirements,
        @paidButtonLabel, @oocHeading, @oocRequirements,
        @organisationName, @organisationUrl, @signatureTitle,
        @treasuryPeriod, @positionPay, @agencyRoleIds
@@ -750,10 +720,6 @@ export function getConfig(guildId: string): GuildConfig {
     closedMessage: seeded.closedMessage,
     panelTitle: seeded.panelTitle,
     panelAccentColor: seeded.panelAccentColor,
-    volunteerHeading: seeded.volunteerHeading,
-    volunteerBody: seeded.volunteerBody,
-    volunteerRequirements: seeded.volunteerRequirements,
-    volunteerButtonLabel: seeded.volunteerButtonLabel,
     paidHeading: seeded.paidHeading,
     paidBody: seeded.paidBody,
     paidRequirements: seeded.paidRequirements,

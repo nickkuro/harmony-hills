@@ -7,9 +7,9 @@ import type { PayrollComponent } from "./types.js";
  *
  * A job pays whoever did it its own pay. Bringing others along earns a flat
  * bonus each: to the one who did it, and to everybody they brought. Payroll
- * only ever pays paid employees, so a volunteer brought along still earns the
- * one who did it their bonus but draws nothing themselves, and the same goes
- * for a volunteer who does the job.
+ * only ever pays paid employees, so somebody off the payroll (an exempt owner)
+ * brought along still earns the one who did it their bonus but draws nothing
+ * themselves, and the same goes for one who does the job.
  *
  * Counted in the period the proof was approved in, so a job done late on the
  * last day and approved the next is paid in the next run, never twice.

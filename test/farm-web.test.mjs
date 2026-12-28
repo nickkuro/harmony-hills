@@ -39,7 +39,7 @@ const person = (userId, first, track, position) => {
 };
 person(ownerId, "Valentina", "exempt", "Owner");
 person(finnId, "Finn", "paid", "Store Clerk");
-person(veraId, "Vera", "volunteer", "Volunteer");
+person(veraId, "Vera", "exempt", "Co-Owner");
 person(halId, "Hal", "paid", "Store Clerk");
 store.updateConfig(guildId, { farmHelperBonus: 150 });
 
@@ -132,11 +132,11 @@ check(page.body.includes("Proof you've sent") && page.body.includes("Approved") 
 res = await post(`/farm/proof/${veraRun.id}`, { decision: "approve" }, "hal");
 check(res.status === 403 || res.status === 302 && !/Approved/.test(res.flash), "somebody without Manage farm jobs can't review");
 
-// Payroll: the volunteer earned nothing; Finn and Hal each the bonus.
+// Payroll: Vera, an exempt owner, earned nothing; Finn and Hal each the bonus.
 const { buildPayrollRun } = await import(`${B}/treasury.js`);
 const run = buildPayrollRun(guildId, { key: "t", start: Date.now() - 86_400_000, end: Date.now() + 1000, label: "t" });
 const amount = (id) => [...run.payable, ...run.excluded].find((l) => l.userId === id)?.amount ?? 0;
-check(amount(finnId) === 150 && amount(halId) === 150 && amount(veraId) === 0, "payroll: the paid helpers get their bonus; a volunteer doing it draws nothing", JSON.stringify([amount(finnId), amount(halId), amount(veraId)]));
+check(amount(finnId) === 150 && amount(halId) === 150 && amount(veraId) === 0, "payroll: the paid helpers get their bonus; an exempt owner doing it draws nothing", JSON.stringify([amount(finnId), amount(halId), amount(veraId)]));
 
 // Settings: the bonus.
 page = await get("/settings/farm");

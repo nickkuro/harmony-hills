@@ -1,4 +1,3 @@
-import { startingVolunteerPosition } from "./positions.js";
 import {
   PermissionFlagsBits,
   type Client,
@@ -52,11 +51,7 @@ export async function applyAcceptance(
 
   // Open the employment record: their starting position and the first history
   // entry, so promotions later have something to move away from.
-  const startingPosition =
-    answers.get("position") ??
-    (application.track === "volunteer"
-      ? startingVolunteerPosition(config)
-      : trackLabel(application.track));
+  const startingPosition = answers.get("position") ?? trackLabel(application.track);
 
   if (!application.currentPosition) {
     /*
@@ -464,8 +459,6 @@ function rolesToGrant(
   if (trackPicksPosition(application.track)) {
     const position = answers.get("position");
     if (position) ids.push(...(config.positionRoleIds[position] ?? []));
-  } else if (application.track === "volunteer") {
-    ids.push(...(config.positionRoleIds[startingVolunteerPosition(config)] ?? []));
   }
 
   return [...new Set(ids)];

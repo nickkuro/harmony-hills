@@ -29,7 +29,7 @@ const tokenOf = (body, action) => body.match(new RegExp(`action="${action}"[\\s\
 
 // A posted panel, so redraws can be counted.
 const edits = [];
-store.updateConfig(guildId, { panelChannelId: "700000000000000001", panelMessageId: "700000000000000002", volunteerOpen: 1, paidOpen: 1, exemptOpen: 0 });
+store.updateConfig(guildId, { panelChannelId: "700000000000000001", panelMessageId: "700000000000000002", paidOpen: 1, exemptOpen: 1 });
 client.channels.fetch = async () => ({ type: 0, messages: { fetch: async () => ({ edit: async (p) => edits.push(p) }) } });
 const panelText = () => JSON.stringify(buildPanel(store.getConfig(guildId)).toJSON());
 const audit = (action) => db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = ?").get(action).n;
@@ -39,12 +39,12 @@ const now = Date.now();
 const config = () => store.getConfig(guildId);
 
 // ---- The rules ----------------------------------------------------------------------------
-let r = await ops.scheduleClosure(client, ownerId, guildId, { tracks: ["volunteer"], startsAt: now + 2 * H, endsAt: now + 3 * D, reason: "the holidays.", yearly: false });
+let r = await ops.scheduleClosure(client, ownerId, guildId, { tracks: ["exempt"], startsAt: now + 2 * H, endsAt: now + 3 * D, reason: "the holidays.", yearly: false });
 check(r.ok && r.value.reason === "the holidays" && r.value.state === "upcoming" && edits.length === 0, "scheduled ahead: nothing changes yet, and the reason is tidied", r.reason);
 const holiday = r.value;
-check(tracks.trackIsOpen(config(), "volunteer", now) && tracks.trackIsOpen(config(), "volunteer", now + 4 * D), "open before and after its window");
-check(!tracks.trackIsOpen(config(), "volunteer", now + 3 * H) && tracks.trackIsOpen(config(), "paid", now + 3 * H), "closed inside it, for the tracks it names only");
-check(/closed for the holidays until \*\*\d\d\/[A-Z]{3}\/\d{4} \d\d:\d\d UTC\*\*/.test(tracks.closedMessageFor(config(), "volunteer", now + 3 * H)) && tracks.closedMessageFor(config(), "paid", now) === config().closedMessage, "the closed message says why and until when; elsewhere the usual one");
+check(tracks.trackIsOpen(config(), "exempt", now) && tracks.trackIsOpen(config(), "exempt", now + 4 * D), "open before and after its window");
+check(!tracks.trackIsOpen(config(), "exempt", now + 3 * H) && tracks.trackIsOpen(config(), "paid", now + 3 * H), "closed inside it, for the tracks it names only");
+check(/closed for the holidays until \*\*\d\d\/[A-Z]{3}\/\d{4} \d\d:\d\d UTC\*\*/.test(tracks.closedMessageFor(config(), "exempt", now + 3 * H)) && tracks.closedMessageFor(config(), "paid", now) === config().closedMessage, "the closed message says why and until when; elsewhere the usual one");
 for (const [input, why] of [
   [{ tracks: [], startsAt: now + H, endsAt: now + 2 * H, reason: "x" }, /Pick which/],
   [{ tracks: ["paid"], startsAt: now + 2 * H, endsAt: now + H, reason: "x" }, /end after it starts/],
@@ -73,13 +73,13 @@ check(!tracks.trackIsOpen(config(), "paid", now + 7 * D), "a track closed by han
 store.updateConfig(guildId, { paidOpen: 1 });
 
 // Overlapping: the one ending last.
-await ops.scheduleClosure(null, ownerId, guildId, { tracks: ["paid", "volunteer"], startsAt: now + 5 * D + H, endsAt: now + 9 * D, reason: "the staff retreat", yearly: false });
+await ops.scheduleClosure(null, ownerId, guildId, { tracks: ["paid", "exempt"], startsAt: now + 5 * D + H, endsAt: now + 9 * D, reason: "the staff retreat", yearly: false });
 check(tracks.closureNote(config(), "paid", now + 5 * D + 2 * H).includes("the staff retreat"), "two at once: the one that ends last says when it opens");
 
 // Yearly, from 29 February.
 const leap = Date.UTC(2028, 1, 29, 0, 0);
 check(new Date(ops.nextYear(leap)).toISOString().startsWith("2029-02-28"), "29 February next year is the 28th");
-db.prepare("INSERT INTO application_closures (guild_id, tracks, starts_at, ends_at, reason, yearly, state, created_by, created_at) VALUES (?, ?, ?, ?, ?, 1, 'active', ?, ?)").run(guildId, '["volunteer"]', leap, leap + 2 * D, "leap day", ownerId, Date.now());
+db.prepare("INSERT INTO application_closures (guild_id, tracks, starts_at, ends_at, reason, yearly, state, created_by, created_at) VALUES (?, ?, ?, ?, ?, 1, 'active', ?, ?)").run(guildId, '["exempt"]', leap, leap + 2 * D, "leap day", ownerId, Date.now());
 const leapId = db.prepare("SELECT MAX(id) AS id FROM application_closures").get().id;
 await ops.sweepClosures(client, leap + 3 * D);
 const moved = cs.getClosure(leapId);
@@ -87,12 +87,12 @@ check(new Date(moved.startsAt).toISOString().startsWith("2029-02-28") && moved.s
 
 // ---- Running now: the panel, Discord and the website ----------------------------------------
 const editsBefore = edits.length;
-r = await ops.scheduleClosure(client, ownerId, guildId, { tracks: ["volunteer", "paid", "exempt"], startsAt: Date.now() - 1000, endsAt: Date.now() + 2 * D, reason: "the holidays", yearly: true });
+r = await ops.scheduleClosure(client, ownerId, guildId, { tracks: ["paid", "exempt"], startsAt: Date.now() - 1000, endsAt: Date.now() + 2 * D, reason: "the holidays", yearly: true });
 const running = r.value;
 check(r.ok && running.state === "active" && edits.length === editsBefore + 1 && /closed now/.test(r.notes[0]), "one that's already begun closes now, with the panel redrawn", r.notes);
 const panel = panelText();
-check(/Volunteer Applications are currently \*\*\*CLOSED\*\*\* for the holidays, until/.test(panel) || /are currently \*\*\*CLOSED\*\*\* for the holidays, until/.test(panel), "the panel says closed, what for and until when", panel.slice(0, 600));
-const eligible = checkEligibility(config(), guildId, "800000000000000099", "volunteer");
+check(/are currently \*\*\*CLOSED\*\*\* for the holidays, until/.test(panel), "the panel says closed, what for and until when", panel.slice(0, 600));
+const eligible = checkEligibility(config(), guildId, "800000000000000099", "exempt");
 check(!eligible.ok && /closed for the holidays until/.test(eligible.reason), "starting an application in Discord is refused, with why", JSON.stringify(eligible));
 const reason = closedReason(config(), { track: "paid", filled: false, name: "Store Clerk" });
 check(/closed for the holidays until/.test(reason ?? ""), "and on the website", reason);
@@ -108,7 +108,7 @@ const token = tokenOf(page.body, "/applications/closures");
 let res = await post("/applications/closures", { _action: token, tracks: ["", "paid"], from_date: "2027-03-01", from_time: "09:00", until_date: "2027-02-01", until_time: "", reason: "spring clean" });
 check(/end after it starts/.test(res.flash), "a bad date is refused", res.flash);
 page = await get("/applications/closures");
-check(page.body.includes('value="spring clean"') && page.body.includes('value="2027-03-01"') && !/value="volunteer" checked/.test(page.body) && /value="paid" checked/.test(page.body), "and the form comes back as it was");
+check(page.body.includes('value="spring clean"') && page.body.includes('value="2027-03-01"') && !/value="exempt" checked/.test(page.body) && /value="paid" checked/.test(page.body), "and the form comes back as it was");
 res = await post("/applications/closures", { _action: tokenOf(page.body, "/applications/closures"), tracks: ["", "paid"], from_date: "2027-03-01", from_time: "09:00", until_date: "2027-03-08", until_time: "09:00", reason: "spring clean", yearly: "1" });
 const spring = cs.listClosures(guildId).find((c) => c.reason === "spring clean");
 check(spring && new Date(spring.startsAt).toISOString() === "2027-03-01T09:00:00.000Z" && spring.yearly && spring.tracks.join() === "paid" && /will close/.test(res.flash), "scheduled from the dashboard, in UTC", res.flash);
@@ -116,7 +116,7 @@ res = await post("/applications/closures", { _action: tokenOf(page.body, "/appli
 check(/already been used/.test(res.flash) && cs.listClosures(guildId).filter((c) => c.reason === "spring clean").length === 1, "a refresh can't schedule it twice");
 page = await get("/applications/closures");
 res = await post(`/applications/closures/${running.id}/cancel`, { _action: tokenOf(page.body, `/applications/closures/${running.id}/cancel`) });
-check(cs.getClosure(running.id).cancelledAt && tracks.trackIsOpen(config(), "volunteer") && /back to their own/.test(res.flash) && edits.length >= 4, "cancelling a running closure reopens now, panel redrawn", res.flash);
+check(cs.getClosure(running.id).cancelledAt && tracks.trackIsOpen(config(), "exempt") && /back to their own/.test(res.flash) && edits.length >= 4, "cancelling a running closure reopens now, panel redrawn", res.flash);
 
 // Somebody who can see applications but not open or close hiring.
 const cfg = config();
@@ -148,7 +148,7 @@ const discord = async (sub, opts, userId = ownerId) => {
 const stamp = Math.floor((Date.now() + 10 * D) / 1000);
 let said = await discord("schedule", { track: "both", from: `<t:${stamp}:F>`, until: "8d", reason: "the long weekend", yearly: false });
 const weekend = cs.listClosures(guildId).find((c) => c.reason === "the long weekend");
-check(weekend && weekend.endsAt - weekend.startsAt === 8 * D && weekend.tracks.length === 3 && /Closure #\d+/.test(said) && /<t:\d+:F>/.test(said), "/application closure schedule, from a <t:> and 8d", said);
+check(weekend && weekend.endsAt - weekend.startsAt === 8 * D && weekend.tracks.length === 2 && /Closure #\d+/.test(said) && /<t:\d+:F>/.test(said), "/application closure schedule, from a <t:> and 8d", said);
 said = await discord("list", {});
 check(said.includes(`#${weekend.id}`) && said.includes("the long weekend") && said.includes("spring clean"), "/application closure list", said);
 said = await discord("schedule", { track: "paid", from: "banana", until: "1d", reason: "x" });
@@ -160,7 +160,7 @@ check(cs.getClosure(weekend.id).cancelledAt && /cancelled/.test(said), "/applica
 
 // ---- Pictures -----------------------------------------------------------------------------------
 {
-  await ops.scheduleClosure(null, ownerId, guildId, { tracks: ["volunteer", "paid", "exempt"], startsAt: Date.now() - 1000, endsAt: Date.UTC(2027, 0, 2), reason: "the holidays", yearly: true });
+  await ops.scheduleClosure(null, ownerId, guildId, { tracks: ["paid", "exempt"], startsAt: Date.now() - 1000, endsAt: Date.UTC(2027, 0, 2), reason: "the holidays", yearly: true });
   member.id = ownerId; member.user.id = ownerId; member.permissions.has = () => true;
   const { chromium } = await needBrowser(fails);
   const browser = await chromium.launch();

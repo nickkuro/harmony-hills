@@ -132,7 +132,7 @@ const POSITIONS: Seed[] = [
     heading: "Work at the market",
     body: `${PLACEHOLDER}a short introduction to working at Harmony Hills. Pay below is read live from the pay scale, so it's never out of date.`,
   },
-  { type: "positions", limit: 0, filters: true },
+  { type: "positions", limit: 0 },
 ];
 
 const WHATS_ON: Seed[] = [
@@ -166,7 +166,7 @@ function positionSeed(position: PublicPosition): Seed[] {
   return [
     {
       type: "intro",
-      eyebrow: position.track === "volunteer" ? "Volunteering" : "Join the team",
+      eyebrow: "Join the team",
       heading: position.name,
       body: `${PLACEHOLDER}a sentence on what this role is.`,
     },

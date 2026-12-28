@@ -440,7 +440,7 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
  */
 function positionBlocks(position: PublicPosition, profile: profiles.PositionProfile | null): Block[] {
   const about = profile?.about || profile?.summary || "";
-  const eyebrow = position.track === "volunteer" ? "Volunteering" : "Paid position";
+  const eyebrow = "Paid position";
   return readBlocks([
     // With a photo, the words sit beside it; without, they open the page.
     profile?.photoId

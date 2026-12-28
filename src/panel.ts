@@ -13,7 +13,7 @@ import {
   type MessageCreateOptions,
   type MessageEditOptions,
 } from "discord.js";
-import { VOLUNTEER_POSTING, type GuildConfig, type Track } from "./types.js";
+import type { GuildConfig, Track } from "./types.js";
 import { paidPositions } from "./positions.js";
 
 /** Custom id prefix for the two panel buttons. */
@@ -37,39 +37,6 @@ export function buildPanel(config: GuildConfig): ContainerBuilder {
   container.addTextDisplayComponents(
     new TextDisplayBuilder().setContent(`# ${config.panelTitle}`),
   );
-
-  // --- Volunteer -----------------------------------------------------------
-  // Hidden by default: the market hires paid staff. A server that takes
-  // volunteers shows it again with `/appconfig rules hide-volunteer:False`,
-  // and the separator goes with it so the panel doesn't open on a rule.
-  if (config.volunteerHidden !== 1) {
-    const volunteersFull = isPositionFilled(config, VOLUNTEER_POSTING);
-    container.addSectionComponents(
-      trackSection({
-        heading: config.volunteerHeading,
-        statusLine: statusLine(config.volunteerHeading, trackIsOpen(config, "volunteer"), volunteersFull, closureNote(config, "volunteer")),
-        buttonLabel: config.volunteerButtonLabel,
-        track: "volunteer",
-        open: trackIsOpen(config, "volunteer") && !volunteersFull,
-      }),
-    );
-
-    const volunteerBody = joinSections(
-      config.volunteerBody,
-      config.volunteerRequirements,
-    );
-    if (volunteerBody) {
-      container.addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(volunteerBody),
-      );
-    }
-
-    container.addSeparatorComponents(
-      new SeparatorBuilder()
-        .setDivider(true)
-        .setSpacing(SeparatorSpacingSize.Large),
-    );
-  }
 
   // --- Paid ----------------------------------------------------------------
   // Filled positions are named, so nobody presses the button for one of them;
@@ -173,7 +140,7 @@ function trackSection(input: {
     );
 }
 
-/** "Volunteer Applications are currently ***CLOSED*** for the holidays, until …". */
+/** "Employment Applications are currently ***CLOSED*** for the holidays, until …". */
 function statusLine(subject: string, open: boolean, filled = false, closure = ""): string {
   return `${subject} are currently ***${!open ? "CLOSED" : filled ? "FILLED" : "OPENED"}***${!open ? closure : ""}.`;
 }

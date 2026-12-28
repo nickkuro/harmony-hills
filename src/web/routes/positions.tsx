@@ -3,7 +3,7 @@ import { Tag } from "../layout.js";
 import type { Choice } from "../guildChoices.js";
 import { FEATURES, FEATURE_META, expandGrants, permissionMeta, permissionsOf } from "../../permissions.js";
 import { isSeniorPosition } from "../../positions.js";
-import { POSITION_TRACK_LABEL, POWERS, POWER_META, VOLUNTEER_POSTING, type GuildConfig, type PositionDef } from "../../types.js";
+import { POSITION_TRACK_LABEL, POWERS, POWER_META, type GuildConfig, type PositionDef } from "../../types.js";
 import type { PositionProfile } from "../../db/positionProfileStore.js";
 import { positionSlug } from "../../public/live.js";
 import { PROFILE_LIMITS } from "../../ops/positionProfiles.js";
@@ -15,7 +15,7 @@ import { PROFILE_LIMITS } from "../../ops/positionProfiles.js";
  */
 const WebsiteWords: FC<{
   name: string;
-  /** "Farmhand/Worker", or "Volunteer" for the volunteer listing. */
+  /** The position's name, which its words are kept under. */
   keyName: string;
   slug: string;
   profile: PositionProfile | undefined;
@@ -197,10 +197,6 @@ const PositionCard: FC<{
               <input type="radio" name="track" value="exempt" checked={position.track === "exempt" ? true : undefined} />{" "}
               Exempt — appointed, and unpaid
             </label>
-            <label class="inline">
-              <input type="radio" name="track" value="volunteer" checked={position.track === "volunteer" ? true : undefined} />{" "}
-              Volunteer — volunteers hold it, unpaid
-            </label>
             {occupied ? <p class="muted small">Can't change while somebody holds it.</p> : null}
           </fieldset>
 
@@ -291,8 +287,6 @@ const PositionCard: FC<{
                   : ""}
                 .
               </>
-            ) : position.track === "volunteer" ? (
-              "Volunteer positions aren't paid. Accepted volunteers are taken on as the first volunteer position in the order."
             ) : (
               "Exempt positions aren't paid."
             )}
@@ -380,22 +374,6 @@ export const PositionsPage: FC<{
     <div class="col">
 
     <section class="manage">
-      <h2>Volunteering, on the website</h2>
-      <p class="muted small">
-        The website lists volunteering as one card, whatever volunteer positions there are. Paid positions have their words in
-        their own card on the left, under <strong>On the website</strong>.
-      </p>
-      <WebsiteWords
-        name="volunteering"
-        keyName={VOLUNTEER_POSTING}
-        slug="volunteer"
-        profile={profiles.get(VOLUNTEER_POSTING)}
-        publicUrl={publicUrl}
-        csrf={csrf}
-      />
-    </section>
-
-    <section class="manage">
       <h2>Server admins</h2>
       <form method="post" action="/settings/positions/strict" class="stacked">
         <input type="hidden" name="_csrf" value={csrf} />
@@ -431,9 +409,6 @@ export const PositionsPage: FC<{
           </label>
           <label class="inline">
             <input type="radio" name="track" value="exempt" /> Exempt — appointed, and unpaid
-          </label>
-          <label class="inline">
-            <input type="radio" name="track" value="volunteer" /> Volunteer — volunteers hold it, unpaid
           </label>
         </fieldset>
         <p class="muted small">

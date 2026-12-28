@@ -62,16 +62,6 @@ export const DEFAULT_PANEL = {
   // The barn orange of the logo.
   accentColor: 0xc84e06,
 
-  volunteerHeading: "Volunteer Applications",
-  volunteerBody:
-    "Lend a hand on market days. The process is easy and takes three minutes or less to fill out.",
-  volunteerRequirements: [
-    "**Volunteer Requirements**",
-    "- You must consent to a background check.",
-    "- You must be sixteen (16) or older to apply. Parental consent is required for minors.",
-  ].join("\n"),
-  volunteerButtonLabel: "Volunteer Position",
-
   paidHeading: "Join the Team",
   paidBody:
     "Local, organic and fresh, every day guaranteed. We're open every weekend in Harmony, on Bay Tree Canyon Road, and we're looking for friendly faces to help run the market.",
@@ -180,11 +170,9 @@ export function defaultConfig(guildId: string): GuildConfig {
     positionFeatures: {},
     strictPermissions: 0,
     strictCharacterPermissions: 0,
-    volunteerPingRoleIds: [],
     paidPingRoleIds: [],
     exemptPingRoleIds: [],
 
-    volunteerAcceptRoleIds: [],
     paidAcceptRoleIds: [],
     exemptAcceptRoleIds: [],
     positionRoleIds: {},
@@ -256,19 +244,13 @@ export function defaultConfig(guildId: string): GuildConfig {
     donationPanelMessageId: null,
     donationSyncedAt: null,
 
-    volunteerOpen: 0,
     paidOpen: 1,
     exemptOpen: 0,
     exemptHidden: 0,
-    volunteerHidden: 1,
     closedMessage: DEFAULT_CLOSED_MESSAGE,
 
     panelTitle: DEFAULT_PANEL.title,
     panelAccentColor: DEFAULT_PANEL.accentColor,
-    volunteerHeading: DEFAULT_PANEL.volunteerHeading,
-    volunteerBody: DEFAULT_PANEL.volunteerBody,
-    volunteerRequirements: DEFAULT_PANEL.volunteerRequirements,
-    volunteerButtonLabel: DEFAULT_PANEL.volunteerButtonLabel,
     paidHeading: DEFAULT_PANEL.paidHeading,
     paidBody: DEFAULT_PANEL.paidBody,
     paidRequirements: DEFAULT_PANEL.paidRequirements,
@@ -282,7 +264,6 @@ export function defaultConfig(guildId: string): GuildConfig {
     panelImageUrl: null,
 
     enforceAge: 1,
-    volunteerMinAge: 16,
     paidMinAge: 18,
     exemptMinAge: 18,
     allowMultipleOpen: 0,

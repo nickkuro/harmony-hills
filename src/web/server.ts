@@ -1,4 +1,4 @@
-import { exemptPositions, hireablePostings, paidPositions, volunteerPositions, positionNames, positionRank, positionsOf } from "../positions.js";
+import { exemptPositions, hireablePostings, paidPositions, positionNames, positionRank, positionsOf } from "../positions.js";
 import * as positionOps from "../ops/positions.js";
 import * as positionProfiles from "../db/positionProfileStore.js";
 import { savePositionWords } from "../ops/positionProfiles.js";
@@ -4593,7 +4593,6 @@ export function createWebServer(
         draft: drafts.take(viewer.session.id, "/personnel/new"),
         paid: paidPositions(store.getConfig(web.guildId)),
         exempt: exemptPositions(store.getConfig(web.guildId)),
-        volunteer: volunteerPositions(store.getConfig(web.guildId)),
       }),
     );
   });
@@ -6774,9 +6773,9 @@ export function createWebServer(
       return c.redirect(`/settings/positions${/^[a-z0-9-]{1,80}$/.test(anchor) ? `#${anchor}` : ""}`);
     });
 
-  const trackFrom = (body: Record<string, unknown>): "paid" | "exempt" | "volunteer" => {
+  const trackFrom = (body: Record<string, unknown>): "paid" | "exempt" => {
     const track = field(body as never, "track");
-    return track === "exempt" || track === "volunteer" ? track : "paid";
+    return track === "exempt" ? "exempt" : "paid";
   };
 
   // Who can do what used to be its own settings page. It is all positions now.
