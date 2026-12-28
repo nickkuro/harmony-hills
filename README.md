@@ -3127,8 +3127,23 @@ partner has placed, can cancel one until you've started on it, and can press
 (anything no longer on the catalogue is left out, and said so). Anybody else who
 opens `/portal` is told what it's for and pointed at the shop.
 
-**In Discord:** set **Settings → Channels → Wholesale orders** and every order is
-posted there, and the post is kept up to date as it moves along. Nothing pings.
+**Asking for something we don't carry.** Below the order form, **Can't find it?
+Ask us** lets a partner ask for anything that isn't on the catalogue (what it is,
+how much, when it's needed, anything else), up to ten waiting at a time. They
+follow each request on the portal with your answer, and can withdraw one until
+it's settled. On the dashboard, **Orders → Wholesale orders → Requests** lists
+them (unanswered ones count on the menu's badge). Each can be:
+
+- **answered:** set **Looking into it**, **Answered** or **Can't get it**, with
+  a reply they read on the portal; or
+- **made into an order:** give it a name, how many, what it's sold per and the
+  price each, and it goes on their portal as an **accepted** order at that total,
+  linked from the request, to pay through **Generate a payment link** like any
+  other.
+
+**In Discord:** set **Settings → Channels → Wholesale orders** and every order and
+request is posted there, and the post is kept up to date as it moves along.
+Nothing pings.
 
 ## The shop
 

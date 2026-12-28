@@ -46,6 +46,7 @@ export const RELEASES: Release[] = [
       "- Each business gets its own portal: its logo, a welcome line and an accent colour, set under **Their portal** on the business.",
       "- Their own prices for any item, under **Their prices**.",
       "- Their usual delivery details are filled in on every order, and **Order this again** refills any past order.",
+      "- **Can't find it? Ask us**: a business can ask for something we don't carry. Answer it under **Orders → Wholesale orders → Requests**, or make it an order at your price.",
     ].join("\n"),
   },
   {

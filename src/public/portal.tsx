@@ -5,6 +5,9 @@ import { formatMoney } from "../treasury.js";
 import * as partners from "../db/partnerStore.js";
 import { ORDER_STATUS_META, estimateOf, type Partner } from "../db/partnerStore.js";
 import { againFrom, cancelOrder, placeOrder } from "../ops/partners.js";
+import * as inquiries from "../db/inquiryStore.js";
+import { INQUIRY_STATUS_META } from "../db/inquiryStore.js";
+import { ask, withdraw } from "../ops/inquiries.js";
 import { assetSrc, getSiteAsset } from "../db/siteStore.js";
 import { checkPublicCsrf, characterName, type Visitor } from "./session.js";
 import { needCharacter } from "./account.js";
@@ -32,6 +35,16 @@ interface Typed {
   remember: boolean;
 }
 
+/** What somebody typed asking for something we don't carry. */
+interface AskTyped {
+  item: string;
+  quantity: string;
+  neededBy: string;
+  notes: string;
+}
+
+const NO_ASK: AskTyped = { item: "", quantity: "", neededBy: "", notes: "" };
+
 /** A fresh form for a business: their usual details filled in. */
 const freshFor = (partner: Partner | null): Typed => ({
   quantities: new Map(),
@@ -51,6 +64,7 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
     typed: Typed | null,
     error: string | null,
     notice: string | null = null,
+    asking: { typed: AskTyped; error: string | null } | null = null,
   ) => {
     const name = characterName(visitor.character);
     const member = partners.membershipOf(guildId, visitor.character.id);
@@ -127,6 +141,85 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
           </div>
         ) : null}
         <OrderForm partner={partner} items={items} own={own} typed={typed ?? freshFor(partner)} csrf={visitor.session.csrfToken} />
+        <section class="portal-ask" id="ask">
+          <h2 class="portal-h2">Can't find it? Ask us</h2>
+          <p class="muted">
+            Something we don't carry online, a bigger amount than usual, or a regular standing order: tell us, and we'll see
+            what we can do and answer here. Where we can get it, we'll make it an order for you to pay.
+          </p>
+          {asking?.error ? (
+            <div class="callout" role="alert">
+              <p>{asking.error}</p>
+            </div>
+          ) : null}
+          {partner.active ? (
+            <AskForm typed={asking?.typed ?? NO_ASK} csrf={visitor.session.csrfToken} />
+          ) : (
+            <div class="callout">
+              <p>Requests for {partner.name} are paused with its orders. Get in touch with us if you need something.</p>
+            </div>
+          )}
+          {(() => {
+            const asked = inquiries.listInquiries(guildId, { partnerId: partner.id }, 30);
+            return asked.length === 0 ? null : (
+              <div class="portal-requests">
+                <h3>Your requests</h3>
+                {asked.map((inquiry) => {
+                  const meta = INQUIRY_STATUS_META[inquiry.status];
+                  return (
+                    <div class="card app-card request-card" id={`request-${inquiry.id}`}>
+                      <div class="app-head">
+                        <div>
+                          <h3>Request #{inquiry.id}</h3>
+                          <span class="muted small">
+                            <At ms={inquiry.createdAt} /> · by {inquiry.characterName}
+                          </span>
+                        </div>
+                        <span class={`tag ${inquiry.status === "ordered" ? "ok" : meta.open ? "warn" : ""}`}>
+                          {meta.emoji} {meta.label}
+                        </span>
+                      </div>
+                      <p class="request-item">{inquiry.item}</p>
+                      <dl class="answers">
+                        {inquiry.quantity ? (
+                          <>
+                            <dt>How much</dt>
+                            <dd>{inquiry.quantity}</dd>
+                          </>
+                        ) : null}
+                        {inquiry.neededBy ? (
+                          <>
+                            <dt>Needed by</dt>
+                            <dd>{inquiry.neededBy}</dd>
+                          </>
+                        ) : null}
+                        <dt>From us</dt>
+                        <dd>{inquiry.staffReply ?? meta.partnerNote}</dd>
+                        {inquiry.orderId !== null ? (
+                          <>
+                            <dt>Order</dt>
+                            <dd>
+                              <a href={`#order-${inquiry.orderId}`}>Order #{inquiry.orderId}</a>, below
+                            </dd>
+                          </>
+                        ) : null}
+                      </dl>
+                      {meta.open ? (
+                        <form method="post" action={`/portal/requests/${inquiry.id}/withdraw`} class="actions">
+                          <input type="hidden" name="_csrf" value={visitor.session.csrfToken} />
+                          <button class="btn ghost small" type="submit">
+                            Withdraw this request
+                          </button>
+                        </form>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </section>
+
         <h2 class="portal-h2">Orders</h2>
         {orders.length === 0 ? (
           <div class="card empty">Nothing ordered yet.</div>
@@ -272,6 +365,42 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
     return c.redirect(`/portal#order-${result.value.id}`);
   });
 
+  app.post("/portal/requests", async (c) => {
+    const visitor = needCharacter(c, deps, "/portal");
+    if (visitor instanceof Response) return visitor;
+    const body = await c.req.parseBody();
+    const refused = checkPublicCsrf(c, web, visitor, field(body, "_csrf"));
+    if (refused) {
+      setFlash(c, web, { tone: "bad", lines: [refused] });
+      return c.redirect("/portal#ask");
+    }
+    const typed: AskTyped = {
+      item: field(body, "item"),
+      quantity: field(body, "quantity"),
+      neededBy: field(body, "needed_by"),
+      notes: typeof body.notes === "string" ? body.notes : "",
+    };
+    const result = await ask(client, guildId, { id: visitor.character.id, name: characterName(visitor.character) }, typed);
+    if (!result.ok) {
+      c.status(400);
+      return page(c, visitor, null, null, null, { typed, error: result.reason });
+    }
+    setFlash(c, web, { tone: "ok", lines: result.notes });
+    return c.redirect(`/portal#request-${result.value.id}`);
+  });
+
+  app.post("/portal/requests/:id/withdraw", async (c) => {
+    const visitor = needCharacter(c, deps, "/portal");
+    if (visitor instanceof Response) return visitor;
+    const body = await c.req.parseBody();
+    const refused = checkPublicCsrf(c, web, visitor, field(body, "_csrf"));
+    const result = refused
+      ? ({ ok: false, reason: refused } as const)
+      : await withdraw(client, guildId, visitor.character.id, Number(c.req.param("id")));
+    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+    return c.redirect("/portal#ask");
+  });
+
   app.post("/portal/orders/:id/cancel", async (c) => {
     const visitor = needCharacter(c, deps, "/portal");
     if (visitor instanceof Response) return visitor;
@@ -400,3 +529,38 @@ const OrderForm = ({
     </form>
   );
 };
+
+/** Asking for something the catalogue doesn't carry. */
+const AskForm = ({ typed, csrf }: { typed: AskTyped; csrf: string }) => (
+  <form method="post" action="/portal/requests" class="form-layout single">
+    <input type="hidden" name="_csrf" value={csrf} />
+    <fieldset>
+      <legend>What you're after</legend>
+      <div class="row2">
+        <div class="field wide">
+          <label for="ask-item">What it is</label>
+          <input id="ask-item" type="text" name="item" maxlength={200} value={typed.item} required placeholder="Heirloom pumpkins, cut flowers for a wedding…" />
+        </div>
+        <div class="field">
+          <label for="ask-qty">How much</label>
+          <input id="ask-qty" type="text" name="quantity" maxlength={80} value={typed.quantity} placeholder="20 crates, or 5 a week" />
+        </div>
+        <div class="field">
+          <label for="ask-needed">Needed by</label>
+          <input id="ask-needed" type="text" name="needed_by" maxlength={60} value={typed.neededBy} placeholder="20/NOV/2026, or 'no rush'" />
+        </div>
+        <div class="field wide">
+          <label for="ask-notes">Anything else we should know</label>
+          <textarea id="ask-notes" name="notes" rows={3} maxlength={1000}>
+            {typed.notes}
+          </textarea>
+        </div>
+      </div>
+    </fieldset>
+    <div class="actions">
+      <button class="btn ghost" type="submit">
+        Send request
+      </button>
+    </div>
+  </form>
+);

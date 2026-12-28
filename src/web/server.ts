@@ -7,6 +7,9 @@ import * as partnerOps from "../ops/partners.js";
 import * as partnerStore from "../db/partnerStore.js";
 import { CataloguePage, OrderDetail, OrdersPage, PartnersPage } from "./routes/orders.js";
 import { ShopCataloguePage, ShopOrderDetail, ShopOrdersPage } from "./routes/shop.js";
+import { RequestDetail, RequestsPage } from "./routes/inquiries.js";
+import * as inquiryStore from "../db/inquiryStore.js";
+import * as inquiryOps from "../ops/inquiries.js";
 import * as shopStore from "../db/shopStore.js";
 import * as shopOps from "../ops/shop.js";
 import * as changelogStore from "../db/changelogStore.js";
@@ -587,7 +590,8 @@ export function createWebServer(
       leaves: viewer.can("personnel")
         ? store.getPendingLeaveRequests(web.guildId).length
         : 0,
-      orders: viewer.can("orders") ? partnerStore.countOpenOrders(web.guildId) : 0,
+      // Open orders, and requests nobody has answered yet.
+      orders: viewer.can("orders") ? partnerStore.countOpenOrders(web.guildId) + inquiryStore.countNewInquiries(web.guildId) : 0,
       shop: viewer.can("orders") ? shopStore.countNewShopOrders(web.guildId) : 0,
       registrations: viewer.can("events") ? registrationStore.countWaitingApproval(web.guildId) : 0,
       reimbursements:
@@ -8478,6 +8482,66 @@ export function createWebServer(
       ),
     );
   });
+
+  app.get("/orders/requests", gate("orders"), (c) =>
+    shell(
+      c,
+      "Requests",
+      RequestsPage({
+        open: inquiryStore.listInquiries(web.guildId, { open: true }),
+        closed: inquiryStore.listInquiries(web.guildId, { open: false }, 50),
+        partners: partnerMap(),
+        fresh: inquiryStore.countNewInquiries(web.guildId),
+      }),
+    ),
+  );
+
+  app.get("/orders/requests/:id{[0-9]+}", gate("orders"), async (c) => {
+    const inquiry = inquiryStore.getInquiry(Number(c.req.param("id")));
+    if (!inquiry || inquiry.guildId !== web.guildId) {
+      c.status(404);
+      return shell(c, "Not found", NotFound({}));
+    }
+    const viewer = c.get("viewer");
+    const names = inquiry.handledBy ? await memberNames([inquiry.handledBy]) : new Map<string, string>();
+    return shell(
+      c,
+      `Request #${inquiry.id}`,
+      RequestDetail({
+        inquiry,
+        partner: partnerStore.getPartner(inquiry.partnerId),
+        handledBy: inquiry.handledBy ? (names.get(inquiry.handledBy) ?? null) : null,
+        canHandle: viewer.can("orders.handle"),
+        csrf: viewer.session.csrfToken,
+      }),
+    );
+  });
+
+  ordersPost(
+    "/orders/requests/:id{[0-9]+}",
+    (c) => `/orders/requests/${c.req.param("id")}`,
+    (c, viewer, body) => {
+      const status = field(body, "status");
+      if (!inquiryStore.isInquiryStatus(status)) return { ok: false, reason: "Unknown status." };
+      return inquiryOps.answer(client, viewer.member.id, web.guildId, Number(c.req.param("id")), {
+        status,
+        reply: typeof body.reply === "string" ? body.reply : "",
+      });
+    },
+  );
+
+  ordersPost(
+    "/orders/requests/:id{[0-9]+}/order",
+    (c) => `/orders/requests/${c.req.param("id")}`,
+    (c, viewer, body) =>
+      inquiryOps.makeOrder(client, viewer.member.id, web.guildId, Number(c.req.param("id")), {
+        name: field(body, "name"),
+        unit: field(body, "unit"),
+        quantity: field(body, "quantity"),
+        priceEach: field(body, "price_each"),
+        note: typeof body.note === "string" ? body.note : "",
+      }),
+  );
 
   app.get("/orders/catalogue", gate("orders"), (c) =>
     shell(

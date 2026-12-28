@@ -20,10 +20,13 @@ import {
  * place them, and the catalogue they order from.
  */
 
-const Tabs: FC<{ on: "orders" | "partners" | "catalogue" }> = ({ on }) => (
+export const Tabs: FC<{ on: "orders" | "requests" | "partners" | "catalogue"; requests?: number }> = ({ on, requests = 0 }) => (
   <nav class="tabs" aria-label="Wholesale orders">
     <a href="/orders" aria-current={on === "orders" ? "page" : undefined}>
       Orders
+    </a>
+    <a href="/orders/requests" aria-current={on === "requests" ? "page" : undefined}>
+      Requests{requests > 0 ? ` (${requests})` : ""}
     </a>
     <a href="/orders/partners" aria-current={on === "partners" ? "page" : undefined}>
       Partners

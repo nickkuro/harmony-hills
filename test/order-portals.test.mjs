@@ -114,6 +114,46 @@ check(page.body.includes("left out: Eggs") && !page.body.includes(`name="qty_${e
 page = await pubGet(`/portal?again=${order.id}`, "bo");
 check(page.body.includes("isn't set up for it yet") && page.body.includes('href="/shop"'), "somebody who isn't a business is pointed at the shop instead");
 
+// ---- Asking for something we don't carry ---------------------------------------------------------------
+const inquiries = await import(`${B}/db/inquiryStore.js`);
+page = await pubGet("/portal", "ann");
+check(page.body.includes("Can't find it? Ask us") && page.body.includes('action="/portal/requests"'), "the portal has a place to ask for something we don't carry");
+res = await pubPost("/portal/requests", "ann", { item: "", quantity: "", needed_by: "", notes: "" });
+check(res.status === 400 && res.body.includes("Say what you're after"), "a request needs to say what it's for", res.status);
+res = await pubPost("/portal/requests", "ann", { item: "Heirloom pumpkins", quantity: "30 for the window display", needed_by: "Halloween", notes: "Orange and white" });
+const asked = inquiries.listInquiries(guildId, { partnerId: ross.id })[0];
+check(asked?.item === "Heirloom pumpkins" && asked.status === "new" && asked.quantity === "30 for the window display" && res.location === `/portal#request-${asked.id}`, "the request is in, as new", JSON.stringify(asked) + res.flash);
+page = await pubGet("/portal", "ann");
+check(page.body.includes(`Request #${asked.id}`) && page.body.includes("Heirloom pumpkins") && page.body.includes("we'll look into it"), "Ann sees it on the portal, waiting");
+res = await pubPost("/portal/requests", "bo", { item: "Hay bales", quantity: "", needed_by: "", notes: "" });
+check(res.status === 400 && inquiries.listInquiries(guildId, {}).every((one) => one.item !== "Hay bales"), "somebody who isn't a business can't ask on the portal", res.status);
+page = await staffGet("/orders/requests");
+check(page.body.includes(`/orders/requests/${asked.id}`) && page.body.includes("Heirloom pumpkins") && page.body.includes("Requests (1)"), "staff see it under Requests, counted");
+res = await staffPost(`/orders/requests/${asked.id}`, { status: "quoted", reply: "We can get 30 from a grower in Paleto, about $40 each." });
+check(inquiries.getInquiry(asked.id).status === "quoted" && inquiries.getInquiry(asked.id).staffReply.includes("Paleto"), "staff answer it", res.flash);
+res = await staffPost(`/orders/requests/${asked.id}`, { status: "ordered", reply: "x" });
+check(/Make it an order/.test(res.flash) && inquiries.getInquiry(asked.id).status === "quoted", "it can't be marked ordered without making the order", res.flash);
+page = await pubGet("/portal", "ann");
+check(page.body.includes("about $40 each") && page.body.includes("Answered"), "Ann reads the answer on the portal");
+res = await staffPost(`/orders/requests/${asked.id}/order`, { name: "Heirloom pumpkins", quantity: "30", unit: "pumpkin", price_each: "", note: "" });
+check(/price each/.test(res.flash) && inquiries.getInquiry(asked.id).orderId === null, "making an order needs a price", res.flash);
+res = await staffPost(`/orders/requests/${asked.id}/order`, { name: "Heirloom pumpkins", quantity: "30", unit: "pumpkin", price_each: "40", note: "Ready the week before Halloween." });
+const fromAsk = partners.getOrder(inquiries.getInquiry(asked.id).orderId);
+check(fromAsk && fromAsk.partnerId === ross.id && fromAsk.status === "accepted" && fromAsk.quoteTotal === 1200 && fromAsk.lines[0].itemId === null && fromAsk.lines[0].priceEach === 40, "it becomes an accepted order for the business, at that price", JSON.stringify(fromAsk) + res.flash);
+check(inquiries.getInquiry(asked.id).status === "ordered", "and the request is marked ordered");
+page = await pubGet("/portal", "ann");
+check(page.body.includes(`Order #${fromAsk.id}`) && page.body.includes("$1,200") && page.body.includes(`href="#order-${fromAsk.id}"`), "Ann sees the new order, linked from her request");
+res = await staffPost(`/orders/${fromAsk.id}/payment-link`, {});
+check(bank.links.at(-1)?.amount === 1200, "and it's paid like any order, through its link", res.flash);
+res = await pubPost("/portal/requests", "ann", { item: "Cut sunflowers", quantity: "", needed_by: "", notes: "" });
+const second_ask = inquiries.listInquiries(guildId, { partnerId: ross.id })[0];
+res = await pubPost(`/portal/requests/${second_ask.id}/withdraw`, "bo", {});
+check(/isn't one of yours/.test(res.flash) && inquiries.getInquiry(second_ask.id).status === "new", "nobody else can withdraw it", res.flash);
+res = await pubPost(`/portal/requests/${second_ask.id}/withdraw`, "ann", {});
+check(inquiries.getInquiry(second_ask.id).status === "withdrawn", "Ann can withdraw her own", res.flash);
+res = await pubPost(`/portal/requests/${asked.id}/withdraw`, "ann", {});
+check(/settled already/.test(res.flash), "but not one that's an order now", res.flash);
+
 // ---- The shop: set up -------------------------------------------------------------------------------------
 res = await staffPost("/shop-orders/settings", { open: "1", collect_open: "1", delivery_open: "1", delivery_fee: "250", collect_note: "Weekends at the stalls", intro: "" });
 check(shop.getShopSettings(guildId).deliveryFee === 250, "the shop's settings are saved", res.flash);
@@ -148,15 +188,16 @@ check(page.body.includes(`/shop-orders/${cyOrder.id}`) && page.body.includes("Cy
 page = await staffGet("/dashboard");
 check(page.body.includes('href="/shop-orders"'), "and in the menu");
 res = await staffPost(`/shop-orders/${cyOrder.id}`, { status: "confirmed", total: "", note: "Out for delivery Saturday" });
-check(shop.getShopOrder(cyOrder.id).total === 460 && bank.links.length === 1 && bank.links[0].amount === 460 && /Pay link for \$460/.test(res.flash), "confirming sets the total and sends a pay link", res.flash + JSON.stringify(bank.links));
+const shopLink = bank.links.at(-1);
+check(shop.getShopOrder(cyOrder.id).total === 460 && shopLink?.amount === 460 && /Shop order/.test(shopLink.description) && /Pay link for \$460/.test(res.flash), "confirming sets the total and sends a pay link", res.flash + JSON.stringify(bank.links));
 page = await pubGet("/shop", "cy");
-check(page.body.includes("Pay now · $460") && page.body.includes("https://bank.example/pay-1") && page.body.includes("Out for delivery Saturday"), "Cy sees Pay now, and the note");
+check(page.body.includes("Pay now · $460") && page.body.includes(`https://bank.example/${shopLink.id}`) && page.body.includes("Out for delivery Saturday"), "Cy sees Pay now, and the note");
 res = await pubPost(`/shop/orders/${cyOrder.id}/cancel`, "dee", {});
 check(/isn't one of yours/.test(res.flash) && shop.getShopOrder(cyOrder.id).status === "confirmed", "nobody else can cancel Cy's order", res.flash);
-pays("pay-1", "Cy Moss");
+pays(shopLink.id, "Cy Moss");
 await sweepDonations(client);
 check(shop.shopPaidAt(cyOrder.id) !== null, "once the bank says so, it's paid");
-check(!db.prepare("SELECT 1 FROM donations WHERE payment_id = 'pay-1'").get(), "and the payment isn't counted again on the Sales list");
+check(!db.prepare("SELECT 1 FROM donations WHERE payment_id = ?").get(shopLink.id), "and the payment isn't counted again on the Sales list");
 page = await pubGet("/shop", "cy");
 check(page.body.includes("✅ Paid") && !page.body.includes("Pay now"), "Cy sees it paid");
 res = await pubPost(`/shop/orders/${cyOrder.id}/cancel`, "cy", {});

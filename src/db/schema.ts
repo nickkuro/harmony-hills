@@ -1858,6 +1858,30 @@ function migrate(database: DB): void {
       PRIMARY KEY (partner_id, item_id)
     );
 
+    -- Something a business asked for that isn't on the catalogue. Staff
+    -- answer it, and can turn it into an order ("order_id").
+    CREATE TABLE IF NOT EXISTS partner_inquiries (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id       TEXT    NOT NULL,
+      partner_id     INTEGER NOT NULL REFERENCES partners (id),
+      character_id   INTEGER NOT NULL,
+      character_name TEXT    NOT NULL,
+      item           TEXT    NOT NULL,
+      quantity       TEXT,
+      needed_by      TEXT,
+      notes          TEXT,
+      status         TEXT    NOT NULL DEFAULT 'new',
+      staff_reply    TEXT,
+      handled_by     TEXT,
+      order_id       INTEGER,
+      channel_id     TEXT,
+      message_id     TEXT,
+      created_at     INTEGER NOT NULL,
+      updated_at     INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_partner_inquiries_guild ON partner_inquiries (guild_id, status, created_at DESC);
+
     -- The shop: what anybody signed in can order from the website, apart
     -- from the wholesale catalogue.
     CREATE TABLE IF NOT EXISTS shop_items (

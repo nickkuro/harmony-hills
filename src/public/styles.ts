@@ -607,6 +607,13 @@ main input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .portal-logo.initials { display: grid; place-items: center; font-family: var(--serif); font-size: 32px; font-weight: 700; color: var(--portal-accent); }
 .portal-prices-note { margin: -8px 0 16px; }
 
+/* Asking for something we don't carry, and the answers. */
+.portal-ask { margin-top: 12px; }
+.portal-ask > p.muted { max-width: 70ch; }
+.portal-requests { margin-top: 26px; }
+.portal-requests > h3 { font-family: var(--serif); font-size: 22px; margin: 0 0 4px; }
+.request-item { margin: 0 0 12px; font-family: var(--serif); font-size: 19px; color: var(--heading); white-space: pre-line; overflow-wrap: anywhere; }
+
 /* The shop: a card per item, then how it reaches them. */
 .shop-band { padding-top: 24px; }
 .shop-bulk { margin-top: 10px; }
