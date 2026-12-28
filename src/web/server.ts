@@ -180,6 +180,17 @@ import * as registrationForms from "../db/registrationFormStore.js";
 import * as refundStore from "../db/refundStore.js";
 import * as refundOps from "../ops/refunds.js";
 import { RefundsPage } from "./routes/refunds.js";
+import { SearchPage, matches, searchWords, snippetOf, type SearchGroup, type SearchHit } from "./routes/search.js";
+import type { IconName } from "./icons.js";
+import { AccessPage, type AccessPerson, type AccessSection, type PersonAccess } from "./routes/access.js";
+import {
+  FEATURES as ACCESS_FEATURES,
+  FEATURE_META as ACCESS_FEATURE_META,
+  PERMISSION_META as ACCESS_PERMISSIONS,
+  permissionsForPosition,
+} from "../permissions.js";
+import { positionHas } from "../positions.js";
+import { POWERS, POWER_META } from "../types.js";
 import * as registrationFormOps from "../ops/registrationForms.js";
 import * as judging from "../ops/registrationJudging.js";
 import * as registrationExport from "../registrationExport.js";
@@ -3775,6 +3786,240 @@ export function createWebServer(
       lines: result.ok ? result.notes : [result.reason],
     });
     return c.redirect(back);
+  });
+
+  // --- Who can do what -----------------------------------------------------
+
+  /*
+   * Every permission, the positions that hold it and the people in them; or
+   * one person and everything they can do. For whoever can see personnel
+   * files or change positions: it's built from both.
+   */
+  app.get("/access", (c) => {
+    const viewer = c.get("viewer");
+    if (!viewer.can("personnel") && !viewer.can("config")) {
+      c.status(403);
+      return shell(c, "Not for you", Forbidden({ feature: "personnel" }));
+    }
+    const config = store.getConfig(web.guildId);
+    const positions = positionNames(config);
+    const people = stillHere()
+      .map((record) => ({
+        record,
+        person: {
+          recordId: record.id,
+          name: recordName(record) || `Record #${record.sequence}`,
+          positions: [record.currentPosition, record.alsoPosition].filter((name): name is string => Boolean(name)),
+        } satisfies AccessPerson,
+      }))
+      .sort((a, b) => a.person.name.localeCompare(b.person.name));
+    const held = new Map(people.map(({ record }) => {
+      const set = new Set([...permissionsForPosition(config, record.currentPosition), ...permissionsForPosition(config, record.alsoPosition)]);
+      return [record.id, set];
+    }));
+    const only = ACCESS_FEATURES.find((feature) => feature === c.req.query("only")) ?? "";
+
+    const sections: AccessSection[] = [];
+    if (!only) {
+      sections.push({
+        key: "rank",
+        label: "Rank",
+        description: "From the position alone, never a second job.",
+        rows: POWERS.map((power) => ({
+          key: `power-${power}`,
+          label: POWER_META[power].label,
+          description: POWER_META[power].description,
+          positions: positions.filter((name) => positionHas(config, name, power)),
+          people: people.filter(({ record }) => positionHas(config, record.currentPosition, power)).map(({ person }) => person),
+        })),
+      });
+    }
+    for (const feature of ACCESS_FEATURES) {
+      if (only && feature !== only) continue;
+      sections.push({
+        key: feature,
+        label: ACCESS_FEATURE_META[feature].label,
+        description: ACCESS_FEATURE_META[feature].description,
+        rows: ACCESS_PERMISSIONS.filter((meta) => meta.feature === feature).map((meta) => ({
+          key: meta.key.replace(".", "-"),
+          label: meta.label,
+          description: meta.description,
+          positions: positions.filter((name) => permissionsForPosition(config, name).has(meta.key)),
+          people: people.filter(({ record }) => held.get(record.id)!.has(meta.key)).map(({ person }) => person),
+        })),
+      });
+    }
+
+    let chosen: PersonAccess | null = null;
+    const picked = people.find(({ record }) => String(record.id) === c.req.query("person"));
+    if (picked) {
+      const mine = held.get(picked.record.id)!;
+      const fromPosition = permissionsForPosition(config, picked.record.currentPosition);
+      chosen = {
+        person: picked.person,
+        features: ACCESS_FEATURES.map((feature) => ({
+          feature,
+          actions: ACCESS_PERMISSIONS.filter((meta) => meta.feature === feature && mine.has(meta.key)).map((meta) => meta.label),
+        })).filter((entry) => entry.actions.length > 0),
+        powers: POWERS.filter((power) => positionHas(config, picked.record.currentPosition, power)).map((power) => POWER_META[power].label),
+        viaSecond: ACCESS_PERMISSIONS.filter((meta) => mine.has(meta.key) && !fromPosition.has(meta.key)).map((meta) => meta.label),
+      };
+    }
+
+    return shell(
+      c,
+      "Who can do what",
+      AccessPage({
+        sections,
+        people: people.map(({ person }) => person),
+        chosen,
+        only,
+        strict: config.strictPermissions === 1,
+        canEdit: viewer.can("config"),
+        features: ACCESS_FEATURES.map((key) => ({ key, label: ACCESS_FEATURE_META[key].label })),
+      }),
+    );
+  });
+
+  // --- Search everything ---------------------------------------------------
+
+  /*
+   * One box in the top bar. Each group is searched only for somebody who can
+   * open what's in it, and everything is read live, so it's never behind.
+   */
+  app.get("/search", (c) => {
+    const viewer = c.get("viewer");
+    const query = (c.req.query("q") ?? "").trim().slice(0, 100);
+    const words = searchWords(query);
+    const tooShort = query !== "" && query.replace(/\s/g, "").length < 2;
+    const groups: SearchGroup[] = [];
+    const PER_GROUP = 8;
+    const group = (key: string, label: string, iconName: IconName, hits: SearchHit[], seeAll?: string) =>
+      groups.push({ key, label, icon: iconName, hits: hits.slice(0, PER_GROUP), more: hits.length > PER_GROUP, seeAll });
+
+    if (words.length > 0 && !tooShort) {
+      if (viewer.can("personnel")) {
+        const hits: SearchHit[] = [];
+        for (const record of store.getRoster(web.guildId)) {
+          const name = recordName(record) || `Record #${record.sequence}`;
+          if (!matches(words, name, record.currentPosition, record.alsoPosition, record.userId, `#${record.sequence}`)) continue;
+          const standing = EMPLOYMENT_STATUS_META[record.employmentStatus];
+          hits.push({
+            title: name,
+            href: `/personnel/${record.id}`,
+            meta: [record.currentPosition, record.alsoPosition ? `also ${record.alsoPosition}` : null, standing.label].filter(Boolean).join(" · "),
+          });
+        }
+        group("people", "People", "roster", hits);
+      }
+
+      if (viewer.can("applications")) {
+        const hits: SearchHit[] = [];
+        for (const application of store.getApplicationsForGuild(web.guildId, 1000)) {
+          if (application.status === "accepted") continue; // they're under People
+          const name = recordName(application) || "Unnamed";
+          if (!matches(words, name, application.userId, `#${application.id}`, application.track)) continue;
+          hits.push({
+            title: `${name} · application #${application.id}`,
+            href: `/applications/${application.id}`,
+            meta: `${STATUS_META[application.status].label} · ${application.track}`,
+          });
+        }
+        group("applications", "Applications", "applications", hits);
+      }
+
+      {
+        const hits = deskStore
+          .listNotices(web.guildId, { query, limit: PER_GROUP + 1 })
+          .map((notice): SearchHit => {
+            const meta = recordsDesk.isNoticeKind(notice.kind) ? recordsDesk.NOTICE_KIND_META[notice.kind] : recordsDesk.NOTICE_KIND_META.notice;
+            return {
+              title: `${meta.title} #${notice.sequence}: ${notice.employeeName}`,
+              href: `/records-desk/${notice.id}`,
+              meta: notice.employeePosition ?? undefined,
+            };
+          });
+        group("desk", "Records Desk", "records", hits, `/records-desk?q=${encodeURIComponent(query)}`);
+      }
+
+      if (viewer.can("events")) {
+        const hits: SearchHit[] = [];
+        for (const registration of registrationStore.listRegistrations(web.guildId)) {
+          if (matches(words, registration.title, registration.slug)) {
+            hits.push({ title: registration.title, href: `/registrations/${registration.id}`, meta: "Registration" });
+          }
+          const answers = registrationForms.answersForRegistration(registration.id);
+          for (const entry of registrationStore.listEntries(registration.id)) {
+            const said = [...(answers.get(entry.id)?.values() ?? [])].join(" · ");
+            if (!matches(words, entry.name, entry.number === null ? null : `#${entry.number}`, said)) continue;
+            hits.push({
+              title: `${entry.name}${entry.number === null ? "" : ` · #${entry.number}`}`,
+              href: `/registrations/${registration.id}#entry-${entry.id}`,
+              meta: `Entry in ${registration.title}${entry.status === "cancelled" ? " · cancelled" : ""}`,
+              snippet: matches(words, entry.name) ? undefined : snippetOf(said, words),
+            });
+          }
+        }
+        group("registrations", "Registrations and entries", "events", hits);
+      }
+
+      if (viewer.can("farmtasks")) {
+        const hits = store
+          .getFarmTasks(web.guildId, 1000)
+          .filter((task) => matches(words, task.title, task.category, task.location, `#${task.id}`))
+          .map((task): SearchHit => ({
+            title: task.title,
+            href: `/farm/${task.id}`,
+            meta: [task.category ?? "Everything else", task.location, task.pay > 0 ? `pays ${formatMoney(task.pay)}` : null, task.enabled ? null : "paused"]
+              .filter(Boolean)
+              .join(" · "),
+          }));
+        group("farm", "Farm jobs", "farm", hits);
+      }
+
+      if (viewer.can("incidents")) {
+        const hits = store
+          .getIncidents(web.guildId, undefined, 1000)
+          .filter((incident) => matches(words, incident.title, incident.location, incident.involved, incident.description, `#${incident.sequence}`))
+          .map((incident): SearchHit => ({
+            title: `#${incident.sequence} ${incident.title}`,
+            href: `/incidents/${incident.id}`,
+            meta: incident.status,
+            snippet: matches(words, incident.title) ? undefined : snippetOf(incident.description, words),
+          }));
+        group("incidents", "Incidents", "incidents", hits);
+      }
+
+      {
+        const hits = readablePolicies(viewer)
+          .visible.filter((policy) => policy.state !== "retired" || viewer.can("policies"))
+          .filter((policy) => matches(words, policy.title, policy.summary, policy.category, policy.body))
+          .map((policy): SearchHit => ({
+            title: policy.title,
+            href: `/policies/${policy.id}`,
+            meta: [policy.category, policy.state === "published" ? null : policy.state].filter(Boolean).join(" · ") || undefined,
+            snippet: matches(words, policy.title) ? undefined : snippetOf(policy.summary && matches(words, policy.summary) ? policy.summary : policy.body, words),
+          }));
+        group("policies", "Policies", "policies", hits);
+      }
+
+      {
+        const boxes = mailOps.mailboxesFor(web.guildId, mailReader(viewer));
+        const byId = new Map(boxes.map((box) => [box.id, box]));
+        const hits = mailStore.searchMail(boxes.map((box) => box.id), query, PER_GROUP + 1).map((item): SearchHit => {
+          const box = byId.get(item.mailboxId)!;
+          return {
+            title: item.message.subject || "(no subject)",
+            href: `/mail/${box.id}/${mailOps.folderSlug(item.folder)}?m=${item.id}`,
+            meta: `${item.folder === "sent" || item.folder === "drafts" ? "To " + (item.message.recipients[0]?.address ?? "nobody yet") : "From " + item.message.fromName} · ${box.address} · ${mailOps.folderLabel(item.folder)}`,
+            snippet: snippetOf(item.message.body, words),
+          };
+        });
+        group("mail", "Mail", "mail", hits);
+      }
+    }
+
+    return shell(c, query ? `Search: ${query}` : "Search", SearchPage({ query, groups, tooShort }));
   });
 
   // --- The Records Desk ---------------------------------------------------

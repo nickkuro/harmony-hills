@@ -35,7 +35,9 @@ export type IconName =
   | "docs"
   | "home"
   | "news"
-  | "mail";
+  | "mail"
+  | "search"
+  | "keys";
 
 const PATHS: Record<IconName, string> = {
   // A dial: the page that tells you where everything is.
@@ -43,6 +45,10 @@ const PATHS: Record<IconName, string> = {
     "M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0M14.5 9.5 13 13l-3.5 1.5L11 11z",
   // An envelope.
   mail: "M3 6h18v12H3zM3 6l9 7 9-7",
+  // A magnifying glass: find anything.
+  search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.3 15.3 20 20",
+  // A key: who can open what.
+  keys: "M8 10.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M10.5 12.5 20 4M16.5 7.5l2 2M14.5 9.5l1.5 1.5",
   // A badge on a lanyard: your own record.
   employment: "M9 3h6v3H9zM5 6h14v15H5zM9 12h6M9 16h4",
   // A sheet of paper with writing on it.

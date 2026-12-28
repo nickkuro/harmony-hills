@@ -1174,6 +1174,13 @@ to send money. Discord roles open nothing. Somebody needs a personnel record
 whose position (or second job) holds the permission, for the character they are
 acting as. `/permissions show` lists which positions hold each one.
 
+**Administration → Who can do what** (`/access`) shows it the other way round,
+for anybody who can see personnel files or holds Configuration: every
+permission and rank, the positions that hold it and the people in them, with
+"Nobody yet" where nobody does. Pick a person to see everything they can do,
+and which of it came from a second job, or one area to see just that part.
+It's read only; changes are made on the Positions page.
+
 **Any one permission in an area lets somebody into it**: ticking **Accept and
 deny** alone still lets them open the application they're deciding. Where they
 can't do something, the button or form isn't shown, and the bot refuses it
@@ -3903,6 +3910,18 @@ correction are validated identically and read identically in the log. Neither
 form can be pointed at anybody else's record: they act on the viewer's own and
 never on an id from the request, which is the whole of the permission model on
 that page.
+
+### Search everything
+
+The box in the top bar (a magnifying glass on a narrow screen) searches
+people, applications, the Records Desk, registrations and their entries
+(including what an entry said), farm jobs, incidents, policies, and your mail,
+and shows what it found grouped by where it lives. Every word typed has to be
+there somewhere, so fewer words find more. Each group is searched only for
+somebody who can open what's in it: a Farmhand sees the Records Desk,
+published policies and their own mail, not personnel files. Mail is only ever
+the mailboxes you can open yourself, never somebody else's, and not Deleted
+Items.
 
 ### Who can sign in
 

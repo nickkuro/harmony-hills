@@ -195,6 +195,7 @@ const NAV: NavGroup[] = [
       // No feature: everybody can read what's changed. Writing is gated on the page.
       { href: "/changelog", label: "Changelog", icon: "logs" },
       { href: "/settings/positions", label: "Positions", icon: "roster", feature: "config" },
+      { href: "/access", label: "Who can do what", icon: "keys", allow: (viewer) => viewer.can("personnel") || viewer.can("config") },
       { href: "/settings", label: "Settings", icon: "settings", feature: "config" },
     ],
   },
@@ -487,6 +488,22 @@ const TopBar: FC<{
       </a>
 
       <UtcClock path={path} hours={times.hours} />
+
+      {/* Search everything. A box on a wide screen; on a narrow one, the mark
+          alone, which opens the search page with its own box. */}
+      <form class="tb-search" method="get" action="/search" role="search">
+        <span class="ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon("search") }} />
+        <input type="search" name="q" placeholder="Search" aria-label="Search the dashboard" autocomplete="off" />
+      </form>
+      <a
+        class="tb-search-link"
+        href="/search"
+        title="Search"
+        aria-label="Search"
+        aria-current={isCurrent("/search", path) ? "page" : undefined}
+      >
+        <span class="ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon("search") }} />
+      </a>
 
       <div class="who">
         {/*

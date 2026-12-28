@@ -513,6 +513,26 @@ export function listItems(
   ).map(toJoined);
 }
 
+/**
+ * Mail across several mailboxes and every folder but Deleted Items, newest
+ * first: for the dashboard's search, over the mailboxes the reader can open.
+ */
+export function searchMail(mailboxIds: number[], query: string, limit = 20): ItemWithMessage[] {
+  const q = query.trim().toLowerCase().replace(/[%_]/g, "");
+  if (!q || mailboxIds.length === 0) return [];
+  const boxes = mailboxIds.map((id) => Number(id)).filter(Number.isInteger).join(",");
+  return (
+    getDatabase()
+      .prepare(
+        `${JOINED} WHERE i.mailbox_id IN (${boxes}) AND i.folder != 'deleted'
+           AND (LOWER(m.subject) LIKE @q OR LOWER(m.body) LIKE @q OR LOWER(m.from_name) LIKE @q
+             OR LOWER(m.from_address) LIKE @q OR LOWER(m.recipients) LIKE @q)
+         ORDER BY COALESCE(m.sent_at, m.created_at) DESC, i.id DESC LIMIT @limit`,
+      )
+      .all({ q: `%${q}%`, limit }) as Record<string, unknown>[]
+  ).map(toJoined);
+}
+
 /** A mailbox's own items among some ids: anything else is quietly left out. */
 export function itemsIn(mailboxId: number, ids: number[]): MailItem[] {
   if (ids.length === 0) return [];

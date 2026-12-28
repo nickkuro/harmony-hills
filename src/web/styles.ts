@@ -610,6 +610,65 @@ a:hover { text-decoration: underline; }
 .topbar .brand small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 500; letter-spacing: 0.02em; }
 
 .topbar .who { display: flex; align-items: center; gap: 10px; }
+/* Search everything: a box on a wide screen, the mark alone on a narrow one. */
+.tb-search { position: relative; display: flex; align-items: center; margin: 0; }
+.tb-search .ico { position: absolute; left: 10px; display: flex; color: var(--muted); pointer-events: none; }
+.tb-search .ico svg { width: 15px; height: 15px; }
+.topbar .tb-search input[type="search"] { width: 190px; height: 34px; margin: 0; padding: 6px 12px 6px 32px; border-radius: 999px; font-size: 13px; background-color: var(--panel-2); transition: width var(--ease); }
+.topbar .tb-search input[type="search"]:focus { width: 260px; }
+.tb-search-link { display: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 999px; color: var(--muted); }
+.tb-search-link:hover, .tb-search-link[aria-current="page"] { background: var(--panel-2); color: var(--text); }
+.tb-search-link .ico { display: flex; }
+.tb-search-link svg { width: 17px; height: 17px; }
+@media (max-width: 1100px) {
+  .tb-search { display: none; }
+  .tb-search-link { display: flex; }
+}
+/* Who can do what. */
+.access-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 16px 0 6px; }
+.access-filter label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.access-filter select { margin: 0; min-width: 14em; max-width: 100%; }
+.access-section { margin-top: 26px; }
+.access-scroll { overflow-x: auto; }
+.access-section h2 { margin: 0 0 2px; font-size: 16px; }
+.access-section > p { margin: 0 0 8px; }
+table.access-table td { vertical-align: top; }
+table.access-table td:first-child { width: 34%; }
+table.access-table td:nth-child(2) { width: 30%; }
+.access-desc { display: block; margin-top: 2px; }
+.access-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.access-chips .chip { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line-soft); font-size: 12px; white-space: nowrap; }
+.access-people summary { cursor: pointer; }
+.access-people p { margin: 6px 0 0; }
+.access-person { margin-top: 18px; }
+.access-person h2 { margin: 0; }
+.access-list { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 14px 0 0; }
+.access-list dt { font-weight: 600; color: var(--heading); }
+.access-list dd { margin: 0; }
+@media (max-width: 640px) {
+  .access-list { grid-template-columns: 1fr; gap: 2px; }
+  .access-list dd { margin-bottom: 8px; }
+  table.access-table td:first-child, table.access-table td:nth-child(2) { width: auto; }
+}
+/* The search page. */
+.search-big { display: flex; gap: 8px; max-width: 640px; margin: 8px 0 6px; }
+.search-big input { flex: 1; margin: 0; font-size: 16px; }
+.search-jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 8px; }
+.search-jump a { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; color: var(--text); }
+.search-jump a:hover { background: var(--panel-2); text-decoration: none; }
+.search-jump .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.search-group { margin-top: 22px; }
+.search-group h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 0 0 8px; }
+.search-group h2 .ico { display: flex; color: var(--muted); }
+.search-group ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.search-group li + li { border-top: 1px solid var(--line-soft); }
+.search-group li a { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; color: var(--text); }
+.search-group li a:hover { background: var(--panel-2); text-decoration: none; }
+.search-title { font-weight: 600; color: var(--heading); }
+.search-meta { font-size: 12.5px; color: var(--muted); }
+.search-snippet { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.search-group mark { background: var(--accent-tint); color: inherit; border-radius: 2px; padding: 0; }
+.search-more { margin: 6px 2px 0; }
 /* Initials in a circle. A CDN avatar would not survive the
    recommended content-security policy, and a hole is worse than a monogram. */
 .topbar .pip {
