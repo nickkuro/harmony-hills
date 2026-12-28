@@ -1140,6 +1140,18 @@ function migrate(database: DB): void {
     CREATE INDEX IF NOT EXISTS idx_status_history_application
       ON status_history (application_id);
 
+    -- Staff's own notes on an application: never shown to the applicant.
+    CREATE TABLE IF NOT EXISTS application_notes (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      application_id INTEGER NOT NULL REFERENCES applications (id) ON DELETE CASCADE,
+      guild_id       TEXT    NOT NULL,
+      author_id      TEXT    NOT NULL,
+      author_name    TEXT    NOT NULL,
+      body           TEXT    NOT NULL,
+      created_at     INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_application_notes_app ON application_notes (application_id, created_at);
+
     CREATE TABLE IF NOT EXISTS replies (
       id                  INTEGER PRIMARY KEY AUTOINCREMENT,
       application_id      INTEGER NOT NULL

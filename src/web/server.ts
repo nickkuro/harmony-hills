@@ -127,7 +127,7 @@ import {
   ApplicationList,
   BackgroundCheckOutput,
   DeleteApplication,
-  ManageApplication,
+  type ManageProps,
   type ApplicationFilters,
   type ApplicationListRow,
 } from "./routes/applications.js";
@@ -180,6 +180,8 @@ import * as registrationForms from "../db/registrationFormStore.js";
 import * as refundStore from "../db/refundStore.js";
 import * as refundOps from "../ops/refunds.js";
 import { RefundsPage } from "./routes/refunds.js";
+import * as caseNoteStore from "../db/caseNoteStore.js";
+import { addCaseNote, deleteCaseNote } from "../ops/caseNotes.js";
 import { EventWrapUp, WrapUpLink } from "./routes/eventWrapUp.js";
 import { MoneyReportPage } from "./routes/moneyReport.js";
 import { buildMonthReport, monthCsv, monthOf, nextMonth, parseMonth, previousMonth, type MonthBounds } from "../moneyReport.js";
@@ -2831,6 +2833,8 @@ export function createWebServer(
     }
 
     noteView(viewer, "an application", `Application #${application.sequence}`);
+    // One draft for the page, whichever of its forms it belongs to.
+    const draft = drafts.take(viewer.session.id, `/applications/${application.id}`);
 
     const handlers = viewer.isManagement()
       ? handlerChoices(web.guildId, client.guilds.cache.get(web.guildId)?.ownerId ?? null)
@@ -2856,28 +2860,37 @@ export function createWebServer(
         applicantMessages: publicStore.getApplicantMessages(application.id),
         names: mentionNames(),
         // Somebody who may only look gets the application without the controls.
-        manage: !viewer.can("applications.work") ? null : ManageApplication({
-          application,
-          viewerId: viewer.member.id,
-          canDecide: viewer.can("applications.decide"),
+        manage: !viewer.can("applications.work")
+          ? null
+          : ({
+              application,
+              viewerId: viewer.member.id,
+              canDecide: viewer.can("applications.decide"),
+              csrf: viewer.session.csrfToken,
+              statusToken: issueActionToken(viewer, `status:${application.id}`),
+              cannedTags: CANNED_REPLIES.map((reply) => `[${reply.key}]`),
+              signingName: signingName(web.guildId, viewer.session.userId, viewer.member.displayName),
+              defaultConsentUrl: store.getConfig(web.guildId).defaultConsentUrl,
+              canDelete: viewer.isBoard(),
+              members,
+              canAssign: viewer.isManagement(),
+              handlers,
+              draft,
+            } satisfies ManageProps),
+        staffNames: new Map(
+          [...new Set(store.getReplies(application.id).map((reply) => reply.actorId))].map((id) => {
+            const record = store.getPersonnelRecord(web.guildId, id);
+            return [id, (record && recordName(record)) || members.get(id) || id];
+          }),
+        ),
+        caseNotes: {
+          notes: caseNoteStore.notesFor(application.id),
           csrf: viewer.session.csrfToken,
-          statusToken: issueActionToken(viewer, `status:${application.id}`),
-          cannedTags: CANNED_REPLIES.map((reply) => `[${reply.key}]`),
-          signingName: signingName(
-            web.guildId,
-            viewer.session.userId,
-            viewer.member.displayName,
-          ),
-          defaultConsentUrl: store.getConfig(web.guildId).defaultConsentUrl,
-          canDelete: viewer.isBoard(),
-          members,
-          canAssign: viewer.isManagement(),
-          handlers,
-          draft: drafts.take(
-            viewer.session.id,
-            `/applications/${application.id}`,
-          ),
-        }),
+          viewerId: viewer.member.id,
+          canWrite: viewer.can("applications.work"),
+          canDeleteAny: viewer.isManagement(),
+          draft: draft?.form === `/applications/${application.id}/notes` ? (drafts.text(drafts.valuesFor(draft, `/applications/${application.id}/notes`), "body") ?? "") : null,
+        },
         warning: (() => {
           if (application.status === "accepted") return null;
           const block = hiringBlocks.blockFor(web.guildId, hiringBlocks.candidateOf(application));
@@ -3565,6 +3578,27 @@ export function createWebServer(
 
   action("applications", "/applications/:id/hold", "applications.work", store.getApplication, async ({ viewer, record: application, body }) =>
     holdApplication(client, viewer.member.id, application, field(body, "reason")),
+  );
+
+  // Case notes: staff's own, never sent to the applicant.
+  action("applications", "/applications/:id/notes", "applications.work", store.getApplication, async ({ viewer, record: application, body }) =>
+    addCaseNote(client, {
+      guildId: web.guildId,
+      applicationId: application.id,
+      authorId: viewer.member.id,
+      authorName: signingName(web.guildId, viewer.session.userId, viewer.member.displayName),
+      body: field(body, "body"),
+    }),
+  );
+
+  action("applications", "/applications/:id/notes/:note{[0-9]+}/delete", "applications.work", store.getApplication, async ({ c, viewer, record: application }) =>
+    deleteCaseNote(client, {
+      guildId: web.guildId,
+      applicationId: application.id,
+      noteId: Number(c.req.param("note")),
+      actorId: viewer.member.id,
+      isManagement: viewer.isManagement(),
+    }),
   );
 
   // Produces text to copy rather than changing anything, so it renders its

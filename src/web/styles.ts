@@ -624,6 +624,129 @@ a:hover { text-decoration: underline; }
   .tb-search { display: none; }
   .tb-search-link { display: flex; }
 }
+/*
+ * An application, laid out as cards: what was said and answered down the
+ * middle, and what can be done about it down the side. The layout follows
+ * GovNet's recruitment page, which ThePlod's work made the model for.
+ */
+.app-head h1 { margin-bottom: 4px; }
+.app-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; margin-top: 18px; }
+.app-main, .app-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.app-page .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.app-page .panel.app-interview { margin-top: 16px; }
+.app-page .panel-head {
+  display: flex; align-items: center; gap: 10px; padding: 14px 18px; cursor: pointer; list-style: none;
+  font-size: 15px; font-weight: 700; color: var(--heading); user-select: none;
+}
+.app-page .panel-head::-webkit-details-marker { display: none; }
+.app-page .panel-head::marker { content: ""; }
+.app-page .panel-head::after {
+  content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg); transition: transform var(--ease); flex: none;
+}
+.app-page .panel[open] > .panel-head::after { transform: rotate(-135deg); }
+.app-page .panel[open] > .panel-head { border-bottom: 1px solid var(--line); }
+.app-page .panel-head:hover { background: var(--panel-2); }
+.app-page .panel-ico { display: flex; color: var(--accent); }
+.app-page .panel-ico svg { width: 18px; height: 18px; }
+.app-page .panel-count {
+  min-width: 22px; padding: 1px 7px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 700; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums;
+}
+.app-page .panel-body { padding: 16px 18px; }
+.app-page .panel-body > :last-child { margin-bottom: 0; }
+.app-page .panel-body > dl.record { margin: 0; }
+.app-page .panel-body h2 { font-size: 13px; margin: 6px 0 10px; }
+.app-page .panel-body h2:first-child { margin-top: 0; }
+.app-page .panel-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: -16px -18px 16px; padding: 12px 18px;
+  border-bottom: 1px solid var(--line-soft); background: var(--panel-2);
+}
+.app-page .panel-bar-note { margin-left: auto; }
+/* The interview, across the top. */
+.interview-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px; }
+.interview-strip > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.interview-strip .wide { grid-column: 1 / -1; margin: 0; }
+/* Messages as cards: who, what they are, when, then what they said. */
+.app-page .msg-card { padding: 16px 18px; background: var(--panel-2); box-shadow: none; }
+.app-page .msg-card header { display: flex; align-items: center; gap: 12px; color: var(--text); font-size: 14px; padding-bottom: 12px; margin-bottom: 12px; }
+.app-page .msg-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.app-page .msg-who strong { color: var(--heading); }
+.app-page .msg-meta { font-size: 12px; color: var(--muted); }
+.app-page .msg-when { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; align-self: flex-start; }
+.app-page .role { font-weight: 600; }
+.app-page .role.staff { color: var(--accent); }
+.app-page .role.applicant { color: var(--warn-text); }
+.app-page .msg-card.from-applicant { border-left: 3px solid var(--warn); margin-left: 0; }
+.app-page .msg-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--muted); text-align: right; }
+.avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 999px;
+  background: var(--accent-tint); color: var(--heading); border: 1px solid var(--accent-edge); font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
+}
+.avatar.applicant { background: var(--warn-bg); border-color: var(--warn); }
+.avatar.small { width: 26px; height: 26px; font-size: 10.5px; }
+/* Write reply: a button that opens the letter underneath the bar. */
+.app-page .composer { flex: 0 0 auto; }
+.app-page .composer > summary { list-style: none; display: inline-flex; }
+.app-page .composer > summary::-webkit-details-marker { display: none; }
+.app-page .composer[open] { flex: 1 0 100%; order: 10; }
+.app-page .composer[open] > summary { margin-bottom: 12px; }
+.app-page .composer form { display: flex; flex-direction: column; gap: 10px; }
+/* The side column's folds. */
+.app-side .panel-body { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.subpanel { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg, var(--panel)); overflow: hidden; }
+.subpanel > summary {
+  display: flex; align-items: center; gap: 8px; padding: 11px 14px; cursor: pointer; list-style: none;
+  font-size: 13px; font-weight: 700; color: var(--heading); background: var(--panel-2);
+}
+.subpanel > summary::-webkit-details-marker { display: none; }
+.subpanel > summary::after {
+  content: ""; margin-left: auto; width: 6px; height: 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg); transition: transform var(--ease);
+}
+.subpanel[open] > summary::after { transform: rotate(-135deg); }
+.subpanel[open] > summary { border-bottom: 1px solid var(--line); }
+.sub-ico { font-size: 13px; }
+.subpanel-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.subpanel-body p { margin: 0; }
+.subpanel-body form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.subpanel-body label { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--heading); }
+.subpanel-body label input, .subpanel-body label textarea, .subpanel-body label select { margin-top: 4px; font-weight: 400; }
+.subpanel-body label .tiny { display: block; margin-top: 4px; font-weight: 400; color: var(--muted); }
+.app-side .panel-bar { margin: -12px -12px 0; padding: 10px 12px; }
+.side-label { display: block; margin: 4px 0 0; font-size: 12px; font-weight: 700; color: var(--heading); }
+.side-value { font-weight: 600; }
+.side-note { font-size: 12px; color: var(--muted); }
+.side-after { margin-top: 4px; }
+.joined-row { display: flex; align-items: stretch; }
+.joined-row select { flex: 1; min-width: 0; margin: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.joined-row .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.btn.block { display: flex; width: 100%; justify-content: center; }
+details.mini { border-top: 1px dashed var(--line-soft); padding-top: 8px; }
+details.mini > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--link); }
+details.mini[open] > summary { margin-bottom: 8px; }
+details.mini form { display: flex; flex-direction: column; gap: 8px; }
+.side-record { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; font-size: 13px; }
+.side-record dt { color: var(--muted); }
+.side-record dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* Case notes. */
+.app-page #case-notes .panel-body { gap: 10px; }
+.add-note { border-top: 0; padding-top: 0; }
+.case-note { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--panel-2); font-size: 13.5px; }
+.case-note header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.case-note header .tiny { margin-left: auto; }
+.case-note .body p { margin: 0 0 8px; }
+.case-note .body > :last-child { margin-bottom: 0; }
+.note-tools { display: flex; justify-content: flex-end; margin: 8px 0 0; }
+@media (max-width: 1080px) {
+  .app-layout { grid-template-columns: 1fr; }
+  .interview-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .interview-strip { grid-template-columns: 1fr; }
+  .app-page .panel-bar-note { margin-left: 0; }
+  .app-page .msg-card header { flex-wrap: wrap; }
+}
 /* The monthly money report. */
 .report-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
 .report-pick select { width: auto; margin: 0; }

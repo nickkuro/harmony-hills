@@ -3986,7 +3986,27 @@ be revoked, and so a redeploy doesn't sign everyone out.
 
 ### Managing applications from the browser
 
-The application page carries the same actions the review post does: claim and
+An application's page is laid out in cards, after GovNet's recruitment page
+(with thanks to ThePlod). Across the top, the **interview**: when, with whom,
+where, and whether they've confirmed or asked to move it. Down the middle, the
+**application responses** (open while it's still being read, folded after),
+the **conversation**, newest first, each reply a card signed with the name on
+the staff member's file and each message from the applicant marked as theirs,
+with **Write reply** above it; then the **background check and interview log**
+and the **status history**. Down the side, **Recruitment actions**: status
+(with hold and deny), the employee record once they're accepted, the handler,
+interview management and the background check request. Then the applicant's
+Discord, routing number and consent record, and **case notes**.
+
+**Case notes** are staff's own notes on an application: how the interview
+went, something to check, what to do next. They're never sent to the
+applicant or shown on the website. Anybody who can work on applications adds
+one; whoever wrote it, or management, deletes it, and both are in the audit
+log, a deleted note with what it said. Somebody who can only look at
+applications can read them, but gets no actions, no Write reply and no Add
+note.
+
+The page carries the same actions the review post does: claim and
 release, set a status, reply, put on hold with reasons, and generate the LSPD
 criminal history request. They run **the same code as the slash commands** —
 each operation lives in [`src/ops/applications.ts`](src/ops/applications.ts),
@@ -4013,7 +4033,7 @@ Nothing about an archived application changes: it opens as before, and anybody
 accepted is still on the roster. The archive has the same filters, and switching
 tab keeps the name, track and dates you typed.
 
-**Interviews.** The first panel on an application arranges one: when (UTC, the
+**Interviews.** **Interview management**, down the side, arranges one: when (UTC, the
 same formats shifts take), who is holding it, where, and anything the applicant
 should know. Both sides are told immediately and reminded a day and an hour
 beforehand by DM; the applicant is also told in their own thread, because a

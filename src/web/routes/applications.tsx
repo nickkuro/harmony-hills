@@ -15,6 +15,8 @@ import { interviewState } from "../../interviewTimes.js";
 import { text, valuesFor, type Draft } from "../drafts.js";
 import { calculateAge, parseDate } from "../../dates.js";
 import { Empty, Member, Tag, When } from "../layout.js";
+import { icon, type IconName } from "../icons.js";
+import type { CaseNote } from "../../db/caseNoteStore.js";
 import { isSafeHref, renderDiscordMarkdown, type MentionNames } from "../markdown.js";
 import {
   APPLICATION_ARCHIVE_DAYS,
@@ -362,7 +364,8 @@ const HandlerPicker: FC<{ handlers: HandlerChoice[]; current: string; members: M
   );
 };
 
-export const ManageApplication: FC<{
+/** What every one of the recruitment actions needs to draw itself. */
+export interface ManageProps {
   application: ApplicationRow;
   viewerId: string;
   csrf: string;
@@ -384,59 +387,53 @@ export const ManageApplication: FC<{
   handlers?: HandlerChoice[];
   /** What was typed last time, when the last time was a refusal. */
   draft?: Draft | null;
-}> = ({
-  application,
-  viewerId,
-  csrf,
-  statusToken,
-  cannedTags,
-  signingName,
-  defaultConsentUrl,
-  canDelete,
-  members,
-  canAssign,
-  handlers = [],
-  canDecide = true,
-  draft,
-}) => {
-  /*
-   * A refused form comes back holding what was typed, and opens itself so the
-   * words are in front of the answer about them. `held` is the form that
-   * failed, if any: everything else on the page renders as it always does.
-   */
+}
+
+/*
+ * A refused form comes back holding what was typed, and opens itself so the
+ * words are in front of the answer about them. `held` is what was typed into
+ * the form that failed, if any: everything else renders as it always does.
+ */
+function formsOf({ application, draft }: ManageProps) {
   const at = (name: string) => `/applications/${application.id}/${name}`;
-  const held = (name: string, field: string) =>
-    text(valuesFor(draft, at(name)), field);
-  const failed = (name: string) => (draft?.form === at(name) ? true : undefined);
-  const claimedByYou = application.claimedBy === viewerId;
-  const claimedBySomeoneElse =
-    application.claimedBy !== null && !claimedByYou;
+  return {
+    at,
+    held: (name: string, field: string) => text(valuesFor(draft, at(name)), field),
+    failed: (name: string) => (draft?.form === at(name) ? true : undefined),
+  };
+}
 
+/** A fold inside a panel: a heading with a chevron, open or shut. */
+const Sub: FC<{ title: string; icon?: string; open?: boolean; id?: string; children?: unknown }> = ({ title, icon, open, id, children }) => (
+  <details class="subpanel" open={open ? true : undefined} id={id}>
+    <summary>
+      {icon ? <span class="sub-ico" aria-hidden="true">{icon}</span> : null}
+      <span>{title}</span>
+    </summary>
+    <div class="subpanel-body">{children as never}</div>
+  </details>
+);
+
+/** Status: move it along, hold it with reasons, or deny it with one. */
+const StatusActions: FC<{ props: ManageProps }> = ({ props }) => {
+  const { application, csrf, statusToken, canDecide = true } = props;
+  const { at, held, failed } = formsOf(props);
   return (
-    <section class="manage">
-      <h2>Manage</h2>
-
-      <div class="actions">
-        <form method="post" action={`/applications/${application.id}/claim`}>
-          <input type="hidden" name="_csrf" value={csrf} />
-          <input type="hidden" name="claiming" value={claimedByYou ? "0" : "1"} />
-          <button
-            class="btn ghost"
-            type="submit"
-            disabled={claimedBySomeoneElse ? true : undefined}
-          >
-            {claimedByYou
-              ? "Release"
-              : claimedBySomeoneElse
-                ? "Claimed by someone else"
-                : "Claim"}
-          </button>
-        </form>
-
-        <form method="post" action={`/applications/${application.id}/status`}>
-          <input type="hidden" name="_csrf" value={csrf} />
-          <input type="hidden" name="_action" value={statusToken} />
-          <select name="status" aria-label="New status">
+    <Sub title="Status & employee record" icon="✔" open>
+      <p class="side-label">Status now</p>
+      <p>
+        <Tag tone={tone(application.status)}>
+          {STATUS_META[application.status].emoji} {STATUS_META[application.status].label}
+        </Tag>
+      </p>
+      <form method="post" action={`/applications/${application.id}/status`} class="joined">
+        <input type="hidden" name="_csrf" value={csrf} />
+        <input type="hidden" name="_action" value={statusToken} />
+        <label class="side-label" for={`status-${application.id}`}>
+          Update status
+        </label>
+        <div class="joined-row">
+          <select name="status" id={`status-${application.id}`} aria-label="New status">
             {/* Hold and Deny each need a reason, so each has its own form below. */}
             {STATUSES.filter(
               (status) =>
@@ -451,221 +448,18 @@ export const ManageApplication: FC<{
             ))}
           </select>
           <button class="btn" type="submit">
-            Set status
+            Save
           </button>
-        </form>
-      </div>
+        </div>
+      </form>
 
-      {/*
-        Management only, and separate from Claim beside it. Claiming is how the
-        people doing the work divide it up between them; this is somebody above
-        them handing it out, which is a different act and should not look like
-        the same button.
-      */}
-      {canAssign ? (
-        <details open={failed("handler")}>
-          <summary>Who's handling it</summary>
-          <form method="post" action={at("handler")}>
-            <input type="hidden" name="_csrf" value={csrf} />
-            <label>
-              Handler
-              <HandlerPicker
-                handlers={handlers}
-                current={held("handler", "handler") ?? application.claimedBy ?? ""}
-                members={members}
-              />
-              <span class="muted">
-                Everybody whose position lets them work on applications, by name. Pick
-                Nobody to take everybody off it. Whoever gains it and whoever
-                loses it are both told.
-              </span>
-            </label>
-            <button class="btn" type="submit">
-              Set the handler
-            </button>
-          </form>
-        </details>
-      ) : null}
-
-      {/*
-        First of the collapsed forms, and the only one that puts something in
-        two people's diaries. An application sitting at Interview with no time
-        against it is the commonest way one dies quietly, so the control for
-        fixing that comes before the letters.
-      */}
-      {/*
-        Open when there is nothing arranged, and open again when the applicant
-        has asked to move it — that request is the one thing on this page
-        somebody has to act on, and behind a collapsed summary it would sit
-        there for a week.
-      */}
-      <details
-        open={
-          failed("interview") ||
-          !application.interviewAt ||
-          application.interviewMoveNote
-            ? true
-            : undefined
-        }
-      >
-        <summary>
-          {application.interviewMoveNote
-            ? "⚠️ They've asked to move the interview"
-            : application.interviewAt
-              ? "Move or cancel the interview"
-              : "Arrange an interview"}
-        </summary>
-
-        {application.interviewAt ? (
-          <>
-            <p class="muted">
-              Currently <strong><When ms={application.interviewAt} /></strong>
-              {application.interviewWith ? (
-                <>
-                  {" "}
-                  with <Member id={application.interviewWith} names={members} />
-                </>
-              ) : null}
-              {application.interviewLocation ? <> · {application.interviewLocation}</> : null}
-              {" · "}
-              {interviewState(application)}. Setting a new time tells both of
-              them again, and asks the applicant to confirm afresh.
-            </p>
-            {application.interviewMoveNote ? (
-              <div class="notice">
-                <strong>They've asked to move it.</strong>{" "}
-                {application.interviewMoveNote}
-              </div>
-            ) : null}
-          </>
-        ) : null}
-
-        <form method="post" action={at("interview")}>
-          <input type="hidden" name="_csrf" value={csrf} />
-          <label>
-            When — UTC
-            <input
-              type="text"
-              name="when"
-              required
-              autocomplete="off"
-              value={held("interview", "when") ?? ""}
-              placeholder="12/SEP/2026 18:00, 19:00, or in 2d"
-            />
-          </label>
-          <label>
-            Who's holding it
-            <input
-              type="text"
-              name="with"
-              autocomplete="off"
-              value={
-                held("interview", "with") ??
-                application.interviewWith ??
-                application.claimedBy ??
-                viewerId
-              }
-              placeholder="A Discord user ID"
-            />
-            {/* A box rather than a picker: the gateway cache this page can
-                reach holds channels and roles, not every member of the server,
-                and a dropdown missing half the staff is worse than a field. */}
-            <span class="muted">
-              A Discord ID — yours is filled in. Whoever this is gets the
-              reminders.
-            </span>
-          </label>
-          <label>
-            Where
-            <input
-              type="text"
-              name="location"
-              autocomplete="off"
-              maxlength={120}
-              value={held("interview", "location") ?? application.interviewLocation ?? ""}
-              placeholder="The office on Little Bighorn, or a voice channel"
-            />
-          </label>
-          <label>
-            Anything they should know
-            <textarea
-              name="note"
-              rows={3}
-              maxlength={900}
-              autocomplete="off"
-              placeholder="Bring nothing. It's a chat, not a test."
-            >
-              {held("interview", "note") ?? application.interviewNote ?? ""}
-            </textarea>
-          </label>
-          <p class="muted">
-            Both of you are reminded beforehand, by DM. The applicant is also
-            told in their own thread, in case their DMs are shut.
-          </p>
-          <button class="btn" type="submit">
-            {application.interviewAt ? "Move it" : "Set the interview"}
-          </button>
-        </form>
-
-        {application.interviewAt ? (
-          <form
-            method="post"
-            action={`/applications/${application.id}/interview/clear`}
-          >
-            <input type="hidden" name="_csrf" value={csrf} />
-            <button class="btn ghost" type="submit">
-              Call it off
-            </button>
-            <span class="muted tiny">
-              Both of them are told. The application stays where it is.
-            </span>
-          </form>
-        ) : null}
-      </details>
-
-      <details open={failed("reply")}>
-        <summary>Reply to the applicant</summary>
-        <form method="post" action={at("reply")}>
-          <input type="hidden" name="_csrf" value={csrf} />
-          <textarea
-            name="body"
-            rows={8}
-            maxlength={1800}
-            required
-            autocomplete="off"
-            placeholder={`Sent to their thread and by DM. Templates: ${cannedTags.join(" ")}`}
-          >
-            {held("reply", "body") ?? ""}
-          </textarea>
-          {canDecide ? null : (
-            <p class="muted small">
-              <span class="mono">[accepted]</span> and <span class="mono">[denied]</span> need
-              Accept and deny, which your position doesn't open.
-            </p>
-          )}
-          <label>
-            Reason, if you use <span class="mono">[denied]</span>
-            <textarea name="reason" rows={2} maxlength={1000} autocomplete="off" placeholder="The letter gives them this.">
-              {held("reply", "reason") ?? ""}
-            </textarea>
-          </label>
-          <p class="muted">
-            A template that carries a decision moves the application too, and no
-            separate status message is sent on top of your letter.
-          </p>
-          <button class="btn" type="submit">
-            Send reply
-          </button>
-        </form>
-      </details>
-
-      <details open={failed("hold")}>
+      <details class="mini" open={failed("hold")}>
         <summary>Put on hold</summary>
         <form method="post" action={at("hold")}>
           <input type="hidden" name="_csrf" value={csrf} />
           <textarea
             name="reason"
-            rows={5}
+            rows={4}
             maxlength={1000}
             required
             autocomplete="off"
@@ -673,9 +467,8 @@ export const ManageApplication: FC<{
           >
             {held("hold", "reason") ?? ""}
           </textarea>
-          <p class="muted">
-            They're sent a letter setting these out as a list, plus a button to
-            correct their own answers.
+          <p class="muted tiny">
+            They're sent a letter setting these out as a list, plus a button to correct their own answers.
           </p>
           <button class="btn" type="submit">
             Hold
@@ -684,7 +477,7 @@ export const ManageApplication: FC<{
       </details>
 
       {application.status === "denied" || !canDecide ? null : (
-        <details open={failed("status") && held("status", "status") === "denied" ? true : undefined}>
+        <details class="mini" open={failed("status") && held("status", "status") === "denied" ? true : undefined}>
           <summary>Deny</summary>
           <form method="post" action={at("status")}>
             <input type="hidden" name="_csrf" value={csrf} />
@@ -694,7 +487,7 @@ export const ManageApplication: FC<{
               Why
               <textarea
                 name="reason"
-                rows={4}
+                rows={3}
                 maxlength={1000}
                 required
                 autocomplete="off"
@@ -703,9 +496,9 @@ export const ManageApplication: FC<{
                 {held("status", "reason") ?? ""}
               </textarea>
             </label>
-            <p class="muted">
-              They're told this with the decision, in their thread and by DM, and it stays on the history. To send
-              your own letter instead, reply with <span class="mono">[denied]</span>.
+            <p class="muted tiny">
+              They're told this with the decision, in their thread and by DM, and it stays on the history. To send your
+              own letter instead, reply with <span class="mono">[denied]</span>.
             </p>
             <button class="btn danger" type="submit">
               Deny
@@ -714,74 +507,272 @@ export const ManageApplication: FC<{
         </details>
       )}
 
-      <details open={failed("background-check")}>
-        <summary>Generate background check</summary>
-        <form method="post" action={at("background-check")}>
-          <input type="hidden" name="_csrf" value={csrf} />
-          <label>
-            Consent link{AUTHORISED_COMPANY ? <span class="muted"> (optional)</span> : null}
-            <input
-              type="url"
-              name="consent_url"
-              required={AUTHORISED_COMPANY ? undefined : true}
-              autocomplete="off"
-              value={
-                held("background-check", "consent_url") ??
-                application.consentUrl ??
-                defaultConsentUrl ??
-                ""
-              }
-              placeholder="https://…"
-            />
-          </label>
-          <label>
-            Your name
-            <input
-              type="text"
-              name="signed_by"
-              required
-              autocomplete="off"
-              value={held("background-check", "signed_by") ?? signingName}
-              maxlength={96}
-            />
-          </label>
-          <p class="muted tiny">
-            The request is for the <strong>LSPD</strong>: you'll fill it in on their{" "}
-            <a href={LSPD_RECORD_REQUEST_URL} target="_blank" rel="noopener noreferrer">
-              Community Portal
-            </a>
-            , signed in as yourself. This sets out every field it asks for, in its order, ready to copy.
-          </p>
-          <p class="muted tiny">
-            This is <strong>your</strong> name, as the employee filing the
-            request: the portal asks who is filing it and has them sign. The
-            applicant's own signature is on the consent record the link points at.
-          </p>
-          <button class="btn" type="submit">
-            Generate
-          </button>
-        </form>
-      </details>
-
-      {/*
-        Last, on its own, and a link rather than a button.
-        Everything above this line changes an application; this one ends it,
-        and it should not sit in the same row as Claim where a slipped click
-        can find it. The page it leads to is where the asking happens.
-      */}
-      {canDelete ? (
-        <p class="danger-zone">
-          <a class="btn ghost" href={`/applications/${application.id}/delete`}>
-            Delete this application
+      <p class="side-label">Employee record</p>
+      {application.status === "accepted" ? (
+        <p>
+          <a class="btn ghost small block" href={`/personnel/${application.id}`}>
+            Open their personnel file
           </a>
-          <span class="muted tiny">
-            For test applications. The board only, and there's no undo.
-          </span>
         </p>
-      ) : null}
-    </section>
+      ) : (
+        <p class="side-note">Made when they're accepted: setting Accepted puts them on the books.</p>
+      )}
+    </Sub>
   );
 };
+
+/** Who's handling it: claim it yourself, or (management) hand it to somebody. */
+const HandlerActions: FC<{ props: ManageProps }> = ({ props }) => {
+  const { application, viewerId, csrf, members, canAssign, handlers = [] } = props;
+  const { at, held, failed } = formsOf(props);
+  const claimedByYou = application.claimedBy === viewerId;
+  const claimedBySomeoneElse = application.claimedBy !== null && !claimedByYou;
+  return (
+    <Sub title="Handler assignment" icon="👤" open>
+      <p class="side-label">Current handler</p>
+      <p class="side-value">
+        {application.claimedBy ? <Member id={application.claimedBy} names={members} /> : <span class="muted">Nobody yet</span>}
+      </p>
+      <form method="post" action={`/applications/${application.id}/claim`}>
+        <input type="hidden" name="_csrf" value={csrf} />
+        <input type="hidden" name="claiming" value={claimedByYou ? "0" : "1"} />
+        <button class="btn ghost block" type="submit" disabled={claimedBySomeoneElse ? true : undefined}>
+          {claimedByYou ? "Release it" : claimedBySomeoneElse ? "Claimed by someone else" : "Claim it"}
+        </button>
+      </form>
+      {/*
+        Management only, and separate from Claim. Claiming is how the people
+        doing the work divide it up between them; this is somebody above them
+        handing it out, which is a different act.
+      */}
+      {canAssign ? (
+        <form method="post" action={at("handler")} class="joined">
+          <input type="hidden" name="_csrf" value={csrf} />
+          <label class="side-label" for={`handler-${application.id}`}>
+            Hand it to
+          </label>
+          <div class="joined-row" id={`handler-${application.id}`}>
+            <HandlerPicker handlers={handlers} current={held("handler", "handler") ?? application.claimedBy ?? ""} members={members} />
+            <button class="btn" type="submit">
+              Save
+            </button>
+          </div>
+          <p class={failed("handler") ? "side-note tone-warn" : "side-note"}>
+            Pick Nobody to take everybody off it. Whoever gains it and whoever loses it are both told.
+          </p>
+        </form>
+      ) : null}
+    </Sub>
+  );
+};
+
+/** The interview: arrange it, move it, or call it off. */
+const InterviewActions: FC<{ props: ManageProps }> = ({ props }) => {
+  const { application, viewerId, csrf, members } = props;
+  const { at, held, failed } = formsOf(props);
+  return (
+    <Sub
+      title="Interview management"
+      icon="📅"
+      id="interview-management"
+      // Open when nothing's arranged, and again when they've asked to move it:
+      // that request is the one thing here somebody has to act on.
+      open={failed("interview") || !application.interviewAt || Boolean(application.interviewMoveNote)}
+    >
+      {application.interviewMoveNote ? (
+        <div class="notice">
+          <strong>They've asked to move it.</strong> {application.interviewMoveNote}
+        </div>
+      ) : null}
+      <p class="side-label">{application.interviewAt ? "Move it" : "Arrange it"}</p>
+      <form method="post" action={at("interview")}>
+        <input type="hidden" name="_csrf" value={csrf} />
+        <label>
+          When (UTC)
+          <input
+            type="text"
+            name="when"
+            required
+            autocomplete="off"
+            value={held("interview", "when") ?? ""}
+            placeholder="12/SEP/2026 18:00, 19:00, or in 2d"
+          />
+        </label>
+        <label>
+          Who's holding it
+          <input
+            type="text"
+            name="with"
+            autocomplete="off"
+            value={held("interview", "with") ?? application.interviewWith ?? application.claimedBy ?? viewerId}
+            placeholder="A Discord user ID"
+          />
+          <span class="muted tiny">
+            A Discord ID; yours is filled in. Whoever this is gets the reminders.
+            {application.interviewWith ? (
+              <>
+                {" "}
+                Now: <Member id={application.interviewWith} names={members} />.
+              </>
+            ) : null}
+          </span>
+        </label>
+        <label>
+          Where
+          <input
+            type="text"
+            name="location"
+            autocomplete="off"
+            maxlength={120}
+            value={held("interview", "location") ?? application.interviewLocation ?? ""}
+            placeholder="The office on Little Bighorn, or a voice channel"
+          />
+        </label>
+        <label>
+          Anything they should know
+          <textarea name="note" rows={3} maxlength={900} autocomplete="off" placeholder="Bring nothing. It's a chat, not a test.">
+            {held("interview", "note") ?? application.interviewNote ?? ""}
+          </textarea>
+        </label>
+        <p class="muted tiny">
+          Both of you are reminded beforehand, by DM. The applicant is also told in their own thread, in case their DMs
+          are shut.{application.interviewAt ? " A new time asks them to confirm afresh." : ""}
+        </p>
+        <button class="btn block" type="submit">
+          {application.interviewAt ? "Move it" : "Set the interview"}
+        </button>
+      </form>
+      {application.interviewAt ? (
+        <form method="post" action={`/applications/${application.id}/interview/clear`} class="side-after">
+          <input type="hidden" name="_csrf" value={csrf} />
+          <button class="btn ghost block" type="submit">
+            Call it off
+          </button>
+          <p class="side-note">Both of them are told. The application stays where it is.</p>
+        </form>
+      ) : null}
+      <p class="side-after">
+        <a class="btn ghost small block" href="#interview-log">
+          View the interview log
+        </a>
+      </p>
+    </Sub>
+  );
+};
+
+/** The LSPD background check request, set out ready to copy. */
+const BackgroundCheckAction: FC<{ props: ManageProps }> = ({ props }) => {
+  const { application, csrf, signingName, defaultConsentUrl } = props;
+  const { at, held, failed } = formsOf(props);
+  return (
+    <Sub title="Background check" icon="🔎" open={failed("background-check")}>
+      <form method="post" action={at("background-check")}>
+        <input type="hidden" name="_csrf" value={csrf} />
+        <label>
+          Consent link{AUTHORISED_COMPANY ? <span class="muted"> (optional)</span> : null}
+          <input
+            type="url"
+            name="consent_url"
+            required={AUTHORISED_COMPANY ? undefined : true}
+            autocomplete="off"
+            value={held("background-check", "consent_url") ?? application.consentUrl ?? defaultConsentUrl ?? ""}
+            placeholder="https://…"
+          />
+        </label>
+        <label>
+          Your name
+          <input
+            type="text"
+            name="signed_by"
+            required
+            autocomplete="off"
+            value={held("background-check", "signed_by") ?? signingName}
+            maxlength={96}
+          />
+        </label>
+        <p class="muted tiny">
+          The request is for the <strong>LSPD</strong>: you'll fill it in on their{" "}
+          <a href={LSPD_RECORD_REQUEST_URL} target="_blank" rel="noopener noreferrer">
+            Community Portal
+          </a>
+          , signed in as yourself. This sets out every field it asks for, in its order, ready to copy. The name is
+          yours, as the employee filing it; the applicant's signature is on the consent record.
+        </p>
+        <button class="btn block" type="submit">
+          Generate
+        </button>
+      </form>
+    </Sub>
+  );
+};
+
+/** Writing to the applicant: a letter, or one of the templates. */
+const ReplyComposer: FC<{ props: ManageProps }> = ({ props }) => {
+  const { cannedTags, canDecide = true } = props;
+  const { at, held, failed } = formsOf(props);
+  return (
+    <details class="composer" open={failed("reply")}>
+      <summary class="btn">✎ Write reply</summary>
+      <form method="post" action={at("reply")}>
+        <input type="hidden" name="_csrf" value={props.csrf} />
+        <textarea
+          name="body"
+          rows={8}
+          maxlength={1800}
+          required
+          autocomplete="off"
+          placeholder={`Sent to their thread and by DM. Templates: ${cannedTags.join(" ")}`}
+        >
+          {held("reply", "body") ?? ""}
+        </textarea>
+        {canDecide ? null : (
+          <p class="muted small">
+            <span class="mono">[accepted]</span> and <span class="mono">[denied]</span> need Accept and deny, which your
+            position doesn't open.
+          </p>
+        )}
+        <label>
+          Reason, if you use <span class="mono">[denied]</span>
+          <textarea name="reason" rows={2} maxlength={1000} autocomplete="off" placeholder="The letter gives them this.">
+            {held("reply", "reason") ?? ""}
+          </textarea>
+        </label>
+        <p class="muted tiny">
+          A template that carries a decision moves the application too, and no separate status message is sent on top
+          of your letter.
+        </p>
+        <button class="btn" type="submit">
+          Send reply
+        </button>
+      </form>
+    </details>
+  );
+};
+
+/**
+ * The recruitment actions, down the side: status, handler, interview and the
+ * background check, then, last and on its own, deleting it.
+ */
+export const RecruitmentActions: FC<{ props: ManageProps }> = ({ props }) => (
+  <>
+    <StatusActions props={props} />
+    <HandlerActions props={props} />
+    <InterviewActions props={props} />
+    <BackgroundCheckAction props={props} />
+    {/*
+      A link rather than a button, and apart from the rest: everything above
+      changes an application; this ends it. The page it leads to asks.
+    */}
+    {props.canDelete ? (
+      <p class="danger-zone side-after">
+        <a class="btn ghost small" href={`/applications/${props.application.id}/delete`}>
+          Delete this application
+        </a>
+        <span class="muted tiny">For test applications. The board only, and there's no undo.</span>
+      </p>
+    ) : null}
+  </>
+);
 
 /**
  * The page that asks before deleting one.
@@ -1026,6 +1017,95 @@ export const BackgroundCheckOutput: FC<{
   </>
 );
 
+/** A card on the application's page: a heading that folds it, with a count where it has one. */
+const Panel: FC<{
+  title: string;
+  mark: IconName;
+  id?: string;
+  count?: number;
+  open?: boolean;
+  /** Remembers whether it was left open or shut, in this browser, across applications. */
+  fold?: string;
+  class?: string;
+  children?: unknown;
+}> = ({ title, mark, id, count, open, fold, children, class: extra }) => (
+  <details class={extra ? `panel ${extra}` : "panel"} id={id} open={open ? true : undefined} data-fold={fold}>
+    <summary class="panel-head">
+      <span class="panel-ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon(mark) }} />
+      <span class="panel-title">{title}</span>
+      {count !== undefined ? <span class="panel-count">{count}</span> : null}
+    </summary>
+    <div class="panel-body">{children as never}</div>
+  </details>
+);
+
+/** Two letters for somebody, for the round mark beside what they wrote. */
+function initials(name: string): string {
+  const parts = name.replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts.at(-1)![0] : "")).toUpperCase();
+}
+
+export interface CaseNotesView {
+  notes: CaseNote[];
+  csrf: string;
+  viewerId: string;
+  /** Whether the viewer may write one: Work on applications. */
+  canWrite: boolean;
+  /** Management takes down anybody's. */
+  canDeleteAny: boolean;
+  /** What they'd typed, when adding one was refused. */
+  draft: string | null;
+}
+
+/** Staff's notes to each other on this application. Never sent anywhere. */
+const CaseNotes: FC<{ application: ApplicationRow; view: CaseNotesView }> = ({ application, view }) => (
+  <Panel title="Case notes" mark="records" id="case-notes" count={view.notes.length} open>
+    <div class="panel-bar">
+      <span class="muted small">Internal notes for staff. The applicant never sees these.</span>
+    </div>
+    {view.canWrite ? (
+      <details class="mini add-note" open={view.draft !== null ? true : undefined}>
+        <summary>＋ Add note</summary>
+        <form method="post" action={`/applications/${application.id}/notes`}>
+          <input type="hidden" name="_csrf" value={view.csrf} />
+          <textarea name="body" rows={5} maxlength={4000} required autocomplete="off" placeholder="How the interview went, something to check, what to do next…">
+            {view.draft ?? ""}
+          </textarea>
+          <button class="btn" type="submit">
+            Add note
+          </button>
+        </form>
+      </details>
+    ) : null}
+    {view.notes.length === 0 ? (
+      <p class="muted small">No notes yet.</p>
+    ) : (
+      view.notes.map((note) => (
+        <article class="case-note" id={`note-${note.id}`}>
+          <header>
+            <span class="avatar small" aria-hidden="true">
+              {initials(note.authorName)}
+            </span>
+            <strong>{note.authorName}</strong>
+            <span class="muted tiny">
+              <When ms={note.createdAt} />
+            </span>
+          </header>
+          <div class="body" dangerouslySetInnerHTML={{ __html: renderDiscordMarkdown(note.body, {}) }} />
+          {note.authorId === view.viewerId || view.canDeleteAny ? (
+            <form method="post" action={`/applications/${application.id}/notes/${note.id}/delete`} class="note-tools">
+              <input type="hidden" name="_csrf" value={view.csrf} />
+              <button class="btn ghost small" type="submit">
+                Delete
+              </button>
+            </form>
+          ) : null}
+        </article>
+      ))
+    )}
+  </Panel>
+);
+
 export const ApplicationDetail: FC<{
   application: ApplicationRow;
   answers: Map<string, string>;
@@ -1037,9 +1117,13 @@ export const ApplicationDetail: FC<{
   names: MentionNames;
   /** Nicknames for the people this page names, looked up as it is drawn. */
   members: MemberNames;
-  /** The management panel, when the viewer may act. */
-  manage?: unknown;
-  /** The filed interviews, which are their own section. */
+  /** The name each staff member who replied goes by on their file, else Discord's. */
+  staffNames?: Map<string, string>;
+  /** The recruitment actions, when the viewer may act. */
+  manage?: ManageProps | null;
+  /** Staff's own notes on it. */
+  caseNotes?: CaseNotesView | null;
+  /** The background check and the filed interviews. */
   recordings?: unknown;
   /** Said first, where they're on the blacklist or the OOC ban list. */
   warning?: unknown;
@@ -1051,7 +1135,9 @@ export const ApplicationDetail: FC<{
   applicantMessages,
   names,
   members,
+  staffNames,
   manage,
+  caseNotes,
   recordings,
   warning,
 }) => {
@@ -1068,275 +1154,289 @@ export const ApplicationDetail: FC<{
   )[] = [
     ...replies.map((reply) => ({ kind: "staff" as const, at: reply.createdAt, reply })),
     ...applicantMessages.map((message) => ({ kind: "applicant" as const, at: message.createdAt, message })),
-  ].sort((one, two) => one.at - two.at);
+    // Newest first, as a reviewer reads it: the latest word is the one that matters.
+  ].sort((one, two) => two.at - one.at);
+  const answered = questions.filter((question) => answers.get(question.id)?.trim()).length;
+  // While it's still being read, the answers are what matter; after, the conversation.
+  const reading = application.status === "pending" || application.status === "under_review";
+  const staffName = (id: string) => staffNames?.get(id) ?? names.users?.get(id) ?? members.get(id) ?? id;
 
   return (
-    <>
-      <h1>
-        Application #{application.sequence} —{" "}
-        {[answers.get("first_name"), answers.get("surname")]
-          .filter(Boolean)
-          .join(" ") || "Unnamed"}
-      </h1>
-      <p class="sub">
-        <Tag tone={tone(application.status)}>
-          {STATUS_META[application.status].emoji}{" "}
-          {STATUS_META[application.status].label}
-        </Tag>{" "}
-        · {trackLabel(application.track)} · submitted{" "}
-        <When ms={application.submittedAt} />
-        {application.staffThreadId ? (
-          <>
-            {" "}
-            ·{" "}
-            <a
-              href={`https://discord.com/channels/${application.guildId}/${application.staffThreadId}`}
-            >
-              Open in Discord
-            </a>
-          </>
-        ) : null}
-      </p>
+    <div class="app-page">
+      <header class="app-head">
+        <h1>
+          Application #{application.sequence} — {[answers.get("first_name"), answers.get("surname")].filter(Boolean).join(" ") || "Unnamed"}
+        </h1>
+        <p class="sub">
+          <Tag tone={tone(application.status)}>
+            {STATUS_META[application.status].emoji} {STATUS_META[application.status].label}
+          </Tag>{" "}
+          · {trackLabel(application.track)} · submitted <When ms={application.submittedAt} />
+          {application.staffThreadId ? (
+            <>
+              {" "}
+              · <a href={`https://discord.com/channels/${application.guildId}/${application.staffThreadId}`}>Open in Discord</a>
+            </>
+          ) : null}
+        </p>
+      </header>
 
       {warning as never}
-      {manage as never}
 
-      <h2>Answers</h2>
-      <dl class="record">
-        {questions.map((question) => {
-          const value = answers.get(question.id)?.trim();
-          const isOoc = question.id.startsWith("ooc_") || question.id === "felony";
-          return (
-            <>
-              <dt>{question.label}</dt>
-              <dd class={isOoc ? "ooc" : undefined}>
-                {value ? (
-                  question.id === "dob" && parsedDob ? (
-                    <>
-                      {value}{" "}
-                      <span class="muted">(age {calculateAge(parsedDob)})</span>
-                    </>
-                  ) : (
-                    value
-                  )
-                ) : (
-                  <span class="muted">—</span>
-                )}
-              </dd>
-            </>
-          );
-        })}
-      </dl>
-
-      <h2>Record</h2>
-      <dl class="record">
-        <dt>Applicant</dt>
-        <dd>
-          <Member id={application.userId} names={members} />
-          {/* The number as well as the name, here alone: this is the record of
-              who applied, and pasting it into Discord's search is a thing
-              somebody actually does from this page. */}
-          <div class="id mono">{application.userId}</div>
-        </dd>
-        {/* Above "claimed by", because a time somebody has to turn up to
-            outranks a note about who is handling the paperwork. */}
-        <dt>Interview</dt>
-        <dd>
-          {application.interviewAt ? (
-            <>
-              <When ms={application.interviewAt} />
-              {application.interviewWith ? (
-                <>
-                  {" "}
-                  with <Member id={application.interviewWith} names={members} />
-                </>
-              ) : null}
-              {" · "}
-              <span
-                class={
-                  application.interviewMoveNote
-                    ? "tone-warn"
-                    : application.interviewConfirmedAt
-                      ? "tone-ok"
-                      : "muted"
-                }
-              >
+      {/* The interview, across the top: a time somebody has to turn up to outranks the rest. */}
+      <Panel title={application.interviewAt ? "Interview" : "Interview: none arranged"} mark="meetings" id="interview" open={Boolean(application.interviewAt)} class="app-interview">
+        {application.interviewAt ? (
+          <div class="interview-strip">
+            <div>
+              <span class="side-label">When</span>
+              <strong>
+                <When ms={application.interviewAt} />
+              </strong>
+            </div>
+            <div>
+              <span class="side-label">With</span>
+              {application.interviewWith ? <Member id={application.interviewWith} names={members} /> : <span class="muted">Nobody named</span>}
+            </div>
+            <div>
+              <span class="side-label">Where</span>
+              {application.interviewLocation ?? <span class="muted">Not said</span>}
+            </div>
+            <div>
+              <span class="side-label">Confirmed</span>
+              <span class={application.interviewMoveNote ? "tone-warn" : application.interviewConfirmedAt ? "tone-ok" : "muted"}>
                 {interviewState(application)}
               </span>
-              {application.interviewMoveNote ? (
-                <div class="tiny">"{application.interviewMoveNote}"</div>
-              ) : null}
-              {application.interviewLocation ? (
-                <div class="tiny muted">{application.interviewLocation}</div>
-              ) : null}
-              {application.interviewNote ? (
-                <div class="tiny muted">{application.interviewNote}</div>
-              ) : null}
-            </>
-          ) : (
-            <span class="muted">none arranged</span>
-          )}
-        </dd>
-        <dt>Claimed by</dt>
-        <dd>
-          {application.claimedBy ? (
-            <Member id={application.claimedBy} names={members} />
-          ) : (
-            <span class="muted">nobody</span>
-          )}
-        </dd>
-        <dt>Routing number</dt>
-        <dd class="mono">
-          {application.routingNumber ?? <span class="muted">not supplied</span>}
-        </dd>
-        <dt>Consent record</dt>
-        <dd>
+            </div>
+            {application.interviewMoveNote ? (
+              <div class="notice wide">
+                <strong>They've asked to move it:</strong> "{application.interviewMoveNote}"
+                {manage ? (
+                  <>
+                    {" "}
+                    <a href="#interview-management">Move it</a>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+            {application.interviewNote ? <p class="muted small wide">{application.interviewNote}</p> : null}
+          </div>
+        ) : (
+          <p class="muted">
+            None arranged.{manage ? (
+              <>
+                {" "}
+                <a href="#interview-management">Arrange one</a> under Interview management.
+              </>
+            ) : null}
+          </p>
+        )}
+      </Panel>
+
+      <div class="app-layout">
+        <div class="app-main">
+          <Panel title="Application responses" mark="applications" id="responses" count={answered} open={reading} fold="app-responses">
+            <dl class="record">
+              {questions.map((question) => {
+                const value = answers.get(question.id)?.trim();
+                const isOoc = question.id.startsWith("ooc_") || question.id === "felony";
+                return (
+                  <>
+                    <dt>{question.label}</dt>
+                    <dd class={isOoc ? "ooc" : undefined}>
+                      {value ? (
+                        question.id === "dob" && parsedDob ? (
+                          <>
+                            {value} <span class="muted">(age {calculateAge(parsedDob)})</span>
+                          </>
+                        ) : (
+                          value
+                        )
+                      ) : (
+                        <span class="muted">—</span>
+                      )}
+                    </dd>
+                  </>
+                );
+              })}
+            </dl>
+          </Panel>
+
           {/*
-            Checked even though the only thing that writes this column is the
-            bot's own upload. It is one refactor away from being somewhere a
-            person can type, and a link that runs script on a page carrying
-            dates of birth, addresses and routing numbers is not a mistake
-            worth leaving room for.
+            Both sides, newest first: what staff sent, and what the applicant
+            wrote back from the website, their thread or a DM. Reading only one
+            half of a conversation is how somebody asks a question that was
+            answered yesterday.
           */}
-          {application.consentUrl && isSafeHref(application.consentUrl) ? (
-            <a href={application.consentUrl} rel="noreferrer">
-              signed image
-            </a>
-          ) : application.consentUrl ? (
-            <span class="muted">hosted somewhere that isn't a web link</span>
-          ) : (
-            <span class="muted">not hosted</span>
-          )}
-        </dd>
-      </dl>
+          <Panel title="Conversation" mark="mail" id="conversation" count={conversation.length} open>
+            <div class="panel-bar">
+              {manage ? <ReplyComposer props={manage} /> : null}
+              <a class="btn ghost small" href="#interview-log">
+                View interview log
+              </a>
+              <span class="muted tiny panel-bar-note">Replies go to the applicant's thread and DMs</span>
+            </div>
+            {conversation.length === 0 ? (
+              <Empty>Nothing said either way yet.</Empty>
+            ) : (
+              conversation.map((entry) =>
+                entry.kind === "staff" ? (
+                  <article class="message msg-card" id={`reply-${entry.reply.id}`}>
+                    <header>
+                      <span class="avatar" aria-hidden="true">
+                        {initials(staffName(entry.reply.actorId))}
+                      </span>
+                      <div class="msg-who">
+                        <strong>{staffName(entry.reply.actorId)}</strong>
+                        <span class="msg-meta">
+                          Reply #{entry.reply.id} · <span class="role staff">Staff</span>
+                        </span>
+                      </div>
+                      <span class="msg-when">
+                        <When ms={entry.reply.createdAt} />
+                      </span>
+                    </header>
+                    {/* Rendered rather than printed: the letters use headings,
+                        bold and bullets. Escaped inside the renderer. */}
+                    <div class="body" dangerouslySetInnerHTML={{ __html: renderDiscordMarkdown(entry.reply.body, names) }} />
+                    <footer class="msg-foot">
+                      {entry.reply.deliveredToThread && entry.reply.deliveredToDm
+                        ? "Sent to their thread and by DM"
+                        : entry.reply.deliveredToThread
+                          ? "Sent to their thread only"
+                          : entry.reply.deliveredToDm
+                            ? "Sent by DM only"
+                            : "Not delivered"}
+                    </footer>
+                  </article>
+                ) : (
+                  <article class="message msg-card from-applicant">
+                    <header>
+                      <span class="avatar applicant" aria-hidden="true">
+                        {initials(applicantName)}
+                      </span>
+                      <div class="msg-who">
+                        <strong>{applicantName}</strong>
+                        <span class="msg-meta">
+                          {SOURCE_LABEL[entry.message.source]} · <span class="role applicant">Applicant</span>
+                          {entry.message.editedAt ? " · edited" : ""}
+                        </span>
+                      </div>
+                      <span class="msg-when">
+                        <When ms={entry.message.createdAt} />
+                      </span>
+                    </header>
+                    {entry.message.body ? (
+                      <div class="body" dangerouslySetInnerHTML={{ __html: renderDiscordMarkdown(entry.message.body, names) }} />
+                    ) : (
+                      <p class="muted">(no words)</p>
+                    )}
+                    {entry.message.attachments.length > 0 ? (
+                      <p class="tiny muted attachments">
+                        Attached:{" "}
+                        {entry.message.attachments.map((url, i) =>
+                          isSafeHref(url) ? (
+                            <>
+                              {i > 0 ? " · " : ""}
+                              <a href={url} rel="noreferrer" target="_blank">
+                                {attachmentName(url, i)}
+                              </a>
+                            </>
+                          ) : null,
+                        )}{" "}
+                        (Discord's links to these stop working after a while)
+                      </p>
+                    ) : null}
+                    {entry.message.jumpUrl && isSafeHref(entry.message.jumpUrl) ? (
+                      <footer class="msg-foot">
+                        <a href={entry.message.jumpUrl}>See it in Discord</a>
+                      </footer>
+                    ) : null}
+                  </article>
+                ),
+              )
+            )}
+          </Panel>
 
-      {recordings as never}
+          <Panel title="Background check and interview log" mark="records" id="interview-log" open class="app-files">
+            {recordings as never}
+          </Panel>
 
-      <h2>Status history</h2>
-      {history.length === 0 ? (
-        <Empty>No changes recorded.</Empty>
-      ) : (
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>When</th>
-                <th>Change</th>
-                <th>By</th>
-                <th>Note</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((entry) => (
-                <tr>
-                  <td>
-                    <When ms={entry.createdAt} />
-                  </td>
-                  <td>
-                    {entry.fromStatus && isStatus(entry.fromStatus)
-                      ? STATUS_META[entry.fromStatus].label
-                      : "—"}{" "}
-                    →{" "}
-                    <strong>
-                      {isStatus(entry.toStatus)
-                        ? STATUS_META[entry.toStatus].label
-                        : entry.toStatus}
-                    </strong>
-                  </td>
-                  <td>
-                    <Member id={entry.actorId} names={members} />
-                  </td>
-                  <td>{entry.note ?? <span class="muted">—</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Panel title="Status history" mark="activity" id="history" count={history.length} fold="app-history">
+            {history.length === 0 ? (
+              <Empty>No changes recorded.</Empty>
+            ) : (
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>When</th>
+                      <th>Change</th>
+                      <th>By</th>
+                      <th>Note</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.map((entry) => (
+                      <tr>
+                        <td>
+                          <When ms={entry.createdAt} />
+                        </td>
+                        <td>
+                          {entry.fromStatus && isStatus(entry.fromStatus) ? STATUS_META[entry.fromStatus].label : "—"} →{" "}
+                          <strong>{isStatus(entry.toStatus) ? STATUS_META[entry.toStatus].label : entry.toStatus}</strong>
+                        </td>
+                        <td>
+                          <Member id={entry.actorId} names={members} />
+                        </td>
+                        <td>{entry.note ?? <span class="muted">—</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
         </div>
-      )}
 
-      {/*
-        Both sides, in the order they were said: what Human Resources sent,
-        and what the applicant wrote back from the website, their thread or a
-        DM. Reading only one half of a conversation is how somebody ends up
-        asking a question that was answered yesterday.
-      */}
-      <h2>Conversation</h2>
-      {conversation.length === 0 ? (
-        <Empty>Nothing said either way yet.</Empty>
-      ) : (
-        conversation.map((entry) =>
-          entry.kind === "staff" ? (
-            <article class="message">
-              <header>
-                <strong class="mono">{names.users?.get(entry.reply.actorId) ?? entry.reply.actorId}</strong>
-                <span class="muted">
-                  {" "}
-                  · to them · <When ms={entry.reply.createdAt} /> ·{" "}
-                  {entry.reply.deliveredToThread && entry.reply.deliveredToDm
-                    ? "thread and DM"
-                    : entry.reply.deliveredToThread
-                      ? "thread only"
-                      : entry.reply.deliveredToDm
-                        ? "DM only"
-                        : "not delivered"}
-                </span>
-              </header>
-              {/* Rendered rather than printed: the canned letters use headings,
-                  bold and bullets, and raw asterisks make a carefully written
-                  letter look like a config file. Escaped inside the renderer. */}
-              <div
-                class="body"
-                dangerouslySetInnerHTML={{
-                  __html: renderDiscordMarkdown(entry.reply.body, names),
-                }}
-              />
-            </article>
-          ) : (
-            <article class="message from-applicant">
-              <header>
-                <strong>{applicantName}</strong>
-                <span class="muted">
-                  {" "}
-                  · <When ms={entry.message.createdAt} /> · {SOURCE_LABEL[entry.message.source]}
-                  {entry.message.editedAt ? " · edited" : ""}
-                  {entry.message.jumpUrl && isSafeHref(entry.message.jumpUrl) ? (
-                    <>
-                      {" · "}
-                      <a href={entry.message.jumpUrl}>see it in Discord</a>
-                    </>
-                  ) : null}
-                </span>
-              </header>
-              {entry.message.body ? (
-                <div
-                  class="body"
-                  dangerouslySetInnerHTML={{
-                    __html: renderDiscordMarkdown(entry.message.body, names),
-                  }}
-                />
-              ) : (
-                <p class="muted">(no words)</p>
-              )}
-              {entry.message.attachments.length > 0 ? (
-                <p class="tiny muted attachments">
-                  Attached:{" "}
-                  {entry.message.attachments.map((url, i) =>
-                    isSafeHref(url) ? (
-                      <>
-                        {i > 0 ? " · " : ""}
-                        <a href={url} rel="noreferrer" target="_blank">
-                          {attachmentName(url, i)}
-                        </a>
-                      </>
-                    ) : null,
-                  )}{" "}
-                  (Discord's links to these stop working after a while)
-                </p>
-              ) : null}
-            </article>
-          ),
-        )
-      )}
-    </>
+        <aside class="app-side">
+          {manage ? (
+            <Panel title="Recruitment actions" mark="settings" id="actions" open>
+              <RecruitmentActions props={manage} />
+            </Panel>
+          ) : null}
+
+          <Panel title="Applicant" mark="roster" id="applicant" open>
+            <dl class="side-record">
+              <dt>Discord</dt>
+              <dd>
+                <Member id={application.userId} names={members} />
+                {/* The number too, here alone: pasting it into Discord's search
+                    is a thing somebody actually does from this page. */}
+                <div class="id mono tiny">{application.userId}</div>
+              </dd>
+              <dt>Routing number</dt>
+              <dd class="mono">{application.routingNumber ?? <span class="muted">not supplied</span>}</dd>
+              <dt>Consent record</dt>
+              <dd>
+                {/* Checked even though only the bot's own upload writes it: a link
+                    that runs script on a page with dates of birth and routing
+                    numbers is not a mistake worth leaving room for. */}
+                {application.consentUrl && isSafeHref(application.consentUrl) ? (
+                  <a href={application.consentUrl} rel="noreferrer">
+                    signed image
+                  </a>
+                ) : application.consentUrl ? (
+                  <span class="muted">hosted somewhere that isn't a web link</span>
+                ) : (
+                  <span class="muted">not hosted</span>
+                )}
+              </dd>
+            </dl>
+          </Panel>
+
+          {caseNotes ? <CaseNotes application={application} view={caseNotes} /> : null}
+        </aside>
+      </div>
+    </div>
   );
 };
