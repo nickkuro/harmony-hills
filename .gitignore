@@ -15,5 +15,7 @@ data/
 .env.*
 !.env.example
 
-# Throwaway build used by the local test harness
+# Throwaway builds used by the tests
 .tmpbuild/
+.testbuild/
+.testbuild-old/

@@ -1371,6 +1371,35 @@ State lives entirely in SQLite (`DATABASE_PATH`, default
 `./data/applications.sqlite`), so restarts mid-application are safe: the
 applicant just carries on from the question they were on.
 
+### Tests
+
+```
+npm test                   # build, then run every test
+npm test -- registrations  # only tests whose names contain "registrations"
+npm test -- --verbose      # list every check, not only failures
+TEST_SHOTS=./shots npm test   # keep the screenshots the browser checks take
+```
+
+Each file in `test/` boots the real dashboard and website against its own
+throwaway database, with a stand-in for Discord (and, for paid votes, for the
+bank), and checks what a person would see and do: entering a contest, voting,
+paying, editing the farm jobs sheet, scheduling a closure and so on. `npm test`
+builds into `.testbuild/` first and runs the files one after another, about
+half a minute in all.
+
+- **Browser checks** (pages render without script errors, nothing scrolls
+  sideways on a phone, keyboard moves in the sheet) need
+  [Playwright](https://playwright.dev). It isn't a dependency of the bot; where
+  it isn't installed those checks are skipped and the rest still run.
+- **Migration tests** open a database made by an older version of the code, to
+  prove an upgrade keeps everybody's data. They build that version from git
+  history once, into `.testbuild-old/`, and are skipped in a checkout whose
+  history doesn't reach back that far.
+
+Shared helpers are in `test/support/`: `boot.mjs` starts the dashboard, and
+`env.mjs` has the paths, a picture to upload, and the browser and old-build
+helpers.
+
 ---
 
 ## Shifts and attendance
