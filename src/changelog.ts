@@ -33,6 +33,32 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-28-market-update",
+    at: "2026-12-28T12:00:00Z",
+    title: "Paid farm jobs, contests, refunds and a monthly report",
+    body: [
+      "**Farm jobs**",
+      "- Paid jobs: pick one with `/farmtask`, send proof, and get paid once staff approve it. Proof can be checked straight from its Discord post.",
+      "- The whole catalogue can be edited in a sheet, a column at a time if need be.",
+      "",
+      "**Registrations for any event**",
+      "- Each asks its own questions, and can be free or paid, take several entries each, and pick winners by a staff pick or a public vote, at a time set up front.",
+      "- Votes can cost money, entries can be checked before they go up, and openings and results are announced in Discord. Entries export to a spreadsheet.",
+      "",
+      "**Money**",
+      "- **Treasury → Refunds**: money owed back is noted by the bot, and sent through Fleeca, marked refunded by hand, or kept with a reason.",
+      "- **Treasury → Monthly report**: what came in and from where, what went out, and the year so far.",
+      "- Every event gets a **wrap-up**: who worked it, what it took in, who won, and sentences for a news post.",
+      "",
+      "**The dashboard**",
+      "- **Search** finds people, applications, entries, farm jobs, incidents, policies and your mail. **Who can do what** lists every permission and who holds it.",
+      "- Applications open as cards, with private **case notes**. Activity checks are sent from the Activity page.",
+      "- Applications can be **closed on a schedule**, for holidays and the like.",
+      "- What the website says about each position is written on the dashboard, and each can have a photo.",
+      "- The bot tidies away Discord's \"started a thread\" notices.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-06-harmony-hills",
     at: "2026-12-06T12:00:00Z",
     title: "Welcome to Harmony Hills",
