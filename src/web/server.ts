@@ -267,10 +267,12 @@ import * as treasuryOps from "../ops/treasury.js";
 import * as budgetOps from "../ops/budget.js";
 import * as recordingOps from "../ops/recordings.js";
 import {
+  ActivityCheckPreview,
   ActivityPage,
   ActivitySummary,
   ArchivePage,
 } from "./routes/activity.js";
+import * as activityChecks from "../ops/activityChecks.js";
 import {
   activityFor,
   buildActivity,
@@ -4816,9 +4818,68 @@ export function createWebServer(
         positions: positionsHeld(everyone),
         byName,
         archived,
+        // Checks are conduct records: their answers are for whoever can see those.
+        checks: viewer.can("discipline")
+          ? {
+              latest: activityChecks.latestChecks(web.guildId),
+              canSend: viewer.can("discipline.issue"),
+              csrf: viewer.session.csrfToken,
+              defaultDays: store.getConfig(web.guildId).activityCheckDays,
+            }
+          : undefined,
       }),
       { wide: true },
     );
+  });
+
+  // Activity checks from the activity page: see who'd be asked, then send.
+  app.post("/activity/checks", gate("discipline.issue"), async (c) => {
+    const viewer = c.get("viewer");
+    const body = await c.req.parseBody({ all: true });
+    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+    if (failure) {
+      c.status(403);
+      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/activity" }));
+    }
+    const days = activityChecks.readCheckDays(field(body, "days"), store.getConfig(web.guildId).activityCheckDays);
+    const plan = days.ok ? activityChecks.planChecks(web.guildId, fields(body, "who")) : days;
+    if (!plan.ok || !days.ok) {
+      setFlash(c, web, { tone: "bad", lines: [plan.ok ? (days as { reason: string }).reason : plan.reason] });
+      return c.redirect("/activity");
+    }
+    return shell(
+      c,
+      "Send activity checks",
+      ActivityCheckPreview({
+        ...plan.value,
+        days: days.value,
+        note: field(body, "note").trim().slice(0, 500) || null,
+        csrf: viewer.session.csrfToken,
+        token: issueActionToken(viewer, "activity:checks"),
+      }),
+    );
+  });
+
+  app.post("/activity/checks/send", gate("discipline.issue"), async (c) => {
+    const viewer = c.get("viewer");
+    const body = await c.req.parseBody({ all: true });
+    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+    if (failure) {
+      c.status(403);
+      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/activity" }));
+    }
+    // A refresh, or a second press, must not DM everybody twice.
+    if (!once(viewer, "activity:checks", body)) {
+      setFlash(c, web, spent);
+      return c.redirect("/activity");
+    }
+    const days = activityChecks.readCheckDays(field(body, "days"), store.getConfig(web.guildId).activityCheckDays);
+    const result = days.ok
+      ? activityChecks.startChecks(client, viewer.member.id, web.guildId, { userIds: fields(body, "who"), days: days.value, note: field(body, "note") })
+      : days;
+    if (result.ok) result.value.done.catch((error) => console.warn("[activity] checks didn't all send", error));
+    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+    return c.redirect("/activity");
   });
 
   /**

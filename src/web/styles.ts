@@ -747,6 +747,25 @@ details.mini form { display: flex; flex-direction: column; gap: 8px; }
   .app-page .panel-bar-note { margin-left: 0; }
   .app-page .msg-card header { flex-wrap: wrap; }
 }
+/* Activity checks on the activity page. */
+.check-intro { margin: 18px 0 6px; }
+.check-intro h2 { margin: 0 0 4px; }
+.check-intro p { margin: 0 0 10px; }
+.check-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; }
+.check-bar {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 14px 0 10px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+}
+.check-bar > strong { flex: 1 0 100%; font-size: 13px; color: var(--heading); }
+.check-bar label { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 12px; }
+.check-bar input[name="days"] { width: 5em; margin: 0; }
+.check-bar .check-note { flex: 1 1 240px; }
+.check-bar .check-note input { width: 100%; margin: 0; }
+.check-form .tick-col { width: 1%; text-align: center; }
+.check-form .tick-col input { width: 16px; height: 16px; margin: 0; }
+.check-skipped { padding-left: 18px; }
+.check-send { display: flex; gap: 10px; margin-top: 16px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* The monthly money report. */
 .report-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
 .report-pick select { width: auto; margin: 0; }

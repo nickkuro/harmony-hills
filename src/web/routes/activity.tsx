@@ -15,9 +15,67 @@ import {
 import {
   EMPLOYMENT_STATUS_META,
   statusesIn,
+  type DisciplinaryRow,
   type EmploymentStatus,
   type StandingGroup,
 } from "../../types.js";
+import type { CheckCandidate, CheckSkip } from "../../ops/activityChecks.js";
+
+/** What the activity page needs for activity checks. */
+export interface ActivityChecks {
+  /** Each person's latest check, by Discord ID. */
+  latest: Map<string, DisciplinaryRow>;
+  /** Whether the viewer may send them: File conduct records. */
+  canSend: boolean;
+  csrf: string;
+  /** How long they get to answer, unless changed: the setting's. */
+  defaultDays: number;
+}
+
+/** Somebody's latest check, in a word or two, with how it's going. */
+const CheckState: FC<{ check: DisciplinaryRow | undefined }> = ({ check }) => {
+  if (!check) return <span class="muted">—</span>;
+  if (check.state === "pending") {
+    const due = check.deadlineAt ? Math.ceil((check.deadlineAt - Date.now()) / 86_400_000) : null;
+    return (
+      <>
+        <Tag tone="warn">Waiting</Tag>
+        <div class="tiny muted">
+          sent <When ms={check.issuedAt} dateOnly />
+          {due !== null ? (due <= 0 ? " · due today" : ` · ${due} day${due === 1 ? "" : "s"} left`) : ""}
+        </div>
+      </>
+    );
+  }
+  if (check.state === "acknowledged") {
+    const resting = /taking a break/i.test(check.notes ?? "");
+    return (
+      <>
+        <Tag tone={resting ? undefined : "ok"}>{resting ? "Taking a break" : "Still active"}</Tag>
+        <div class="tiny muted">
+          answered <When ms={check.acknowledgedAt ?? check.issuedAt} dateOnly />
+        </div>
+      </>
+    );
+  }
+  if (check.state === "no_response") {
+    return (
+      <>
+        <Tag tone="bad">No reply</Tag>
+        <div class="tiny muted">
+          sent <When ms={check.issuedAt} dateOnly />
+        </div>
+      </>
+    );
+  }
+  return <span class="muted">{check.state}</span>;
+};
+
+/** Whether somebody is worth an activity check: gone quiet, and not just new. */
+export function goneQuiet(person: PersonActivity): boolean {
+  const standing = standingFor(person);
+  return standing === "quiet" || (standing === "unknown" && !person.isNew);
+}
 
 /**
  * Who is still about.
@@ -97,6 +155,7 @@ export const ActivityPage: FC<{
   byName: boolean;
   /** How many have left, for the line pointing at the archive. */
   archived: number;
+  checks?: ActivityChecks;
 }> = ({
   people,
   members,
@@ -107,7 +166,19 @@ export const ActivityPage: FC<{
   positions,
   byName,
   archived,
+  checks,
 }) => {
+  const waiting = checks ? people.filter((person) => checks.latest.get(person.record.userId)?.state === "pending").length : 0;
+  // Like the sweep: nobody already waiting, and nobody who answered in the last month.
+  const answeredSince = Date.now() - 30 * 86_400_000;
+  const quietToCheck = checks
+    ? people.filter((person) => {
+        const last = checks.latest.get(person.record.userId);
+        if (!goneQuiet(person) || last?.state === "pending") return false;
+        return !(last?.state === "acknowledged" && (last.acknowledgedAt ?? last.issuedAt) >= answeredSince);
+      })
+    : [];
+  const canSend = Boolean(checks?.canSend);
   const counts = summarise(people);
   const where = (extra: Record<string, string>) => {
     const query = new URLSearchParams({
@@ -163,7 +234,39 @@ export const ActivityPage: FC<{
           <div class="l">Gone quiet</div>
           <div class="s">Nothing for over a month</div>
         </div>
+        {checks ? (
+          <div class="tile blue">
+            <div class="n">{waiting}</div>
+            <div class="l">Waiting on a check</div>
+            <div class="s">Sent an activity check, not answered yet</div>
+          </div>
+        ) : null}
       </div>
+
+      {canSend ? (
+        <section class="check-intro">
+          <h2>Activity checks</h2>
+          <p class="muted small">
+            An out-of-character DM asking whether they're still around, with "I'm still active" and "Taking a break" to
+            press. Anybody who doesn't answer in time is flagged to the disciplinary channel; nothing happens to their
+            record on its own. Tick people below, or:
+          </p>
+          {quietToCheck.length > 0 ? (
+            <form method="post" action="/activity/checks" class="check-quiet">
+              <input type="hidden" name="_csrf" value={checks!.csrf} />
+              {quietToCheck.map((person) => (
+                <input type="hidden" name="who" value={person.record.userId} />
+              ))}
+              <button class="btn" type="submit">
+                Check everybody gone quiet ({quietToCheck.length})
+              </button>
+              <span class="muted tiny">On this list, quiet over a month, not already waiting, and not answered one in the last month. You'll see who first.</span>
+            </form>
+          ) : (
+            <p class="muted small">Nobody on this list has gone quiet without a check already out.</p>
+          )}
+        </section>
+      ) : null}
 
       <form class="filters pickbar" method="get" action="/activity">
         {group ? <input type="hidden" name="group" value={group} /> : null}
@@ -239,10 +342,33 @@ export const ActivityPage: FC<{
       {people.length === 0 ? (
         <Empty>Nobody on the roster for that filter.</Empty>
       ) : (
+        <form method="post" action="/activity/checks" class="check-form" id="check-form">
+          {canSend ? (
+            <div class="check-bar">
+              <input type="hidden" name="_csrf" value={checks!.csrf} />
+              <strong>Send an activity check to the ticked people</strong>
+              <label>
+                <span class="muted">Days to answer</span>
+                <input type="text" name="days" inputmode="numeric" value={String(checks!.defaultDays)} aria-label="Days to answer" />
+              </label>
+              <label class="check-note">
+                <span class="muted">Note to them (optional)</span>
+                <input type="text" name="note" maxlength={500} autocomplete="off" placeholder="We haven't seen you in a while!" aria-label="Note to them" />
+              </label>
+              <button class="btn ghost" type="submit">
+                See who'd be asked
+              </button>
+            </div>
+          ) : null}
         <div class="scroll">
           <table>
             <thead>
               <tr>
+                {canSend ? (
+                  <th class="tick-col">
+                    <span class="sr-only">Tick to check</span>
+                  </th>
+                ) : null}
                 <th>Person</th>
                 <th>Position</th>
                 <th>Shifts</th>
@@ -252,6 +378,7 @@ export const ActivityPage: FC<{
                 <th>Applications</th>
                 <th>Last seen</th>
                 <th>Quiet for</th>
+                {checks ? <th>Activity check</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -259,6 +386,11 @@ export const ActivityPage: FC<{
                 const standing = standingFor(person);
                 return (
                   <tr>
+                    {canSend ? (
+                      <td class="tick-col">
+                        <input type="checkbox" name="who" value={person.record.userId} aria-label={`Check ${person.name}`} />
+                      </td>
+                    ) : null}
                     <td>
                       <a href={`/personnel/${person.record.id}`}>{person.name}</a>
                       <NewMark person={person} />
@@ -310,12 +442,18 @@ export const ActivityPage: FC<{
                         </Tag>
                       )}
                     </td>
+                    {checks ? (
+                      <td>
+                        <CheckState check={checks.latest.get(person.record.userId)} />
+                      </td>
+                    ) : null}
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+        </form>
       )}
 
       <p class="muted small">
@@ -630,3 +768,86 @@ export const ArchivePage: FC<{
 /** Everything somebody ever did, for the archive. No window applies. */
 const Lifetime: FC<{ tally: Tally }> = ({ tally }) =>
   tally.total === 0 ? <span class="muted">—</span> : <>{tally.total}</>;
+
+/** Who an activity check would go to, before anything's sent. */
+export const ActivityCheckPreview: FC<{
+  candidates: CheckCandidate[];
+  skipped: CheckSkip[];
+  days: number;
+  note: string | null;
+  csrf: string;
+  token: string;
+}> = ({ candidates, skipped, days, note, csrf, token }) => (
+  <div class="check-preview">
+    <p class="desk-back">
+      <a href="/activity">← Activity</a>
+    </p>
+    <h1>Send {candidates.length === 1 ? "an activity check" : `${candidates.length} activity checks`}?</h1>
+    <p class="sub">
+      Each is DMed an out-of-character check and has <strong>{days} day{days === 1 ? "" : "s"}</strong> to answer. Nothing is
+      sent until you press Send.
+    </p>
+    {note ? (
+      <p class="callout small">
+        <strong>Your note to them:</strong> {note}
+      </p>
+    ) : null}
+    {candidates.length === 0 ? (
+      <Empty>Nobody to check: everybody ticked is already waiting on one, has left, or isn't on our books.</Empty>
+    ) : (
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Will be asked</th>
+              <th>Position</th>
+              <th>Their last check</th>
+            </tr>
+          </thead>
+          <tbody>
+            {candidates.map((candidate) => (
+              <tr>
+                <td>
+                  <a href={`/personnel/${candidate.recordId}`}>{candidate.name}</a>
+                </td>
+                <td>{candidate.position ?? <span class="muted">—</span>}</td>
+                <td>
+                  <CheckState check={candidate.lastAnswered ?? undefined} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+    {skipped.length > 0 ? (
+      <>
+        <h2>Left out</h2>
+        <ul class="check-skipped">
+          {skipped.map((skip) => (
+            <li>
+              {skip.name} <span class="muted">· {skip.why}</span>
+            </li>
+          ))}
+        </ul>
+      </>
+    ) : null}
+    {candidates.length > 0 ? (
+      <form method="post" action="/activity/checks/send" class="check-send">
+        <input type="hidden" name="_csrf" value={csrf} />
+        <input type="hidden" name="_action" value={token} />
+        <input type="hidden" name="days" value={String(days)} />
+        <input type="hidden" name="note" value={note ?? ""} />
+        {candidates.map((candidate) => (
+          <input type="hidden" name="who" value={candidate.userId} />
+        ))}
+        <button class="btn" type="submit">
+          Send {candidates.length === 1 ? "the check" : `${candidates.length} checks`}
+        </button>
+        <a class="btn ghost" href="/activity">
+          Cancel
+        </a>
+      </form>
+    ) : null}
+  </div>
+);

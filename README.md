@@ -1700,6 +1700,31 @@ own words and never an option with nothing behind it.
 as three hundred days quiet is not a person who has gone missing — they are a
 person who left, and the two questions have nothing to do with each other.
 
+### Activity checks from the activity page
+
+Anybody who can **File conduct records** can send the same OOC activity check
+from **Personnel → Activity**, without going to Discord:
+
+- **Tick people** in the table, choose how many days they have to answer (the
+  setting's, to start with) and an optional note, and press **See who'd be
+  asked**.
+- Or press **Check everybody gone quiet**: everybody on the list as filtered
+  who's been quiet over a month, isn't brand new, isn't already waiting on a
+  check, and hasn't answered one in the last month.
+- **The preview** lists who'd be DMed and who's left out and why (already
+  waiting, has left, not on our books), with their last check beside each.
+  Nothing is sent until you press **Send**, and pressing it twice sends nothing
+  twice.
+- Each check is filed straight away and the DMs go out in the background, a
+  second or so apart. Anybody whose DMs are shut is marked no reply at once.
+  It's one entry in the audit log for the batch.
+
+The **Activity check** column shows each person's latest: *Waiting* with the
+days left, *Still active*, *Taking a break* or *No reply*, and a tile counts
+those waiting. The column is for anybody who can see conduct records; the tick
+boxes only for those who can send checks. At most 60 people in one go; for the
+whole roster, `/personnel activity-sweep` in Discord.
+
 ### The archive
 
 **The archive** is where they go instead: everybody who has resigned,
