@@ -20,12 +20,12 @@ const person = (userId, first, track, position, status = "active") => {
   store.saveAnswer(a.id, "first_name", first, first); store.saveAnswer(a.id, "surname", "Test", "Test");
   return a.id;
 };
-person(boss, "Boss", "exempt", "Founder");
-person(ids.finn, "Finn", "paid", "Farmhand/Worker");
+person(boss, "Boss", "exempt", "Owner");
+person(ids.finn, "Finn", "paid", "Store Clerk");
 person(ids.vera, "Vera", "volunteer", "Volunteer");
-person(ids.hal, "Hal", "paid", "Farmhand/Worker");
-person(ids.gone, "Gus", "paid", "Farmhand/Worker", "resigned");
-person(ids.lea, "Lea", "paid", "Farmhand/Worker", "on_leave");
+person(ids.hal, "Hal", "paid", "Store Clerk");
+person(ids.gone, "Gus", "paid", "Store Clerk", "resigned");
+person(ids.lea, "Lea", "paid", "Store Clerk", "on_leave");
 store.updateConfig(guildId, { farmHelperBonus: 100 });
 const fence = store.createFarmTask({ guildId, title: "Fix the fence", body: "The north fence is down.", createdBy: boss, pay: 800, cooldownMinutes: 720 });
 const water = store.createFarmTask({ guildId, title: "Water the polytunnel", body: "It's dry.", createdBy: boss, pay: 0 });

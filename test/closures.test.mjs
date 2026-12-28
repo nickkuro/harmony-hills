@@ -94,7 +94,7 @@ const panel = panelText();
 check(/Volunteer Applications are currently \*\*\*CLOSED\*\*\* for the holidays, until/.test(panel) || /are currently \*\*\*CLOSED\*\*\* for the holidays, until/.test(panel), "the panel says closed, what for and until when", panel.slice(0, 600));
 const eligible = checkEligibility(config(), guildId, "800000000000000099", "volunteer");
 check(!eligible.ok && /closed for the holidays until/.test(eligible.reason), "starting an application in Discord is refused, with why", JSON.stringify(eligible));
-const reason = closedReason(config(), { track: "paid", filled: false, name: "Farmhand/Worker" });
+const reason = closedReason(config(), { track: "paid", filled: false, name: "Store Clerk" });
 check(/closed for the holidays until/.test(reason ?? ""), "and on the website", reason);
 
 // ---- The dashboard ----------------------------------------------------------------------------

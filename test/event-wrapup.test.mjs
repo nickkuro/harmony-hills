@@ -9,7 +9,6 @@ const { store, client, handle, member, B } = await boot({ port, dbPath: `${S}/wr
 const db = (await import(`${B}/db/schema.js`)).getDatabase();
 const reg = await import(`${B}/db/registrationStore.js`);
 const forms = await import(`${B}/db/registrationFormStore.js`);
-const sponsors = await import(`${B}/db/sponsorStore.js`);
 const payLinks = await import(`${B}/db/payLinkStore.js`);
 const refunds = await import(`${B}/db/refundStore.js`);
 const regOps = await import(`${B}/ops/registrations.js`);
@@ -26,8 +25,8 @@ const person = (userId, first, last, position) => {
   db.prepare("UPDATE applications SET state='submitted', status='accepted', current_position=?, employment_status='active' WHERE id=?").run(position, a.id);
   store.saveAnswer(a.id, "first_name", first, first); store.saveAnswer(a.id, "surname", last, last);
 };
-person(ownerId, "Nick", "Kuro", "Founder");
-person(finnId, "Finn", "Harlow", "Farmhand/Worker");
+person(ownerId, "Nick", "Kuro", "Owner");
+person(finnId, "Finn", "Harlow", "Store Clerk");
 person(veraId, "Vera", "Lund", "Volunteer");
 
 const DAY = 86_400_000;
@@ -38,7 +37,7 @@ for (const [userId, status, asAgency] of [[finnId, "present", null], [veraId, "l
 }
 store.toggleEventInterest(fair.id, "800000000000000009");
 
-// A pie contest at the fair: two paid entries, paid votes, a sponsor, results out.
+// A pie contest at the fair: paid entries, paid votes, results out. (Harmony Hills takes no sponsors.)
 const pie = regOps.createRegistration(client, ownerId, guildId, { slug: "pie", title: "Pie Contest", fee: 500, capacity: null, shiftId: fair.id, open: true, sponsorsOpen: true, sponsorMin: null, booths: null, maxEntries: 1, judging: "staff", voteOpensAt: null, voteClosesAt: null, voteFee: 0, announce: false }, [{ kind: "text", label: "Your pie", help: null, required: true, options: [], public: true, max: 60 }]).value;
 const q = forms.questionsFor(pie.id)[0];
 const entry = (name, gtawId, pieName, place) => {
@@ -53,9 +52,6 @@ const bo = entry("Bo Diaz", 12, "Pecan", 2);
 entry("Cy Moss", 13, "Cherry", null);
 const buy = forms.addVoteBuy({ registrationId: pie.id, guildId, entryId: ann.id, gtawId: 21, characterId: 210, name: "Dee Park", userId: null, votes: 3, amount: 300 });
 forms.markVoteBuyPaid(buy.id, { at: Date.now() - DAY, amount: 300, payerName: "Dee Park", counted: true });
-const farmShop = sponsors.upsertSponsor({ registrationId: pie.id, guildId, gtawId: 31, characterId: 310, contactName: "Eve Ross", userId: null, business: "Ross Farm Shop", phone: null, amount: 2000, booth: null, notes: null });
-sponsors.setSponsorStatus(farmShop.id, { status: "approved", handledBy: ownerId });
-sponsors.markSponsorPaid(farmShop.id, { at: Date.now() - DAY, amount: 2000, how: "hand", payerName: "Eve Ross" });
 reg.setResults(pie.id, Date.now() - DAY / 2);
 // One refund still owed, for somebody who paid twice.
 refunds.noteRefund({ guildId, kind: "entry", refId: bo.id, cause: "paid-twice", paymentId: "dup-1", amount: 500, payerName: "Bo Diaz", payerRouting: null, userId: null, reason: "Paid twice" });
@@ -70,14 +66,14 @@ let page = await get(`/events/${fair.id}`);
 check(page.body.includes(`href="/events/${fair.id}/wrap-up"`), "the event's page links to its wrap-up once it's started");
 page = await get(`/events/${fair.id}/wrap-up`);
 check(page.status === 200 && page.body.includes("Wrap-up: Harvest Fair") && page.body.includes("Harmony Hills"), "the wrap-up opens", page.status);
-check(page.body.includes("$4,300") , "raised: $1,500 entries + $300 votes + $2,000 sponsor + $500 links = $4,300", page.body.match(/tile green[\s\S]{0,200}/)?.[0]);
+check(page.body.includes("$2,300") , "took in: $1,500 entries + $300 votes + $500 links = $2,300", page.body.match(/tile green[\s\S]{0,200}/)?.[0]);
 const people_ = page.body.match(/<ul class="wrap-people">[\s\S]*?<\/ul>/)?.[0] ?? "";
 check(people_.includes("Finn Harlow") && people_.includes("Vera Lund") && people_.includes("late") && people_.includes("for LSFD"), "who worked it, by their names on our books, late and agency marked", people_);
 check(!people_.includes("800000000000000008") && (people_.match(/<li>/g) ?? []).length === 3, "nobody who didn't come");
 check(/<div class="n">2<\/div>\s*<div class="l">Worked it<\/div>/.test(page.body) && page.body.includes("4 signed up, 1 from agencies"), "the tile counts ours, and says who signed up", page.body.match(/Worked it[\s\S]{0,120}/)?.[0]);
 check(page.body.includes("3 entries in, $1,500") && page.body.includes("3 paid votes, $300"), "the contest's entries and votes");
 check(/1st<\/strong> Ann Lee[\s\S]*?Apple crumble/.test(page.body) && /2nd<\/strong> Bo Diaz/.test(page.body) && !/<strong>[^<]*<\/strong> Cy Moss/.test(page.body), "its winners with what they entered");
-check(page.body.includes("Ross Farm Shop ($2,000)"), "its sponsors");
+check(!page.body.includes("Sponsors"), "no sponsors line, as the market takes none");
 check(page.body.includes("/pay/fair-raffle") && page.body.includes("2 paid, $500"), "the payment links");
 check(page.body.includes("One refund still to send from this event") && page.body.includes("$500 in all") && page.body.includes('href="/treasury/refunds"'), "a refund still owed is pointed out");
 
@@ -85,9 +81,8 @@ const summary = page.body.match(/<pre data-copy-value[^>]*>([\s\S]*?)<\/pre>/)?.
 check(summary.startsWith("Harvest Fair, ") && summary.includes("at Harmony Hills."), "the summary opens with the event, when and where", summary.slice(0, 200));
 check(summary.includes("Thank you to the 2 people who worked it: Finn Harlow and Vera Lund."), "thanks the people who worked it", summary);
 check(summary.includes("With help from LSFD."), "and the agencies");
-check(summary.includes("Together we raised $4,300: $1,500 from entries, $300 from votes, $2,000 from sponsors and $500 in payments and donations."), "says what was raised and from where", summary);
+check(summary.includes("In all, it took in $2,300: $1,500 from entries, $300 from votes and $500 in payments."), "says what it took in and from where", summary);
 check(summary.includes("Pie Contest: 1st, Ann Lee (Apple crumble); 2nd, Bo Diaz (Pecan)."), "names the winners", summary);
-check(summary.includes("Thank you to our sponsors: Ross Farm Shop."), "thanks the sponsors");
 
 // ---- Before results, and before it's over ---------------------------------------------------------------
 reg.setResults(pie.id, null);

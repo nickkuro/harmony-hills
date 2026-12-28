@@ -18,7 +18,7 @@ const get = async (path, sid = "sess") => { as(sid); const r = await fetch(base 
 
 store.updateConfig(guildId, { treasuryPeriod: "monthly" });
 const a = store.createApplication({ guildId, userId: finnId, track: "paid", workspaceMode: "private_thread" });
-db.prepare("UPDATE applications SET state='submitted', status='accepted', current_position='Farmhand/Worker', employment_status='active' WHERE id=?").run(a.id);
+db.prepare("UPDATE applications SET state='submitted', status='accepted', current_position='Store Clerk', employment_status='active' WHERE id=?").run(a.id);
 
 // November 2026, in full; and a little of October for the trend.
 const nov = (day, hour = 12) => Date.UTC(2026, 10, day, hour);
@@ -67,7 +67,7 @@ const r = report.buildMonthReport(guildId, month);
 const source = Object.fromEntries(r.bySource.map((row) => [row.source, row.total]));
 check(r.in === 9650, "in: every live, successful, unrefunded November payment", r.in);
 check(source.donation === 1500 && source["paylink-gift"] === 250 && source["paylink-sale"] === 400 && source.entry === 300 && source.vote === 200 && source.sponsor === 2000 && source.order === 5000, "each put down to what it paid for", JSON.stringify(source));
-check(r.given === 1500 + 250 + 300 + 200 + 2000, "given: donations, gift links, entries, votes and sponsors, not sales or orders", r.given);
+check(r.given === 250 + 2000, "given: gift links and sponsors only; at the market, entries, votes, direct payments and orders are sales", r.given);
 check(r.payrollTotal === 3000 && r.payroll.length === 1, "payroll: the run paid in November, not the draft", r.payrollTotal);
 check(r.expensesTotal === 1350 && r.out === 4350 && r.net === 5300, "out is payroll and spending; net is in less out", `${r.expensesTotal} ${r.out} ${r.net}`);
 const feed = r.expenses.find((line) => line.category === "Feed"), fuel = r.expenses.find((line) => line.category === "Fuel");
@@ -82,7 +82,7 @@ check(report.parseMonth("2026-13") === null && report.parseMonth("nope") === nul
 let page = await get("/treasury/report?month=2026-11");
 check(page.status === 200 && page.body.includes("Money in November 2026"), "the page opens", page.status);
 check(page.body.includes("$9,650") && page.body.includes("$4,350") && page.body.includes("$5,300"), "in, out and net on the tiles");
-check(page.body.includes("Partner orders") && page.body.includes("Payment links (sales)") && page.body.includes("Sponsors"), "in by source");
+check(page.body.includes("Wholesale orders") && page.body.includes("Payment links (sales)") && page.body.includes("Sponsors"), "in by source");
 check(/Feed[\s\S]{0,200}budget \$1,000[\s\S]{0,120}\$200 over/.test(page.body), "an overspent line says by how much");
 check(page.body.includes("One refund sent this month, $700: already taken off what came in") && page.body.includes("One refund still to send, $100"), "refunds explained");
 check(page.body.includes("Spending includes 1 reimbursement paid back to staff, $150"), "reimbursements explained");
@@ -103,7 +103,7 @@ const csv = await get("/treasury/report.csv?month=2026-11");
 check(csv.status === 200 && /text\/csv/.test(csv.type) && /money-2026-11\.csv/.test(csv.disposition), "the CSV downloads, named for the month", `${csv.type} ${csv.disposition}`);
 const lines = csv.body.trim().split("\r\n");
 check(lines[0] === "Date (UTC),Direction,Kind,Who,What,Amount,Reference", "with a header", lines[0]);
-check(lines.some((line) => line.startsWith("2026-11-02 12:00,In,Donations,Ann Lee,For the goats,1000,")), "a line per payment in", lines.slice(1, 4).join(" | "));
+check(lines.some((line) => line.startsWith("2026-11-02 12:00,In,Direct payments,Ann Lee,For the goats,1000,")), "a line per payment in", lines.slice(1, 4).join(" | "));
 check(lines.some((line) => line.includes("Out,Payroll,4 people,\"Payroll run #1, 2026-10\",-3000")), "payroll runs going out", lines.find((line) => line.includes("Payroll")));
 check(lines.some((line) => line.includes("Out,Feed,Ross Farm Shop,Hay,-1200")), "spending going out");
 check(lines.some((line) => line.includes(`'=HYPERLINK`)) && !lines.some((line) => /,=HYPERLINK/.test(line)), "a payer name that looks like a formula can't run as one");

@@ -16,7 +16,8 @@ import { headline, PLACE_EMOJI, PLACE_LABEL, voteState, winners } from "./regist
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const COLOUR = 0xd4a017;
+// The market's barn orange, as on every other post.
+const COLOUR = 0xc84e06;
 
 /** The channel announcements go to, if one is set. */
 export function announceChannel(guildId: string): string | null {

@@ -22,9 +22,9 @@ const person = (userId, first, position) => {
   db.prepare("UPDATE applications SET state='submitted', status='accepted', current_position=?, employment_status='active', routing_number='1234567' WHERE id=?").run(position, a.id);
   store.saveAnswer(a.id, "first_name", first, first); store.saveAnswer(a.id, "surname", "Test", "Test");
 };
-person(boss, "Boss", "Founder");
-person(ids.finn, "Finn", "Farmhand/Worker");
-person(ids.hal, "Hal", "Farmhand/Worker");
+person(boss, "Boss", "Owner");
+person(ids.finn, "Finn", "Store Clerk");
+person(ids.hal, "Hal", "Store Clerk");
 store.updateConfig(guildId, { farmHelperBonus: 100 });
 
 // ---- A pretend Discord ------------------------------------------------------------------------------
@@ -117,7 +117,7 @@ check(/Manage farm jobs/.test(said(i)) && proofs.getProof(second.runId).state ==
 {
   // Even with access, your own proof isn't yours to decide.
   const features = store.getConfig(guildId).positionFeatures;
-  store.updateConfig(guildId, { positionFeatures: { ...features, "Farmhand/Worker": ["farmtasks.view", "farmtasks.manage"] } });
+  store.updateConfig(guildId, { positionFeatures: { ...features, "Store Clerk": ["farmtasks.view", "farmtasks.manage"] } });
   i = interaction(ids.finn);
   await handlers.handleProofApprove(i, second.runId);
   check(/your own proof/.test(said(i)) && proofs.getProof(second.runId).state === "pending", "a farm manager can't approve their own proof from the post", said(i));

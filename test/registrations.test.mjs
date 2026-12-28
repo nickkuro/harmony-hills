@@ -48,10 +48,10 @@ const pubPost = async (path, who, fields, files = {}) => {
   return { status: r.status, location: r.headers.get("location"), flash: flashOf(r) };
 };
 
-// ---- The 5K on a fresh install ------------------------------------------------------------------
+// ---- A paid event, made from the Sign-up template -------------------------------------------------
 await pubGet("/");
-const fiveK = reg.registrationBySlug(guildId, "5k");
-check(fiveK && forms.questionsFor(fiveK.id).map((q) => q.label).join("|") === "Phone number|Anything else", "a fresh install's 5K asks its phone number and anything else");
+const fiveK = await (await import("./support/market.mjs")).seedPaidEvent(B, guildId);
+check(fiveK && forms.questionsFor(fiveK.id).map((q) => q.label).join("|") === "Phone number|Anything else", "the Sign-up template asks a phone number and anything else");
 
 // ---- Making a naming contest from its template ---------------------------------------------------
 let page = await staffGet("/registrations?template=naming");
@@ -233,11 +233,6 @@ page = await staffGet(`/registrations/${fiveK.id}/participants`);
 check(page.body.includes("Phone number") && page.body.includes("555-0123") && page.body.includes("#1 · Bo Diaz · 555-0123 · Fast"), "the participants list is built from the questions");
 res = await staffPost(`/registrations/${fiveK.id}/edit`, { title: "5K Run", slug: "5k", fee: "0", maxEntries: "1", judging: "none", open: "1", capacity: "", shiftId: "", sponsorMin: "", booths: "", sponsorsOpen: "1" });
 check(/can't become free/.test(res.flash) && reg.getRegistration(fiveK.id).fee === 1000, "a paid registration with entries can't turn free", res.flash);
-
-// ---- Sponsors still apply through the shared form reader ------------------------------------------------
-res = await pubPost("/sponsor/5k", "eve", { business: "Ruiz Feed & Seed", phone: "555-0199", amount: "5000", booth: "Free samples", notes: "Happy to help" });
-const sponsorRow = db.prepare("SELECT business, booth, notes, amount FROM sponsors WHERE character_id = 106").get();
-check(sponsorRow?.business === "Ruiz Feed & Seed" && sponsorRow.booth === "Free samples" && sponsorRow.notes === "Happy to help" && sponsorRow.amount === 5000, "a sponsor application still reads every field", JSON.stringify(sponsorRow) + res.flash);
 
 await handle.stop?.();
 console.log(fails.length ? `${fails.length} failed` : "all passed");

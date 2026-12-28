@@ -37,10 +37,10 @@ const person = (userId, first, track, position) => {
   db.prepare("UPDATE applications SET state='submitted', status='accepted', current_position=?, employment_status='active', routing_number='1234567' WHERE id=?").run(position, a.id);
   store.saveAnswer(a.id, "first_name", first, first); store.saveAnswer(a.id, "surname", "Reed", "Reed");
 };
-person(ownerId, "Valentina", "exempt", "Founder");
-person(finnId, "Finn", "paid", "Farmhand/Worker");
+person(ownerId, "Valentina", "exempt", "Owner");
+person(finnId, "Finn", "paid", "Store Clerk");
 person(veraId, "Vera", "volunteer", "Volunteer");
-person(halId, "Hal", "paid", "Farmhand/Worker");
+person(halId, "Hal", "paid", "Store Clerk");
 store.updateConfig(guildId, { farmHelperBonus: 150 });
 
 // ---- Setting pay -----------------------------------------------------------------------

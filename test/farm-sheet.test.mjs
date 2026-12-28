@@ -52,7 +52,7 @@ const audits = () => db.prepare("SELECT action FROM audit_log WHERE action = 'fa
 store.updateConfig(guildId, {});
 {
   const a = store.createApplication({ guildId, userId: finnId, track: "paid", workspaceMode: "private_thread" });
-  db.prepare("UPDATE applications SET state='submitted', status='accepted', current_position='Farmhand/Worker', employment_status='active' WHERE id=?").run(a.id);
+  db.prepare("UPDATE applications SET state='submitted', status='accepted', current_position='Store Clerk', employment_status='active' WHERE id=?").run(a.id);
   store.saveAnswer(a.id, "first_name", "Finn", "Finn"); store.saveAnswer(a.id, "surname", "Reed", "Reed");
 }
 const make = (title, extra = {}) => store.createFarmTask({ guildId, title, body: `${title}.`, createdBy: ownerId, activeUntil: 0, ...extra });
@@ -75,10 +75,10 @@ check(!farmFinn.body.includes('href="/farm/sheet"'), "nor sees the link");
 {
   // A foreman who manages farm jobs but hasn't the mass-editing power.
   const features = store.getConfig(guildId).positionFeatures;
-  store.updateConfig(guildId, { positionFeatures: { ...features, "Farmhand/Worker": ["farmtasks.view", "farmtasks.manage"] } });
+  store.updateConfig(guildId, { positionFeatures: { ...features, "Store Clerk": ["farmtasks.view", "farmtasks.manage"] } });
   as("foreman");
   let r = await fetch(base + "/farm/sheet", { redirect: "manual", headers: { cookie: "sh_session=foreman" } });
-  check(r.status === 302 && r.headers.get("location") === "/farm" && /for the Founder, the Co-Founder/.test(flashOf(r)), "a farm manager without mass editing is sent back, told why", `${r.status} ${flashOf(r)}`);
+  check(r.status === 302 && r.headers.get("location") === "/farm" && /for the Owner, the Co-Owner/.test(flashOf(r)), "a farm manager without mass editing is sent back, told why", `${r.status} ${flashOf(r)}`);
   const farmPage = await get("/farm", "foreman");
   check(farmPage.body.includes("Mend the north fence") && !farmPage.body.includes('href="/farm/sheet"'), "and isn't shown the link");
   const sheetForOwner = await get("/farm/sheet");

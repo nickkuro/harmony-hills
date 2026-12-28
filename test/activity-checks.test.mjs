@@ -33,13 +33,13 @@ const person = (userId, first, last, position, { status = "active", daysAgo = 90
   store.saveAnswer(a.id, "first_name", first, first); store.saveAnswer(a.id, "surname", last, last);
   return store.getApplication(a.id);
 };
-person(ownerId, "Nick", "Kuro", "Founder", { daysAgo: 1 });
+person(ownerId, "Nick", "Kuro", "Owner", { daysAgo: 1 });
 person(hrId, "Meadow", "Mancini", "Human Resources", { daysAgo: 2 });
-const quietA = person("800000000000000001", "Quinn", "Hale", "Farmhand/Worker");
-const quietB = person("800000000000000002", "Ruth", "Bell", "Farmhand/Worker");
-const fresh = person("800000000000000003", "Nova", "Ray", "Farmhand/Worker", { daysAgo: 3 });
-const closed = person("800000000000000004", "Otto", "Kane", "Farmhand/Worker");
-const gone = person("800000000000000005", "Gus", "Lowe", "Farmhand/Worker", { status: "resigned" });
+const quietA = person("800000000000000001", "Quinn", "Hale", "Store Clerk");
+const quietB = person("800000000000000002", "Ruth", "Bell", "Store Clerk");
+const fresh = person("800000000000000003", "Nova", "Ray", "Store Clerk", { daysAgo: 3 });
+const closed = person("800000000000000004", "Otto", "Kane", "Store Clerk");
+const gone = person("800000000000000005", "Gus", "Lowe", "Store Clerk", { status: "resigned" });
 {
   const features = store.getConfig(guildId).positionFeatures;
   store.updateConfig(guildId, { activityCheckDays: 5, positionFeatures: { ...features, "Human Resources": ["personnel.view", "discipline.view"] } });

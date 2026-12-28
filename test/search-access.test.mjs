@@ -31,10 +31,10 @@ const person = (userId, first, last, position, extra = {}) => {
   store.saveAnswer(a.id, "first_name", first, first); store.saveAnswer(a.id, "surname", last, last);
   return store.getApplication(a.id);
 };
-const boss = person(ownerId, "Nick", "Kuro", "Founder");
-const finn = person(finnId, "Finn", "Harlow", "Farmhand/Worker", { also: "Volunteer" });
-const vera = person(veraId, "Vera", "Harlow", "Volunteer");
-person("800000000000000003", "Gus", "Harlow", "Farmhand/Worker", { employment: "resigned" });
+const boss = person(ownerId, "Nick", "Kuro", "Owner");
+const finn = person(finnId, "Finn", "Harlow", "Store Clerk", { also: "Part Time Clerk" });
+const vera = person(veraId, "Vera", "Harlow", "Part Time Clerk");
+person("800000000000000003", "Gus", "Harlow", "Store Clerk", { employment: "resigned" });
 const applicant = person("800000000000000004", "Hana", "Harlow", null, { status: "pending", employment: "active" });
 
 store.createFarmTask({ guildId, title: "Feed the Harlow goats", body: "x", createdBy: ownerId, category: "Animals", pay: 250 });
@@ -42,7 +42,7 @@ store.createFarmTask({ guildId, title: "Mend the fence", body: "x", createdBy: o
 store.createIncident({ guildId, reporterId: ownerId, title: "Tractor in the ditch", occurredAt: "Yesterday", location: "Lane", involved: null, description: "Finn Harlow saw the tractor roll into the ditch by the gate.", proof: null });
 store.createPolicy({ guildId, actorId: ownerId, title: "Animal welfare", category: "Farm", summary: "How we look after the animals", body: "Every goat is checked twice a day. Ask Harlow if unsure.", state: "published" });
 store.createPolicy({ guildId, actorId: ownerId, title: "Harlow draft", category: null, summary: null, body: "Not yet.", state: "draft" });
-desk.addNotice({ guildId, kind: "appointment", eventId: null, applicationId: finn.id, employeeName: "Finn Harlow", employeePosition: "Farmhand/Worker", previousPosition: null, employeeTrack: "paid", issuerId: ownerId, issuerName: "Nick Kuro", issuerPosition: "Founder", reason: null, details: null, actionAt: Date.now() });
+desk.addNotice({ guildId, kind: "appointment", eventId: null, applicationId: finn.id, employeeName: "Finn Harlow", employeePosition: "Store Clerk", previousPosition: null, employeeTrack: "paid", issuerId: ownerId, issuerName: "Nick Kuro", issuerPosition: "Owner", reason: null, details: null, actionAt: Date.now() });
 const naming = regOps.createRegistration(client, ownerId, guildId, { slug: "goat-name", title: "Name the goat", fee: 0, capacity: null, shiftId: null, open: true, sponsorsOpen: false, sponsorMin: null, booths: null, maxEntries: 3, judging: "none", voteOpensAt: null, voteClosesAt: null, voteFee: 0, announce: false }, [{ kind: "text", label: "Name", help: null, required: true, options: [], public: true, max: 60 }]).value;
 const q = forms.questionsFor(naming.id)[0];
 await regOps.enter(client, guildId, "goat-name", { gtawId: 11, characterId: 101, name: "Ann Lee", userId: null }, { [`q${q.id}`]: "Sir Harlowby" });
@@ -63,13 +63,13 @@ mailStore.moveItems([binned.id], "deleted");
 let page = await get("/dashboard");
 check(/<form class="tb-search" method="get" action="\/search" role="search">/.test(page.body) && page.body.includes('href="/search"'), "every page has a search box in the top bar");
 
-// ---- Searching for a surname, as the Founder -----------------------------------------------------------------
+// ---- Searching for a surname, as the Owner -----------------------------------------------------------------
 page = await get("/search?q=harlow");
 check(page.status === 200, "the search page opens", page.status);
 const groups = groupsOf(page.body);
 check(["people", "applications", "desk", "registrations", "farm", "incidents", "policies", "mail"].every((key) => groups.includes(key)), "it finds Harlow in every kind of place", groups.join());
 const peopleHtml = groupHtml(page.body, "people");
-check(peopleHtml.includes(`/personnel/${finn.id}`) && peopleHtml.includes(`/personnel/${vera.id}`) && peopleHtml.includes("also Volunteer"), "people, linked to their files, with a second job shown");
+check(peopleHtml.includes(`/personnel/${finn.id}`) && peopleHtml.includes(`/personnel/${vera.id}`) && peopleHtml.includes("also Part Time Clerk"), "people, linked to their files, with a second job shown");
 check(peopleHtml.includes("Gus") && /Resigned|resigned/.test(peopleHtml), "someone who's left is found too, marked as such");
 check(!peopleHtml.includes("Hana") && groupHtml(page.body, "applications").includes(`/applications/${applicant.id}`), "an applicant not yet taken on is under Applications, not People");
 check(groupHtml(page.body, "registrations").includes("Sir Harlowby") && groupHtml(page.body, "registrations").includes(`/registrations/${naming.id}#entry-`), "an entry is found by what it said");
@@ -79,7 +79,7 @@ check(groupHtml(page.body, "incidents").includes("Tractor in the ditch") && /<ma
 check(groupHtml(page.body, "policies").includes("Animal welfare") && groupHtml(page.body, "policies").includes("Harlow draft"), "policies, drafts included for somebody who writes them");
 const mailHtml = groupHtml(page.body, "mail");
 check(mailHtml.includes("Harlow goats") && mailHtml.includes(`/mail/${nickBox.id}/inbox?m=${nickMail.id}`), "their own mail, linked to the message");
-check(!mailHtml.includes("Private Harlow note"), "but not somebody else's mailbox, Founder or not");
+check(!mailHtml.includes("Private Harlow note"), "but not somebody else's mailbox, Owner or not");
 check(!mailHtml.includes("Harlow binned"), "nor what's in Deleted Items");
 check(groupHtml(page.body, "desk").includes(`Notice of Appointment`) && groupHtml(page.body, "desk").includes("Finn Harlow"), "the Records Desk");
 
@@ -101,22 +101,22 @@ const finnGroups = groupsOf(page.body);
 check(!finnGroups.includes("people") && !finnGroups.includes("applications") && !finnGroups.includes("incidents") && !finnGroups.includes("farm") && !finnGroups.includes("registrations"), "a Farmhand isn't shown what they can't open", finnGroups.join());
 check(finnGroups.includes("desk") && finnGroups.includes("policies"), "but the Records Desk and the policies are for everybody");
 check(!groupHtml(page.body, "policies").includes("Harlow draft"), "drafts only for those who write policies");
-check(groupHtml(page.body, "mail").includes("Private Harlow note") && !groupHtml(page.body, "mail").includes("Harlow goats"), "and their own mail, not the Founder's");
+check(groupHtml(page.body, "mail").includes("Private Harlow note") && !groupHtml(page.body, "mail").includes("Harlow goats"), "and their own mail, not the Owner's");
 
 // ---- Who can do what ----------------------------------------------------------------------------------------
 {
   const features = store.getConfig(guildId).positionFeatures;
-  store.updateConfig(guildId, { positionFeatures: { ...features, "Farmhand/Worker": ["farmtasks.view"], Volunteer: ["events.view", "events.attendance"] } });
+  store.updateConfig(guildId, { positionFeatures: { ...features, "Store Clerk": ["farmtasks.view"], "Part Time Clerk": ["events.view", "events.attendance"] } });
 }
 page = await get("/access");
-check(page.status === 200 && page.body.includes("Who can do what"), "the page opens for the Founder");
+check(page.status === 200 && page.body.includes("Who can do what"), "the page opens for the Owner");
 check(page.body.includes('href="/access"') && page.body.includes("Who can do what</"), "it's on the menu");
 const row = (key) => page.body.match(new RegExp(`<tr id="access-${key}">[\\s\\S]*?</tr>`))?.[0] ?? "";
-check(row("farmtasks-view").includes("Farmhand/Worker") && row("farmtasks-view").includes("Finn Harlow"), "See farm jobs: the Farmhand position and Finn in it", row("farmtasks-view"));
+check(row("farmtasks-view").includes("Store Clerk") && row("farmtasks-view").includes("Finn Harlow"), "See farm jobs: the Store Clerk position and Finn in it", row("farmtasks-view"));
 check(!row("farmtasks-view").includes("Gus"), "nobody who's left");
-check(row("events-attendance").includes("Volunteer") && row("events-attendance").includes("Finn Harlow") && row("events-attendance").includes("Vera Harlow"), "a second job counts: Finn's Volunteer job gives him event attendance", row("events-attendance"));
+check(row("events-attendance").includes("Part Time Clerk") && row("events-attendance").includes("Finn Harlow") && row("events-attendance").includes("Vera Harlow"), "a second job counts: Finn's Part Time Clerk job gives him event attendance", row("events-attendance"));
 check(!row("farmtasks-manage").includes("Finn"), "Manage farm jobs: not Finn", row("farmtasks-manage"));
-check(row("power-board").includes("Founder") && row("power-board").includes("Nick Kuro") && !row("power-board").includes("Finn"), "rank: the board");
+check(row("power-board").includes("Owner") && row("power-board").includes("Nick Kuro") && !row("power-board").includes("Finn"), "rank: the board");
 check(page.body.includes("strict permissions are off"), "and it says what Manage Server does here");
 page = await get(`/access?person=${finn.id}`);
 check(page.body.includes("Finn Harlow") && page.body.includes("See farm jobs") && page.body.includes("Record event attendance") && page.body.includes("From their second job: See events, Record event attendance"), "one person: what they can do, and what came from the second job", page.body.match(/access-person[\s\S]{0,1200}/)?.[0]);

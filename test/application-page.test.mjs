@@ -28,7 +28,7 @@ const staff = (userId, first, last, position) => {
   db.prepare("UPDATE applications SET state='submitted', status='accepted', current_position=?, employment_status='active' WHERE id=?").run(position, a.id);
   store.saveAnswer(a.id, "first_name", first, first); store.saveAnswer(a.id, "surname", last, last);
 };
-staff(ownerId, "Nick", "Kuro", "Founder");
+staff(ownerId, "Nick", "Kuro", "Owner");
 staff(hrId, "Meadow", "Mancini", "Human Resources");
 staff(readerId, "Rae", "Reed", "Volunteer");
 {

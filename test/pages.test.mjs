@@ -3,7 +3,9 @@ import { boot } from "./support/boot.mjs";
 import { rmSync } from "node:fs";
 rmSync(`${S}/smoke.db`, { force: true });
 const port = 5371, origin = `http://localhost:${port}`;
-const { handle } = await boot({ port, dbPath: `${S}/smoke.db`, guildId: "900000000000000001", ownerId: "900000000000000002", viewerId: "900000000000000002" });
+const { handle, B } = await boot({ port, dbPath: `${S}/smoke.db`, guildId: "900000000000000001", ownerId: "900000000000000002", viewerId: "900000000000000002" });
+// A paid event for /registrations/1 and its page: Harmony Hills seeds none.
+await (await import("./support/market.mjs")).seedPaidEvent(B, "900000000000000001");
 const { chromium } = await needBrowser([]);
 const browser = await chromium.launch();
 const ctx = await browser.newContext();

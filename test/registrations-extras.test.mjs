@@ -5,6 +5,8 @@ for (const f of ["", "-wal", "-shm"]) rmSync(`${S}/regextras.db${f}`, { force: t
 const guildId = "900000000000000001", ownerId = "900000000000000002";
 const port = 5401, base = `http://127.0.0.1:${port}`, origin = `http://localhost:${port}`;
 const { store, client, handle, B } = await boot({ port, dbPath: `${S}/regextras.db`, guildId, ownerId, viewerId: ownerId });
+// Harmony Hills seeds no 5K; these checks borrow its page, made here.
+await (await import("./support/market.mjs")).seedPaidEvent(B, guildId);
 const reg = await import(`${B}/db/registrationStore.js`);
 const forms = await import(`${B}/db/registrationFormStore.js`);
 const ops = await import(`${B}/ops/registrations.js`);
@@ -35,9 +37,9 @@ for (const [name, gtawId, id, first, last] of [["ann", 11, 101, "Ann", "Lee"], [
 const who = (n, g, c) => ({ gtawId: g, characterId: c, name: n, userId: null });
 await fetch(base + "/");
 
-// ---- The fundraiser template ------------------------------------------------------------------------
+// ---- The paid vote contest template ------------------------------------------------------------------------
 let page = await get("/registrations?template=fundraiser");
-check(page.body.includes("Fundraiser vote") && /name="voteFee"[^>]*value="100"/.test(page.body) && /name="approveEntries"[^>]*checked/.test(page.body) && /name="announce"[^>]*checked/.test(page.body), "the Fundraiser vote template fills in a $100 vote, entries checked first, and announcing");
+check(page.body.includes("Paid vote contest") && /name="voteFee"[^>]*value="100"/.test(page.body) && /name="approveEntries"[^>]*checked/.test(page.body) && /name="announce"[^>]*checked/.test(page.body), "the Paid vote contest template fills in a $100 vote, entries checked first, and announcing");
 let res = await post("/registrations/new", { template: "fundraiser", title: "Best Scarecrow", slug: "scarecrow", fee: "0", maxEntries: "1", judging: "vote", open: "1", capacity: "", shiftId: "", sponsorMin: "", booths: "", voteFee: "100", approveEntries: "1", announce: "1" });
 const crow = reg.registrationBySlug(guildId, "scarecrow");
 check(crow && crow.approveEntries && crow.announce && crow.voteFee === 100 && forms.questionsFor(crow.id).map((q) => q.kind).join(",") === "text,image", "made it, with its questions", res.flash);
@@ -79,7 +81,7 @@ check(reg.getEntry(pieAnn.id).approvedAt !== null && /1 waiting is shown now/.te
 
 // ---- Announcing in Discord ---------------------------------------------------------------------------------
 await announce.sweepRegistrationAnnouncements(client);
-check(posted.length === 1 && posted[0].embeds[0].toJSON().title === "🗳️ Voting is open: Best Scarecrow" && /\$100\*\* donation/.test(posted[0].embeds[0].toJSON().description), "voting opening is announced, with the price", JSON.stringify(posted[0]?.embeds?.[0]));
+check(posted.length === 1 && posted[0].embeds[0].toJSON().title === "🗳️ Voting is open: Best Scarecrow" && /costs \*\*\$100\*\*/.test(posted[0].embeds[0].toJSON().description), "voting opening is announced, with the price", JSON.stringify(posted[0]?.embeds?.[0]));
 const button = posted[0].components[0].toJSON().components[0];
 check(button.url === `http://localhost:${port}/scarecrow` && button.label === "Vote on the website", "with a button to the page that shows it", JSON.stringify(button));
 await announce.sweepRegistrationAnnouncements(client);

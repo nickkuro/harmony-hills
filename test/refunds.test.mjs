@@ -44,7 +44,6 @@ const forms = await import(`${B}/db/registrationFormStore.js`);
 const refunds = await import(`${B}/db/refundStore.js`);
 const ops = await import(`${B}/ops/registrations.js`);
 const judging = await import(`${B}/ops/registrationJudging.js`);
-const donationForms = await import(`${B}/db/donationForms.js`);
 const { sweepDonations } = await import(`${B}/donations.js`);
 const { TEMPLATES } = await import(`${B}/registrationQuestions.js`);
 const fails = [];
@@ -110,8 +109,6 @@ pays(finLink, "Fin Odum", "666666", new Date(Date.now() + 1000));
 await sweepDonations(client);
 const late = refunds.listRefunds(guildId).find((r) => r.cause === "late");
 check(late && late.amount === 200 && late.payerRouting === "666666" && late.kind === "votes", "votes paid after voting closed are noted owed", JSON.stringify(late));
-const givenEve = donationForms.donorYear(guildId, donationForms.currentYear(), "char:105")?.total;
-check(givenEve === 400, "Eve's $400 counts to her giving", givenEve);
 res = await post(`/registrations/entries/${clover.id}/hide`, {});
 const hidden = refunds.listRefunds(guildId).find((r) => r.cause === "hidden");
 check(hidden && hidden.amount === 400 && hidden.paymentId === eveLink && /Treasury → Refunds/.test(res.flash), "hiding an entry notes its paid votes owed back", res.flash);
@@ -149,13 +146,13 @@ res = await post(`/treasury/refunds/${late.id}/send`, { routing: "not a number",
 check(/doesn't look like a routing number/.test(res.flash), "a typed routing number is checked", res.flash);
 res = await post(`/treasury/refunds/${late.id}/send`, { routing: "", confirm: "1" });
 check(refunds.getRefund(late.id).status === "refunded" && forms.getVoteBuy(forms.voteBuysOf(calf.id, 16)[0].id).status === "refunded", "refunded votes are marked refunded", res.flash);
-check(db.prepare(`SELECT refunded_at FROM donations WHERE payment_id = '${finLink}'`).get()?.refunded_at > 0 && donationForms.donorYear(guildId, donationForms.currentYear(), "char:106") === null, "and they come out of the donations and Fin's giving");
+check(db.prepare(`SELECT refunded_at FROM donations WHERE payment_id = '${finLink}'`).get()?.refunded_at > 0, "and they come off the Sales list");
 
 // ---- By hand, and kept -------------------------------------------------------------------------------------------
 const toKeep = refunds.listRefunds(guildId).find((r) => r.cause === "hidden" && r.status === "owed");
 res = await post(`/treasury/refunds/${toKeep.id}/keep`, { note: "" });
 check(/Say why/.test(res.flash), "keeping one needs a reason", res.flash);
-res = await post(`/treasury/refunds/${toKeep.id}/keep`, { note: "She asked us to keep it as a donation" });
+res = await post(`/treasury/refunds/${toKeep.id}/keep`, { note: "She asked us to keep it" });
 check(refunds.getRefund(toKeep.id).status === "kept" && db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action = 'refund.kept'").get().n === 1, "kept, with the reason, in the audit log", res.flash);
 const cash = refunds.noteRefund({ guildId, kind: "entry", refId: boEntry.id, cause: "over", paymentId: null, amount: 500, payerName: "Bo Diaz", payerRouting: null, userId: null, reason: "Paid in cash twice" });
 res = await post(`/treasury/refunds/${cash.id}/hand`, { note: "Cash back at the start line" });

@@ -18,7 +18,7 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const B = process.env.TEST_BUILD ?? join(ROOT, ".testbuild");
 
 /** Where this run's databases and screenshots go. */
-export const S = process.env.TEST_OUT ?? join(tmpdir(), "sustainable-horizons-tests");
+export const S = process.env.TEST_OUT ?? join(tmpdir(), "harmony-hills-tests");
 mkdirSync(S, { recursive: true });
 
 /**
@@ -88,7 +88,7 @@ export function pngFixture(width = 64, height = 40) {
  * a database made by it. Null where this checkout's history doesn't reach
  * back that far (a shallow clone), and those tests are skipped.
  */
-export const OLD_COMMIT = "4ddc9e00f7fcab7de259037c4c6d75f691684446";
+export const OLD_COMMIT = "48333dbd6532970d2507e881a5306573f76c0767";
 export async function oldBuild() {
   const commit = haveOldCommit() ? OLD_COMMIT : null;
   if (!commit) return null;

@@ -27,6 +27,8 @@ const pays = (id, payer = "Somebody", at = new Date()) => {
 const guildId = "900000000000000001", ownerId = "900000000000000002";
 const port = 5397, base = `http://127.0.0.1:${port}`, origin = `http://localhost:${port}`;
 const { store, client, handle, B } = await boot({ port, dbPath: `${S}/regpaid.db`, guildId, ownerId, viewerId: ownerId });
+// Harmony Hills seeds no 5K; these checks borrow its page, made here.
+await (await import("./support/market.mjs")).seedPaidEvent(B, guildId);
 const db = (await import(`${B}/db/schema.js`)).getDatabase();
 const reg = await import(`${B}/db/registrationStore.js`);
 const forms = await import(`${B}/db/registrationFormStore.js`);
@@ -34,7 +36,6 @@ const judging = await import(`${B}/ops/registrationJudging.js`);
 const ops = await import(`${B}/ops/registrations.js`);
 const publicStore = await import(`${B}/db/publicStore.js`);
 const site = await import(`${B}/db/siteStore.js`);
-const donationForms = await import(`${B}/db/donationForms.js`);
 const { sweepDonations } = await import(`${B}/donations.js`);
 const { TEMPLATES } = await import(`${B}/registrationQuestions.js`);
 const fails = [];
@@ -100,13 +101,11 @@ const entries = Object.fromEntries(reg.listEntries(calf.id).map((e) => [forms.an
 
 // ---- Buying votes ----------------------------------------------------------------------------------------------
 page = await pubGet("/vote", "cy");
-check(page.body.includes("Each vote is a") && page.body.includes("$100") && page.body.includes("donation") && page.body.includes("$50,000") && page.body.includes('name="votes"'), "the ballot prices votes and warns about the $50,000 form");
+check(page.body.includes("Each vote costs") && page.body.includes("$100") && !page.body.includes("donation") && page.body.includes('name="votes"'), "the ballot prices votes, as a sale rather than a donation");
 res = await pubPost("/register/calf/vote", "cy", { entry: String(entries.Clover.id), votes: "5" });
 const cyBuy = forms.voteBuysOf(calf.id, 13)[0];
 check(res.status === 302 && res.location === "https://bank.example/pay-1" && cyBuy.votes === 5 && cyBuy.amount === 500 && cyBuy.status === "unpaid", "five votes bought, off to the bank for $500", res.location + res.flash);
-check(bank.links[0].amount === 500 && /5 votes for #3 in Name the Calf — a donation to/.test(bank.links[0].description), "the bank's page says what it's for", bank.links[0].description);
-const link = db.prepare("SELECT donor_key, amount FROM donation_links WHERE payment_id = 'pay-1'").get();
-check(link?.donor_key === "char:103" && link.amount === 500, "the link is written down as Cy's gift", JSON.stringify(link));
+check(bank.links[0].amount === 500 && /5 votes for #3 in Name the Calf — /.test(bank.links[0].description), "the bank's page says what it's for", bank.links[0].description);
 page = await pubGet("/vote", "cy");
 check(page.body.includes("Your votes") && page.body.includes("waiting for the bank") && page.body.includes(`/votes/${cyBuy.id}/pay`), "Cy sees the votes waiting, with Pay");
 res = await pubPost("/register/calf/vote", "ann", { entry: String(entries.Clover.id), votes: "1" });
@@ -124,17 +123,12 @@ pays("pay-1", "Cy Moss");
 await sweepDonations(client);
 check(forms.getVoteBuy(cyBuy.id).status === "paid" && judging.voteTotals(calf).get(entries.Clover.id) === 5, "once paid, the five votes count", forms.getVoteBuy(cyBuy.id).status);
 const donation = db.prepare("SELECT amount FROM donations WHERE payment_id = 'pay-1'").get();
-check(donation?.amount === 500, "and it's recorded as a donation", JSON.stringify(donation));
-check(judging.givenThisYear(guildId, 103) === 500, "counted to Cy's giving for the year");
+check(donation?.amount === 500, "and it's on the Sales list", JSON.stringify(donation));
 page = await pubGet("/vote", "cy");
-check(page.body.includes("✅ counted") && page.body.includes("Your 5 votes") && page.body.includes("You've given $500 this year"), "Cy sees them counted, and what they've given");
-check(!page.body.includes("understand going over"), "no form box for somebody nowhere near the line");
+check(page.body.includes("✅ counted") && page.body.includes("Your 5 votes"), "Cy sees them counted");
+check(!page.body.includes("understand going over") && !page.body.includes("given"), "no giving total and no donation-form box: votes are sales");
 
-// ---- Near the $50,000 line -------------------------------------------------------------------------------------
-donationForms.recordDonationLink({ paymentId: "old-dee", guildId, donorKey: "char:104", donorName: "Dee Park", userId: null, amount: 45_000 });
-store.recordDonation({ guildId, paymentId: "old-dee", amount: 45_000, description: "gift", payerRouting: "1", payerName: "Dee Park", status: "payment_successful", mode: "live", paidAt: Date.now() - 86400_000, flagged: true });
-page = await pubGet("/vote", "dee");
-check(page.body.includes("You've given $45,000 this year") && page.body.includes("understand going over $50,000"), "near the line, Dee is told and offered the box");
+// ---- A big buyer ---------------------------------------------------------------------------------------------------
 {
   const { chromium } = await needBrowser(fails);
   const browser = await chromium.launch();
@@ -158,11 +152,9 @@ check(page.body.includes("You've given $45,000 this year") && page.body.includes
   await browser.close();
 }
 res = await pubPost("/register/calf/vote", "dee", { entry: String(entries.Buttercup.id), votes: "60" });
-check(/take your giving this year to \$51,000, over \$50,000/.test(res.flash) && /donation form/.test(res.flash) && forms.voteBuysOf(calf.id, 14).length === 0, "buying past the line needs the box ticked", res.flash);
-res = await pubPost("/register/calf/vote", "dee", { entry: String(entries.Buttercup.id), votes: "60", understood: "1" });
-check(res.location?.startsWith("https://bank.example/") && forms.voteBuysOf(calf.id, 14)[0]?.amount === 6000, "ticked, Dee can buy", res.flash);
+check(res.location?.startsWith("https://bank.example/") && forms.voteBuysOf(calf.id, 14)[0]?.amount === 6000, "a big lot needs no box to tick: there's no donation form", res.flash);
 res = await pubPost("/register/calf/vote", "dee", { entry: String(entries.Buttercup.id), votes: "10" });
-check(res.location?.startsWith("https://bank.example/"), "a lot that stays under the line needs no box", res.flash);
+check(res.location?.startsWith("https://bank.example/"), "and another after it", res.flash);
 
 // ---- Paid after voting closed -----------------------------------------------------------------------------------
 res = await pubPost("/register/calf/vote", "eve", { entry: String(entries["Moo-ana"].id), votes: "3" });
@@ -189,10 +181,10 @@ check(/already bought votes/.test(res.flash) && reg.getRegistration(calf.id).vot
 res = await staffPost(`/registrations/${calf.id}/results/announce`, {});
 check(reg.getEntry(entries.Clover.id).place === 1, "Clover places 1st on its paid votes", res.flash);
 page = await pubGet("/vote");
-check(page.body.includes("Votes raised") && page.body.includes("$500") && page.body.includes("<b>5</b> votes"), "the results say what votes raised");
+check(page.body.includes("Votes brought in") && page.body.includes("$500") && page.body.includes("<b>5</b> votes"), "the results say what votes raised");
 res = await staffPost(`/registrations/${calf.id}/results/withdraw`, {});
 res = await staffPost(`/registrations/entries/${entries.Clover.id}/hide`, {});
-check(/5 paid votes were for it \(\$500\)/.test(res.flash) && /on Treasury → Refunds, to send back or keep as donations/.test(res.flash), "hiding an entry with paid votes says what to do about the money", res.flash);
+check(/5 paid votes were for it \(\$500\)/.test(res.flash) && /on Treasury → Refunds, to send back or keep\./.test(res.flash), "hiding an entry with paid votes says what to do about the money", res.flash);
 
 await handle.stop?.();
 console.log(fails.length ? `${fails.length} failed` : "all passed");

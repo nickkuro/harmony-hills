@@ -5,6 +5,8 @@ for (const f of ["regshots.db", "regshots.db-wal", "regshots.db-shm"]) rmSync(`$
 const guildId = "900000000000000001", ownerId = "900000000000000002";
 const port = 5396, base = `http://127.0.0.1:${port}`, origin = `http://localhost:${port}`;
 const { client, handle, B } = await boot({ port, dbPath: `${S}/regshots.db`, guildId, ownerId, viewerId: ownerId });
+// Harmony Hills seeds no 5K; these checks borrow its page, made here.
+await (await import("./support/market.mjs")).seedPaidEvent(B, guildId);
 const db = (await import(`${B}/db/schema.js`)).getDatabase();
 const reg = await import(`${B}/db/registrationStore.js`);
 const forms = await import(`${B}/db/registrationFormStore.js`);
