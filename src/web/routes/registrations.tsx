@@ -61,6 +61,8 @@ const Fields: FC<{
     closesDate: string;
     closesTime: string;
     voteFee: string;
+    approveEntries: boolean;
+    announce: boolean;
   };
   events: ShiftRow[];
   renaming?: boolean;
@@ -106,7 +108,15 @@ const Fields: FC<{
           <span class="muted small"> · {JUDGING_META[judging].blurb}</span>
         </label>
       ))}
-      <div class="reg-vote-fields">
+      <label class="inline reg-judging-choice">
+        <input type="checkbox" name="approveEntries" value="1" checked={values.approveEntries} /> Check entries before they're shown
+        <span class="muted small"> · each one waits for a member of staff to approve it before it's on the website, the ballot or the results</span>
+      </label>
+      <label class="inline reg-judging-choice">
+        <input type="checkbox" name="announce" value="1" checked={values.announce} /> Announce it in Discord
+        <span class="muted small"> · voting opening, its last day and the results, in the public events channel (or the events channel)</span>
+      </label>
+            <div class="reg-vote-fields">
         <p class="muted small">For a public vote:</p>
         <label>
           Voting opens (UTC) <span class="muted">(optional: leave empty to open it by hand)</span>
@@ -258,7 +268,9 @@ export const RegistrationsPage: FC<{
                   opensTime: text(kept, "opens_time") ?? "",
                   closesDate: text(kept, "closes_date") ?? "",
                   closesTime: text(kept, "closes_time") ?? "",
-                  voteFee: text(kept, "voteFee") ?? "",
+                  voteFee: text(kept, "voteFee") ?? (start.voteFee ? String(start.voteFee) : ""),
+                  approveEntries: isDraft(kept) ? text(kept, "approveEntries") === "1" : start.approveEntries === true,
+                  announce: isDraft(kept) ? text(kept, "announce") === "1" : start.announce === true,
                 }}
                 events={events}
               />
@@ -316,6 +328,7 @@ export const RegistrationDetail: FC<{
   judgingSection,
 }) => {
   const editPath = `/registrations/${registration.id}/edit`;
+  const waitingCount = entries.filter((entry) => entry.status === "paid" && entry.hiddenAt === null && entry.needsApproval && entry.approvedAt === null).length;
   const kept = valuesFor(draft, editPath);
   const removed = registration.removedAt !== null;
   // Taken off the list, it's a record: nothing more to do to its entries.
@@ -396,6 +409,20 @@ export const RegistrationDetail: FC<{
       {judgingSection}
 
       <h2 id="entries">Entries ({entries.length})</h2>
+      <p class="reg-entries-tools">
+        <a class="btn ghost small" href={`/registrations/${registration.id}/entries.csv`} download>
+          Download as a spreadsheet (CSV)
+        </a>
+        {actions && waitingCount > 0 ? (
+          <form method="post" action={`/registrations/${registration.id}/approve-all`} class="inline-form">
+            <input type="hidden" name="_csrf" value={csrf} />
+            <button class="btn small" type="submit">
+              Approve all {waitingCount} waiting
+            </button>
+          </form>
+        ) : null}
+        {registration.approveEntries ? <span class="muted small">Entries are checked before they're shown.</span> : null}
+      </p>
       {entries.length === 0 ? (
         <Empty>Nobody has entered yet.</Empty>
       ) : (
@@ -456,6 +483,11 @@ export const RegistrationDetail: FC<{
                         <Tag tone="warn">Hidden</Tag>
                       </div>
                     ) : null}
+                    {entry.status === "paid" && entry.hiddenAt === null && entry.needsApproval && entry.approvedAt === null ? (
+                      <div>
+                        <Tag tone="warn">Waiting to be checked</Tag>
+                      </div>
+                    ) : null}
                   </td>
                   {registration.fee > 0 ? <td>
                     {entry.paidAt ? (
@@ -509,6 +541,14 @@ export const RegistrationDetail: FC<{
                   </td>
                   {actions ? (
                     <td class="row-actions">
+                      {entry.status === "paid" && entry.hiddenAt === null && entry.needsApproval && entry.approvedAt === null ? (
+                        <form method="post" action={`/registrations/entries/${entry.id}/approve`}>
+                          <input type="hidden" name="_csrf" value={csrf} />
+                          <button class="btn primary small" type="submit" title="Show it on the website">
+                            Approve
+                          </button>
+                        </form>
+                      ) : null}
                       {entry.status === "paid" && registration.resultsAt === null ? (
                         <form method="post" action={`/registrations/entries/${entry.id}/${entry.hiddenAt ? "show" : "hide"}`}>
                           <input type="hidden" name="_csrf" value={csrf} />
@@ -582,6 +622,8 @@ export const RegistrationDetail: FC<{
                   closesDate: text(kept, "closes_date") ?? splitUtc(registration.voteClosesAt).date,
                   closesTime: text(kept, "closes_time") ?? splitUtc(registration.voteClosesAt).time,
                   voteFee: text(kept, "voteFee") ?? (registration.voteFee ? String(registration.voteFee) : ""),
+                  approveEntries: isDraft(kept) ? text(kept, "approveEntries") === "1" : registration.approveEntries,
+                  announce: isDraft(kept) ? text(kept, "announce") === "1" : registration.announce,
                 }}
                 events={event && !events.some((one) => one.id === event.id) ? [event, ...events] : events}
                 renaming

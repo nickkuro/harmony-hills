@@ -2786,6 +2786,8 @@ table.sheet tr.sheet-error td { padding: 6px 10px; color: var(--bad-text); backg
 .refund-send input[type="text"] { width: 14em; margin-top: 4px; }
 .position-website { margin: 6px 0 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line-soft); }
 .position-website h3 { margin-top: 0; }
+.reg-entries-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.reg-entries-tools .inline-form { display: inline; }
 .reg-vote-fields { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
 .reg-templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 0 0 14px; }
 .reg-template { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); text-decoration: none; }

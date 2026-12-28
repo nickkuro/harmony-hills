@@ -3093,6 +3093,7 @@ template, which only fills in the form; everything stays editable:
 | **Sign-up** | $1,000 | 1 | None | Phone number, anything else |
 | **Naming contest** | Free | 3 | Public vote | Your suggestion, why this name |
 | **Photo contest** | Free | 1 | Staff pick | Your photo, its title |
+| **Fundraiser vote** | Free | 1 | Public vote at $100 a vote, entries checked first, announced | Your entry, a picture |
 | **Blank** | Free | 1 | None | Nothing but their name |
 
 Each registration has:
@@ -3108,6 +3109,22 @@ Each registration has:
 
 A paid registration with entries can't quietly turn free, nor a free one start
 charging.
+
+Two more settings sit with how winners are chosen:
+
+- **Check entries before they're shown.** Each new entry waits for a member of
+  staff to **Approve** it (or **Approve all waiting**) before it's on the
+  website, the ballot or the results; the entrant is told it's waiting, and the
+  menu badges how many are. Changing an approved entry sends it back to be
+  checked. Turning this off shows whatever was waiting.
+- **Announce it in Discord.** Voting opening, its last day (where it runs for
+  more than a day) and the results are posted in the public events channel, or
+  the events channel where there's no public one, each once, with a button to
+  the page that shows it.
+
+**Download as a spreadsheet (CSV)** on a registration's page gives every entry
+with every answer, votes, place and whether it's hidden or approved, for prizes
+or follow-ups. Pictures are links that need a staff sign-in.
 
 ### The form
 

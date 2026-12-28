@@ -286,7 +286,11 @@ const YourEntries: FC<{
                   {PLACE_EMOJI[entry.place]} {PLACE_LABEL[entry.place]}
                 </span>
               ) : null}
-              {entry.hiddenAt ? <span class="muted small">Not shown on the website</span> : null}
+              {entry.hiddenAt ? (
+                <span class="muted small">Not shown on the website</span>
+              ) : entry.status === "paid" && entry.needsApproval && !entry.approvedAt ? (
+                <span class="muted small">⏳ Waiting for staff to check it before it's shown</span>
+              ) : null}
             </div>
             <dl class="reg-answers">
               {questions.map((question) => {

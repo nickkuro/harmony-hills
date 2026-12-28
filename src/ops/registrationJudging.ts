@@ -10,6 +10,7 @@ import { linkToPay, newlyPaid, type LinkOutcome } from "./fleecaLinks.js";
 import type { FleecaPayment } from "../fleeca.js";
 import { formatMoney } from "../treasury.js";
 import { clearOwed, oweRefund } from "./refunds.js";
+import { announceResultsInDiscord } from "./registrationAnnounce.js";
 
 /**
  * Choosing winners: staff picking them, or the public voting on the website.
@@ -36,7 +37,12 @@ export function voteState(registration: Registration, now = Date.now()): VoteSta
 }
 
 /** An entry that can be seen, voted for and win: in, and not hidden. */
-export const standing = (entry: RegistrationEntry) => entry.status === "paid" && entry.hiddenAt === null;
+export const standing = (entry: RegistrationEntry) =>
+  entry.status === "paid" && entry.hiddenAt === null && (!entry.needsApproval || entry.approvedAt !== null);
+
+/** Sent while entries are checked first, and not checked yet. */
+export const waiting = (entry: RegistrationEntry) =>
+  entry.status === "paid" && entry.hiddenAt === null && entry.needsApproval && entry.approvedAt === null;
 
 /** The entries on the ballot, in entry order. */
 export function ballot(registration: Registration): RegistrationEntry[] {
@@ -114,6 +120,25 @@ export function showEntry(client: Client, actorId: string, entry: RegistrationEn
   clearOwed(client, "votes", forms.paidVoteBuysForEntry(entry.id).map((buy) => buy.id), "hidden", "the entry was shown again, so its votes count");
   log(client, actorId, registration, "entry-shown", `Showed ${entry.name}'s entry #${entry.number ?? entry.id} in ${registration.title} again`);
   return ok(shown, [`Entry #${entry.number ?? entry.id} is back.`]);
+}
+
+// --- Checking entries first -------------------------------------------------------------
+
+export function approveEntry(client: Client, actorId: string, entry: RegistrationEntry): OpResult<RegistrationEntry> {
+  const registration = registrations.getRegistration(entry.registrationId)!;
+  if (!waiting(entry)) return fail(entry.approvedAt ? "That entry is already approved." : "That entry isn't waiting to be checked.");
+  const approved = registrations.setEntryApproval(entry.id, actorId)!;
+  log(client, actorId, registration, "entry-approved", `Approved ${entry.name}'s entry #${entry.number} in ${registration.title}`, "minor", entry.userId);
+  return ok(approved, [`Approved entry #${entry.number}: it's on the website now.`]);
+}
+
+/** Every entry waiting to be checked, approved at once. */
+export function approveAllWaiting(client: Client, actorId: string, registration: Registration): OpResult<number> {
+  const list = registrations.waitingApproval(registration.id);
+  if (list.length === 0) return fail("Nothing's waiting to be checked.");
+  for (const entry of list) registrations.setEntryApproval(entry.id, actorId);
+  log(client, actorId, registration, "entries-approved", `Approved ${list.length} entr${list.length === 1 ? "y" : "ies"} in ${registration.title}`);
+  return ok(list.length, [`Approved ${list.length} entr${list.length === 1 ? "y" : "ies"}: ${list.length === 1 ? "it's" : "they're"} on the website now.`]);
 }
 
 // --- The vote --------------------------------------------------------------------------
@@ -259,6 +284,7 @@ export async function announceResults(client: Client, actorId: string, registrat
     return fail(registration.judging === "vote" ? "Nobody got a vote, so there's nobody to announce." : "Give at least one entry a place first.");
   }
   const updated = registrations.setResults(registration.id, Date.now())!;
+  const posted = await announceResultsInDiscord(client, updated).catch(() => false);
   log(
     client,
     actorId,
@@ -288,12 +314,15 @@ export async function announceResults(client: Client, actorId: string, registrat
   return ok(updated, [
     `The results of **${registration.title}** are out, on the website wherever its Registration form section is.`,
     told > 0 ? `${told} winner${told === 1 ? " was" : "s were"} told by DM.` : "No winner has a linked Discord account to DM.",
+    ...(posted ? ["They're posted in Discord too."] : []),
   ]);
 }
 
 export function withdrawResults(client: Client, actorId: string, registration: Registration): OpResult<Registration> {
   if (registration.resultsAt === null) return fail("The results aren't out.");
   const updated = registrations.setResults(registration.id, null)!;
+  // Announced again when they go back out, changed or not.
+  registrations.markAnnounced(registration.id, "results", null);
   log(client, actorId, registration, "results-withdrawn", `Took down the results of ${registration.title}`, "important");
   return ok(updated, ["Took the results down. The places are kept, to change and announce again."]);
 }

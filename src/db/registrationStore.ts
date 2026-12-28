@@ -50,6 +50,13 @@ export interface Registration {
   resultsAt: number | null;
   /** Dollars a vote, as a donation, or 0 for one free vote each. */
   voteFee: number;
+  /** Entries are checked by staff before they're shown on the website. */
+  approveEntries: boolean;
+  /** Voting opening, its last day, and the results are posted in Discord. */
+  announce: boolean;
+  announcedOpenAt: number | null;
+  announcedClosingAt: number | null;
+  announcedResultsAt: number | null;
   createdBy: string;
   createdAt: number;
   updatedAt: number;
@@ -74,6 +81,11 @@ interface RegistrationDbRow {
   vote_closes_at: number | null;
   results_at: number | null;
   vote_fee: number;
+  approve_entries: number;
+  announce: number;
+  announced_open_at: number | null;
+  announced_closing_at: number | null;
+  announced_results_at: number | null;
   created_by: string;
   created_at: number;
   updated_at: number;
@@ -99,6 +111,11 @@ function toRegistration(row: RegistrationDbRow): Registration {
     voteClosesAt: row.vote_closes_at,
     resultsAt: row.results_at,
     voteFee: row.vote_fee ?? 0,
+    approveEntries: row.approve_entries === 1,
+    announce: row.announce === 1,
+    announcedOpenAt: row.announced_open_at ?? null,
+    announcedClosingAt: row.announced_closing_at ?? null,
+    announcedResultsAt: row.announced_results_at ?? null,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -123,6 +140,8 @@ export interface RegistrationFields {
   voteOpensAt: number | null;
   voteClosesAt: number | null;
   voteFee: number;
+  approveEntries?: boolean;
+  announce?: boolean;
 }
 
 export function createRegistration(input: RegistrationFields & { guildId: string; createdBy: string }): Registration {
@@ -131,8 +150,8 @@ export function createRegistration(input: RegistrationFields & { guildId: string
     .prepare(
       `INSERT INTO registrations
          (guild_id, slug, title, fee, capacity, shift_id, open, sponsors_open, sponsor_min, booths, max_entries, judging,
-          vote_opens_at, vote_closes_at, vote_fee, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          vote_opens_at, vote_closes_at, vote_fee, approve_entries, announce, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.guildId,
@@ -150,6 +169,8 @@ export function createRegistration(input: RegistrationFields & { guildId: string
       input.voteOpensAt,
       input.voteClosesAt,
       input.voteFee,
+      input.approveEntries ? 1 : 0,
+      input.announce ? 1 : 0,
       input.createdBy,
       now,
       now,
@@ -193,7 +214,8 @@ export function updateRegistration(id: number, fields: RegistrationFields): Regi
     .prepare(
       `UPDATE registrations
          SET slug = ?, title = ?, fee = ?, capacity = ?, shift_id = ?, open = ?, sponsors_open = ?, sponsor_min = ?,
-             booths = ?, max_entries = ?, judging = ?, vote_opens_at = ?, vote_closes_at = ?, vote_fee = ?, updated_at = ?
+             booths = ?, max_entries = ?, judging = ?, vote_opens_at = ?, vote_closes_at = ?, vote_fee = ?, approve_entries = ?,
+             announce = ?, updated_at = ?
        WHERE id = ?`,
     )
     .run(
@@ -211,6 +233,8 @@ export function updateRegistration(id: number, fields: RegistrationFields): Regi
       fields.voteOpensAt,
       fields.voteClosesAt,
       fields.voteFee,
+      fields.approveEntries ? 1 : 0,
+      fields.announce ? 1 : 0,
       Date.now(),
       id,
     );
@@ -229,6 +253,17 @@ export function setVoting(id: number, opensAt: number | null, closesAt: number |
 export function setResults(id: number, at: number | null): Registration | null {
   getDatabase().prepare("UPDATE registrations SET results_at = ?, updated_at = ? WHERE id = ?").run(at, Date.now(), id);
   return getRegistration(id);
+}
+
+/** Something posted in Discord about it, so it's posted once. */
+export function markAnnounced(id: number, what: "open" | "closing" | "results", at: number | null = Date.now()): void {
+  const column = { open: "announced_open_at", closing: "announced_closing_at", results: "announced_results_at" }[what];
+  getDatabase().prepare(`UPDATE registrations SET ${column} = ? WHERE id = ?`).run(at, id);
+}
+
+/** Every one still on the list, in every server: for the announcements sweep. */
+export function allLiveRegistrations(): Registration[] {
+  return (getDatabase().prepare("SELECT * FROM registrations WHERE removed_at IS NULL").all() as RegistrationDbRow[]).map(toRegistration);
 }
 
 /** Off the list. Its entries and payments stay, and a payment still settles. */
@@ -276,6 +311,10 @@ export interface RegistrationEntry {
   hiddenBy: string | null;
   /** 1st, 2nd or 3rd, once judged. */
   place: number | null;
+  /** Sent while entries were checked first: shown once a member of staff approves it. */
+  needsApproval: boolean;
+  approvedAt: number | null;
+  approvedBy: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -300,6 +339,9 @@ interface EntryDbRow {
   hidden_at: number | null;
   hidden_by: string | null;
   place: number | null;
+  needs_approval: number;
+  approved_at: number | null;
+  approved_by: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -325,6 +367,9 @@ function toEntry(row: EntryDbRow): RegistrationEntry {
     hiddenAt: row.hidden_at ?? null,
     hiddenBy: row.hidden_by ?? null,
     place: row.place ?? null,
+    needsApproval: row.needs_approval === 1,
+    approvedAt: row.approved_at ?? null,
+    approvedBy: row.approved_by ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -397,16 +442,50 @@ export function addEntry(input: {
   characterId: number;
   name: string;
   userId: string | null;
+  needsApproval?: boolean;
 }): RegistrationEntry {
   const now = Date.now();
   const result = getDatabase()
     .prepare(
       `INSERT INTO registration_entries
-         (registration_id, guild_id, gtaw_id, character_id, name, user_id, created_at, updated_at)
-       VALUES (@registrationId, @guildId, @gtawId, @characterId, @name, @userId, @now, @now)`,
+         (registration_id, guild_id, gtaw_id, character_id, name, user_id, needs_approval, created_at, updated_at)
+       VALUES (@registrationId, @guildId, @gtawId, @characterId, @name, @userId, @needs, @now, @now)`,
     )
-    .run({ ...input, now });
+    .run({ ...input, needs: input.needsApproval ? 1 : 0, now });
   return getEntry(Number(result.lastInsertRowid))!;
+}
+
+/** Approved by a member of staff (with who), or back to waiting to be checked (null). */
+export function setEntryApproval(id: number, by: string | null): RegistrationEntry | null {
+  getDatabase()
+    .prepare("UPDATE registration_entries SET approved_at = ?, approved_by = ?, updated_at = ? WHERE id = ?")
+    .run(by ? Date.now() : null, by, Date.now(), id);
+  return getEntry(id);
+}
+
+/** Entries waiting to be checked, in a registration or (no id) a whole server. */
+export function waitingApproval(registrationId: number): RegistrationEntry[] {
+  return (
+    getDatabase()
+      .prepare(
+        `SELECT * FROM registration_entries
+         WHERE registration_id = ? AND needs_approval = 1 AND approved_at IS NULL AND status = 'paid' AND hidden_at IS NULL
+         ORDER BY number`,
+      )
+      .all(registrationId) as EntryDbRow[]
+  ).map(toEntry);
+}
+
+export function countWaitingApproval(guildId: string): number {
+  return (
+    getDatabase()
+      .prepare(
+        `SELECT COUNT(*) AS n FROM registration_entries e JOIN registrations r ON r.id = e.registration_id
+         WHERE e.guild_id = ? AND r.removed_at IS NULL AND e.needs_approval = 1 AND e.approved_at IS NULL
+           AND e.status = 'paid' AND e.hidden_at IS NULL`,
+      )
+      .get(guildId) as { n: number }
+  ).n;
 }
 
 /** Touched: its answers changed. */

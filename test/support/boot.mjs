@@ -6,6 +6,7 @@ export async function boot({ port, dbPath, guildId, ownerId, viewerId }) {
   process.env.CLIENT_ID = "111111111111111111";
   process.env.DISCORD_CLIENT_SECRET = "s";
   process.env.WEB_GUILD_ID = guildId;
+  process.env.WEB_ENABLED = "true";
   process.env.WEB_PUBLIC_URL = `http://localhost:${port}`;
   process.env.WEB_PORT = String(port);
   process.env.WEB_HOST = "127.0.0.1";

@@ -50,6 +50,8 @@ export function readRegistrationFields(
     voteOpensAt: number | null;
     voteClosesAt: number | null;
     voteFee: string;
+    approveEntries?: boolean;
+    announce?: boolean;
   },
   except?: Registration,
 ): OpResult<RegistrationFields> {
@@ -156,6 +158,8 @@ export function readRegistrationFields(
     voteOpensAt,
     voteClosesAt,
     voteFee,
+    approveEntries: raw.approveEntries === true,
+    announce: raw.announce === true && judging !== "none",
   });
 }
 
@@ -164,6 +168,8 @@ const describe = (fields: RegistrationFields): { name: string; value: string }[]
   { name: "Entry fee", value: fields.fee === 0 ? "Free" : formatMoney(fields.fee) },
   { name: "Entries each", value: String(fields.maxEntries) },
   { name: "Winners", value: JUDGING_META[fields.judging].label },
+  { name: "Entries checked first", value: fields.approveEntries ? "Yes" : "No" },
+  ...(fields.announce ? [{ name: "Announced in Discord", value: "Yes" }] : []),
   ...(fields.judging === "vote"
     ? [
         { name: "A vote", value: fields.voteFee === 0 ? "Free, one each" : `${formatMoney(fields.voteFee)} each, as many as you like` },
@@ -218,6 +224,9 @@ export function updateRegistration(
   fields: RegistrationFields,
 ): OpResult<Registration> {
   const updated = registrations.updateRegistration(registration.id, fields)!;
+  // No longer checked first: whatever was waiting is shown.
+  const released = !fields.approveEntries ? registrations.waitingApproval(registration.id) : [];
+  for (const entry of released) registrations.setEntryApproval(entry.id, actorId);
   logAction(client, {
     guildId: registration.guildId,
     actorId,
@@ -232,6 +241,7 @@ export function updateRegistration(
     ...(fields.slug !== registration.slug
       ? [`Its name is now \`${fields.slug}\`: change any Registration form section that names \`${registration.slug}\` to match.`]
       : []),
+    ...(released.length ? [`Entries aren't checked first any more, so the ${released.length} waiting ${released.length === 1 ? "is" : "are"} shown now.`] : []),
     ...(fields.fee !== registration.fee && fields.fee > 0 && registration.fee > 0
       ? ["The new fee is for entries from now on. Links already made keep the old one."]
       : []),
@@ -336,6 +346,7 @@ export async function enter(
     characterId: who.characterId,
     name: who.name,
     userId: who.userId,
+    needsApproval: registration.approveEntries,
   });
   keepAnswers(entry.id, read.value);
 
@@ -352,7 +363,12 @@ export async function enter(
     target: `Registration ${registration.slug}`,
     targetUserId: who.userId,
   });
-  if (paid) return ok({ kind: "in", number: paid.number! }, [`${who.name} is in: entry #${paid.number}.`]);
+  if (paid) {
+    return ok({ kind: "in", number: paid.number! }, [
+      `${who.name} is in: entry #${paid.number}.`,
+      ...(registration.approveEntries ? ["It shows on the website once staff have checked it."] : []),
+    ]);
+  }
   return ok(await payLink(registration, entry), []);
 }
 
@@ -419,6 +435,9 @@ export async function editEntry(
   if (!read.ok) return read;
   keepAnswers(entry.id, read.value);
   registrations.touchEntry(entry.id);
+  // Checked before it was shown: changed, it's checked again.
+  const recheck = entry.needsApproval && entry.approvedAt !== null;
+  if (recheck) registrations.setEntryApproval(entry.id, null);
   logAction(client, {
     guildId,
     actorId: who.userId ?? client.user?.id ?? "website",
@@ -428,7 +447,10 @@ export async function editEntry(
     target: `Registration ${registration.slug}`,
     targetUserId: who.userId,
   });
-  return ok(registrations.getEntry(entry.id)!, [`Saved your changes${entry.number ? ` to entry #${entry.number}` : ""}.`]);
+  return ok(registrations.getEntry(entry.id)!, [
+    `Saved your changes${entry.number ? ` to entry #${entry.number}` : ""}.`,
+    ...(recheck ? ["Staff will check it again before it's shown."] : []),
+  ]);
 }
 
 /** Them taking one back: before paying, or any time while a free one is still open. */

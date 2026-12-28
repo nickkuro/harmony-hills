@@ -36,7 +36,7 @@ export const fieldName = (question: { id: number }) => `q${question.id}`;
 
 // --- Templates -----------------------------------------------------------------------
 
-export type TemplateKey = "signup" | "naming" | "photo" | "blank";
+export type TemplateKey = "signup" | "naming" | "photo" | "fundraiser" | "blank";
 
 export interface Template {
   label: string;
@@ -44,6 +44,10 @@ export interface Template {
   fee: number;
   maxEntries: number;
   judging: Judging;
+  /** Dollars a vote, for a public vote that raises money. */
+  voteFee?: number;
+  approveEntries?: boolean;
+  announce?: boolean;
   questions: QuestionFields[];
 }
 
@@ -74,6 +78,7 @@ export const TEMPLATES: Record<TemplateKey, Template> = {
     fee: 0,
     maxEntries: 3,
     judging: "vote",
+    announce: true,
     questions: [
       q("text", "Your suggestion", { required: true, public: true, max: 60 }),
       q("long", "Why this name?", { public: true, max: 500 }),
@@ -87,7 +92,18 @@ export const TEMPLATES: Record<TemplateKey, Template> = {
     judging: "staff",
     questions: [q("image", "Your photo", { required: true, public: true }), q("text", "Its title", { public: true, max: 80 })],
   },
-  blank: {
+  fundraiser: {
+    label: "Fundraiser vote",
+    blurb: "Free to enter; each vote is a $100 donation, as many as people like; entries checked first",
+    fee: 0,
+    maxEntries: 1,
+    judging: "vote",
+    voteFee: 100,
+    approveEntries: true,
+    announce: true,
+    questions: [q("text", "Your entry", { required: true, public: true, max: 80 }), q("image", "A picture", { public: true })],
+  },
+    blank: {
     label: "Blank",
     blurb: "Nothing filled in: build it yourself",
     fee: 0,

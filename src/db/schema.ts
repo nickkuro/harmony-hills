@@ -740,6 +740,15 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
   { table: "registrations", column: "results_at", definition: "INTEGER" },
   // A vote can cost money, as a donation: buy as many as you like.
   { table: "registrations", column: "vote_fee", definition: "INTEGER NOT NULL DEFAULT 0" },
+  // Entries checked by staff before they're shown, and contests announced in Discord.
+  { table: "registrations", column: "approve_entries", definition: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "registrations", column: "announce", definition: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "registrations", column: "announced_open_at", definition: "INTEGER" },
+  { table: "registrations", column: "announced_closing_at", definition: "INTEGER" },
+  { table: "registrations", column: "announced_results_at", definition: "INTEGER" },
+  { table: "registration_entries", column: "needs_approval", definition: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "registration_entries", column: "approved_at", definition: "INTEGER" },
+  { table: "registration_entries", column: "approved_by", definition: "TEXT" },
   // A donation given back: it no longer counts to the totals or the donor's year.
   { table: "donations", column: "refunded_at", definition: "INTEGER" },
   { table: "registration_entries", column: "hidden_at", definition: "INTEGER" },
@@ -772,6 +781,9 @@ function entriesTableSql(name: string): string {
       hidden_at       INTEGER,
       hidden_by       TEXT,
       place           INTEGER,
+      needs_approval  INTEGER NOT NULL DEFAULT 0,
+      approved_at     INTEGER,
+      approved_by     TEXT,
       created_at      INTEGER NOT NULL,
       updated_at      INTEGER NOT NULL
     );`;
@@ -2194,6 +2206,11 @@ function migrate(database: DB): void {
       vote_closes_at INTEGER,
       results_at    INTEGER,
       vote_fee      INTEGER NOT NULL DEFAULT 0,
+      approve_entries INTEGER NOT NULL DEFAULT 0,
+      announce      INTEGER NOT NULL DEFAULT 0,
+      announced_open_at    INTEGER,
+      announced_closing_at INTEGER,
+      announced_results_at INTEGER,
       created_by TEXT    NOT NULL,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,

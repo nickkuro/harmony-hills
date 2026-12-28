@@ -182,6 +182,7 @@ import * as refundOps from "../ops/refunds.js";
 import { RefundsPage } from "./routes/refunds.js";
 import * as registrationFormOps from "../ops/registrationForms.js";
 import * as judging from "../ops/registrationJudging.js";
+import * as registrationExport from "../registrationExport.js";
 import { parseQuestion, TEMPLATES, TEMPLATE_KEYS, type TemplateKey } from "../registrationQuestions.js";
 import { JudgingPanel, QuestionsEditor } from "./routes/registrationForm.js";
 import {
@@ -565,6 +566,7 @@ export function createWebServer(
         ? store.getPendingLeaveRequests(web.guildId).length
         : 0,
       orders: viewer.can("orders") ? partnerStore.countOpenOrders(web.guildId) : 0,
+      registrations: viewer.can("events") ? registrationStore.countWaitingApproval(web.guildId) : 0,
       reimbursements:
         viewer.can("treasury.manage") || viewer.can("treasury.pay") ? reimbursementStore.countOpen(web.guildId) : 0,
       proofs: viewer.can("farmtasks.manage") ? farmProofs.countPendingProofs(web.guildId) : 0,
@@ -7620,6 +7622,8 @@ export function createWebServer(
         voteOpensAt: field(body, "opens_date") ? utcFrom(field(body, "opens_date"), field(body, "opens_time")) : null,
         voteClosesAt: field(body, "closes_date") ? utcFrom(field(body, "closes_date"), field(body, "closes_time")) : null,
         voteFee: field(body, "voteFee"),
+        approveEntries: field(body, "approveEntries") === "1",
+        announce: field(body, "announce") === "1",
       },
       except,
     );
@@ -7815,6 +7819,18 @@ export function createWebServer(
   action("registrations", "/registrations/:id{[0-9]+}/voting/close", "events.schedule", findRegistration, async ({ viewer, record }) =>
     judging.closeVotingNow(client, viewer.member.id, record),
   );
+  action("registrations", "/registrations/:id{[0-9]+}/approve-all", "events.schedule", findRegistration, async ({ viewer, record }) =>
+    judging.approveAllWaiting(client, viewer.member.id, record),
+  );
+  app.get("/registrations/:id{[0-9]+}/entries.csv", gate("events"), (c) => {
+    const registration = registrationStore.getRegistration(Number(c.req.param("id")));
+    if (!registration || registration.guildId !== web.guildId) return c.text("Not found", 404);
+    const csv = registrationExport.entriesCsv(registration, web.publicUrl);
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="${registration.slug}-entries.csv"`);
+    c.header("Cache-Control", "no-store");
+    return c.body(csv);
+  });
   action("registrations", "/registrations/:id{[0-9]+}/results/announce", "events.schedule", findRegistration, async ({ viewer, record }) =>
     judging.announceResults(client, viewer.member.id, record),
   );
@@ -7839,6 +7855,7 @@ export function createWebServer(
     ["cancel", registrationOps.cancelByStaff],
     ["hide", judging.hideEntry],
     ["show", judging.showEntry],
+    ["approve", judging.approveEntry],
     ["place", null],
   ] as const) {
     app.post(`/registrations/entries/:id{[0-9]+}/${path}`, gate("events.schedule"), async (c) => {
