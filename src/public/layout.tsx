@@ -179,6 +179,7 @@ export const SiteLayout: FC<
                   <a href={`/${page.slug}`}>{page.title}</a>
                 ))}
                 <a href="/shop">Order online</a>
+                <a href="/venue">Book the venue</a>
                 {user ? <a href="/my-applications">My applications</a> : null}
                 {user?.partner ? <a href="/portal">Wholesale orders</a> : null}
                 {user?.mail != null ? <a href="/site/mail">{user.mail > 0 ? `Mail (${user.mail})` : "Mail"}</a> : null}
@@ -345,6 +346,7 @@ export const SiteLayout: FC<
               <div>
                 <h4>Get involved</h4>
                 <a href="/shop">Order online</a>
+                <a href="/venue">Book the venue</a>
                 <a href="/portal">Wholesale orders</a>
                 <a href="/positions">Open positions</a>
                 <a href="/whats-on">What's on</a>

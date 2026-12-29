@@ -1809,6 +1809,49 @@ function migrate(database: DB): void {
 
     CREATE INDEX IF NOT EXISTS idx_partner_inquiries_guild ON partner_inquiries (guild_id, status, created_at DESC);
 
+    -- Somebody asking to hold their event at the market's venue. Staff
+    -- answer it; approving it can put it on the events calendar ("shift_id").
+    CREATE TABLE IF NOT EXISTS venue_requests (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id       TEXT    NOT NULL,
+      gtaw_id        INTEGER NOT NULL,
+      character_id   INTEGER NOT NULL,
+      character_name TEXT    NOT NULL,
+      organiser      TEXT,
+      event_name     TEXT    NOT NULL,
+      kind           TEXT,
+      starts_at      INTEGER NOT NULL,
+      duration_min   INTEGER NOT NULL,
+      guests         INTEGER NOT NULL,
+      needs          TEXT,
+      notes          TEXT,
+      phone          TEXT,
+      status         TEXT    NOT NULL DEFAULT 'new',
+      staff_reply    TEXT,
+      fee            INTEGER,
+      shift_id       INTEGER,
+      handled_by     TEXT,
+      channel_id     TEXT,
+      message_id     TEXT,
+      created_at     INTEGER NOT NULL,
+      updated_at     INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_venue_requests_guild ON venue_requests (guild_id, status, starts_at);
+    CREATE INDEX IF NOT EXISTS idx_venue_requests_character ON venue_requests (guild_id, character_id, created_at DESC);
+
+    -- One row a server: whether the venue takes requests, and what it is.
+    CREATE TABLE IF NOT EXISTS venue_settings (
+      guild_id      TEXT    PRIMARY KEY,
+      open          INTEGER NOT NULL DEFAULT 1,
+      name          TEXT,
+      intro         TEXT,
+      capacity      INTEGER NOT NULL DEFAULT 0,
+      max_days      INTEGER NOT NULL DEFAULT 90,
+      updated_by    TEXT,
+      updated_at    INTEGER
+    );
+
     -- The shop: what anybody signed in can order from the website, apart
     -- from the wholesale catalogue.
     CREATE TABLE IF NOT EXISTS shop_items (

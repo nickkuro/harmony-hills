@@ -607,6 +607,19 @@ main input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .portal-logo.initials { display: grid; place-items: center; font-family: var(--serif); font-size: 32px; font-weight: 700; color: var(--portal-accent); }
 .portal-prices-note { margin: -8px 0 16px; }
 
+/* The event venue: its facts, and asking for a date. */
+.venue-facts { display: flex; flex-wrap: wrap; gap: 10px 14px; list-style: none; margin: 18px 0 0; padding: 0; }
+.venue-facts li { padding: 6px 14px; border: 2px dashed var(--line); border-radius: 999px; background: var(--panel); font-size: 14.5px; }
+.venue-facts strong { color: var(--heading); }
+.venue-band { padding-top: 24px; }
+.venue-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 18px; }
+.venue-requests { padding-bottom: 20px; }
+main input[type="date"], main input[type="time"] {
+  display: block; width: 100%; margin-top: 6px; padding: 11px 13px; font: inherit; color: var(--text);
+  background: var(--bg); border: 2px solid var(--line); border-radius: var(--radius-sm);
+}
+main input[type="date"]:focus, main input[type="time"]:focus { outline: none; border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent-tint); }
+
 /* Asking for something we don't carry, and the answers. */
 .portal-ask { margin-top: 12px; }
 .portal-ask > p.muted { max-width: 70ch; }

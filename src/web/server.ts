@@ -8,6 +8,9 @@ import * as partnerStore from "../db/partnerStore.js";
 import { CataloguePage, OrderDetail, OrdersPage, PartnersPage } from "./routes/orders.js";
 import { ShopCataloguePage, ShopOrderDetail, ShopOrdersPage } from "./routes/shop.js";
 import { RequestDetail, RequestsPage } from "./routes/inquiries.js";
+import { VenueRequestDetail, VenueRequestsPage } from "./routes/venue.js";
+import * as venueStore from "../db/venueStore.js";
+import * as venueOps from "../ops/venue.js";
 import * as inquiryStore from "../db/inquiryStore.js";
 import * as inquiryOps from "../ops/inquiries.js";
 import * as shopStore from "../db/shopStore.js";
@@ -579,6 +582,7 @@ export function createWebServer(
       orders: viewer.can("orders") ? partnerStore.countOpenOrders(web.guildId) + inquiryStore.countNewInquiries(web.guildId) : 0,
       shop: viewer.can("orders") ? shopStore.countNewShopOrders(web.guildId) : 0,
       registrations: viewer.can("events") ? registrationStore.countWaitingApproval(web.guildId) : 0,
+      venue: viewer.can("events") ? venueStore.countNewVenueRequests(web.guildId) : 0,
       reimbursements:
         viewer.can("treasury.manage") || viewer.can("treasury.pay") ? reimbursementStore.countOpen(web.guildId) : 0,
       refunds: viewer.can("treasury.pay") ? refundStore.countOwed(web.guildId) : 0,
@@ -8095,6 +8099,101 @@ export function createWebServer(
         active: field(body, "active") === "1",
       }),
   );
+
+  // --- The event venue: requests to hold an event there ---------------------
+  // Under Events: anybody who sees events sees them; scheduling events answers
+  // them and keeps the venue's settings.
+
+  /** Open requests that clash with a booking already approved. */
+  const venueClashes = (list: venueStore.VenueRequest[]) =>
+    new Set(
+      list
+        .filter(
+          (request) =>
+            venueStore.approvedOverlapping(web.guildId, request.startsAt, request.startsAt + request.durationMinutes * 60_000, request.id)
+              .length > 0,
+        )
+        .map((request) => request.id),
+    );
+
+  app.get("/venue-requests", gate("events"), (c) => {
+    const viewer = c.get("viewer");
+    const open = venueStore.listVenueRequests(web.guildId, { open: true });
+    return shell(
+      c,
+      "Venue requests",
+      VenueRequestsPage({
+        open,
+        settled: venueStore.listVenueRequests(web.guildId, { open: false }, 50),
+        clashes: venueClashes(open),
+        settings: venueStore.getVenueSettings(web.guildId),
+        canSetUp: viewer.can("events.schedule"),
+        channelSet: Boolean(store.getConfig(web.guildId).eventChannelId),
+        csrf: viewer.session.csrfToken,
+      }),
+    );
+  });
+
+  app.get("/venue-requests/:id{[0-9]+}", gate("events"), async (c) => {
+    const request = venueStore.getVenueRequest(Number(c.req.param("id")));
+    if (!request || request.guildId !== web.guildId) {
+      c.status(404);
+      return shell(c, "Not found", NotFound({}));
+    }
+    const viewer = c.get("viewer");
+    const names = request.handledBy ? await memberNames([request.handledBy]) : new Map<string, string>();
+    return shell(
+      c,
+      `Venue request #${request.id}`,
+      VenueRequestDetail({
+        request,
+        settings: venueStore.getVenueSettings(web.guildId),
+        clashes: venueStore.approvedOverlapping(web.guildId, request.startsAt, request.startsAt + request.durationMinutes * 60_000, request.id),
+        handledBy: request.handledBy ? (names.get(request.handledBy) ?? null) : null,
+        canHandle: viewer.can("events.schedule"),
+        csrf: viewer.session.csrfToken,
+      }),
+    );
+  });
+
+  const venuePost = (
+    path: string,
+    back: (c: Context) => string,
+    run: (c: Context, viewer: Viewer, body: Record<string, string | File>) => Promise<{ ok: true; notes: string[] } | { ok: false; reason: string }> | { ok: true; notes: string[] } | { ok: false; reason: string },
+  ) =>
+    app.post(path, gate("events.schedule"), async (c) => {
+      const viewer = c.get("viewer");
+      const body = await c.req.parseBody();
+      const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+      if (failure) {
+        c.status(403);
+        return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: back(c) }));
+      }
+      const result = await run(c, viewer, body);
+      setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+      return c.redirect(back(c));
+    });
+
+  venuePost("/venue-requests/settings", () => "/venue-requests", (_c, viewer, body) =>
+    venueOps.saveSettings(client, viewer.member.id, web.guildId, {
+      open: field(body, "open") === "1",
+      name: field(body, "name"),
+      intro: typeof body.intro === "string" ? body.intro : "",
+      capacity: field(body, "capacity"),
+      maxDays: field(body, "max_days"),
+    }),
+  );
+
+  venuePost("/venue-requests/:id{[0-9]+}", (c) => `/venue-requests/${c.req.param("id")}`, (c, viewer, body) => {
+    const status = field(body, "status");
+    if (!venueStore.isVenueStatus(status)) return { ok: false, reason: "Unknown status." };
+    return venueOps.answer(client, viewer.member.id, web.guildId, Number(c.req.param("id")), {
+      status,
+      reply: typeof body.reply === "string" ? body.reply : "",
+      fee: field(body, "fee"),
+      calendar: field(body, "calendar") === "1",
+    });
+  });
 
   // --- Changelog ------------------------------------------------------------
   // Everybody signed in reads it; Configuration writes and removes notes.

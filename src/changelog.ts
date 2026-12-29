@@ -33,6 +33,18 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-29-venue-requests",
+    at: "2026-12-29T12:00:00Z",
+    title: "Book the venue",
+    body: [
+      "People can now ask to hold their own event at our venue, on the website under **Book the venue**.",
+      "- They pick a day and time, how long, how many guests and what they'll need, signed in with GTA:World, and follow their request there.",
+      "- Staff answer on the dashboard under **Scheduling → Venue requests**: looking into it, approved or declined, with a reply and a hire fee. A request that clashes with a booking already approved says so.",
+      "- Approving one can put it straight on the events calendar.",
+      "- Set the venue's name, capacity and how far ahead people can ask on the same page. New requests are posted to the events channel.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-28-no-volunteers",
     at: "2026-12-28T20:00:00Z",
     title: "Two tracks: Paid and Exempt",

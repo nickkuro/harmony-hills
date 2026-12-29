@@ -28,6 +28,7 @@ import { registerActions } from "./actions.js";
 import { registerMail, visitorUnread } from "./mail.js";
 import { registerPortal } from "./portal.js";
 import { registerShop } from "./shop.js";
+import { registerVenue } from "./venue.js";
 import { registerRegistrations } from "./registrations.js";
 import { registerNews } from "./news.js";
 import { registerPayLinks } from "./payLinks.js";
@@ -281,6 +282,7 @@ export function registerPublicSite(app: Hono<any>, deps: SiteDeps): SiteKit {
   registerActions(app, deps);
   registerPortal(app, deps, kit);
   registerShop(app, deps, kit);
+  registerVenue(app, deps, kit);
   registerMail(app, deps, kit);
   registerRegistrations(app, deps);
   registerNews(app, deps, kit);

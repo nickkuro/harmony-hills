@@ -2816,6 +2816,38 @@ and settings.
 - **In Discord:** shop orders are posted to the same orders channel as wholesale
   ones, and kept up to date.
 
+## The event venue
+
+People can ask to hold their own event at the market's venue: **`/venue`** on
+the website, also **Book the venue** in the footer and the phone menu. Anybody
+can read about it; asking is as a character, signed in with GTA:World.
+
+**On the dashboard: Scheduling → Venue requests**, under the **Events**
+permission: **See events** reads them, **Schedule events** answers them and
+keeps the venue's settings.
+
+- **The venue:** taking requests or not (closed, the page still says what it
+  is), its name (blank reads as "our event venue"), the most guests it holds,
+  how far ahead people can ask (90 days to start with), and a few words for the
+  top of its page.
+- **Asking:** the event's name and what kind it is, who it's for if a business
+  or group, the day and start time (UTC, like every time on the site), how long
+  (half an hour to twelve hours), roughly how many guests, what they'll need, a
+  phone number and notes. It needs a day's notice, can't go past the venue's
+  capacity, and one character can have three waiting at once. Nothing is booked
+  by asking.
+- **Answering:** open ones soonest first, each marked **Clashes** where it
+  overlaps a booking already approved, with the clash named on its page. Set
+  **Looking into it**, **Approved** or **Declined**, write a reply they read on
+  the website, and give a **hire fee** if there is one (take it with a payment
+  link or in person). Approving with **add it to the events calendar** ticked
+  makes it an event at its time and place, once, to announce and staff from its
+  page like any other. The menu's badge counts requests nobody has answered.
+- **On the website:** they follow each request with its status, your answer and
+  the fee, and can withdraw one until it's settled.
+- **In Discord:** requests are posted to the **events channel** and kept up to
+  date.
+
 ## Payment links
 
 A payment link is an address on the public website, `https://<site>/pay/<name>`,
