@@ -37,7 +37,7 @@ import { logAction } from "../audit.js";
 import { accessName, type Access, type Feature } from "../permissions.js";
 import { STYLESHEET } from "./styles.js";
 import { SCRIPT } from "./scripts.js";
-import { LOGO_SVG } from "./logo.js";
+import { LOGO_PNG } from "./logo.js";
 import type { MentionNames } from "./markdown.js";
 import {
   checkCsrf,
@@ -368,7 +368,7 @@ type Renderable = ReturnType<typeof NotFound> | Child;
 const CSS_VERSION = createHash("sha256")
   .update(STYLESHEET)
   .update(SCRIPT)
-  .update(LOGO_SVG)
+  .update(LOGO_PNG)
   .digest("hex")
   .slice(0, 8);
 
@@ -900,11 +900,14 @@ export function createWebServer(
 
   // Unauthenticated on purpose: it's on the login page, and a logo is not a
   // secret. `img-src 'self'` in the recommended vhost covers it.
-  app.get("/assets/logo.svg", (c) => {
-    c.header("Content-Type", "image/svg+xml; charset=utf-8");
+  app.get("/assets/logo.png", (c) => {
+    c.header("Content-Type", "image/png");
     c.header("Cache-Control", "public, max-age=31536000, immutable");
-    return c.body(LOGO_SVG);
+    return c.body(new Uint8Array(LOGO_PNG));
   });
+
+  // The old drawn mark's address, for anything that still links to it.
+  app.get("/assets/logo.svg", (c) => c.redirect(`/assets/logo.png?v=${CSS_VERSION}`, 301));
 
   /** The short-lived cookie that carries an OAuth handshake across a redirect. */
   function setHandshake(c: Context, name: string, value: string): void {

@@ -486,7 +486,7 @@ const TopBar: FC<{
       <a class="brand" href="/dashboard">
         {/* Decorative: the name is right beside it, so alt text would only
             make a screen reader say it twice. */}
-        <img class="mark" src={`/assets/logo.svg?v=${cssVersion}`} alt="" width="40" height="40" />
+        <img class="mark" src={`/assets/logo.png?v=${cssVersion}`} alt="" width="40" height="40" />
         <span class="brand-name">
           {organisation}
           <small>Staff dashboard</small>
@@ -754,7 +754,7 @@ export const Layout: FC<
         {title} — {organisation}
       </title>
       {/* Named, so the browser stops asking for /favicon.ico on its own. */}
-      <link rel="icon" type="image/svg+xml" href={`/assets/logo.svg?v=${cssVersion}`} />
+      <link rel="icon" type="image/png" href={`/assets/logo.png?v=${cssVersion}`} />
       <link rel="stylesheet" href={`/assets/app.css?v=${cssVersion}`} />
     </head>
     <body>
@@ -899,7 +899,7 @@ export const Bare: FC<
         {title} — {organisation}
       </title>
       {/* Named, so the browser stops asking for /favicon.ico on its own. */}
-      <link rel="icon" type="image/svg+xml" href={`/assets/logo.svg?v=${cssVersion}`} />
+      <link rel="icon" type="image/png" href={`/assets/logo.png?v=${cssVersion}`} />
       <link rel="stylesheet" href={`/assets/app.css?v=${cssVersion}`} />
     </head>
     <body>
@@ -908,7 +908,7 @@ export const Bare: FC<
             sees, and it's the only branding on it. */}
         <img
           class="mark"
-          src={`/assets/logo.svg?v=${cssVersion}`}
+          src={`/assets/logo.png?v=${cssVersion}`}
           alt=""
           width="76"
           height="76"

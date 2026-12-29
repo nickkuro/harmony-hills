@@ -1,3 +1,4 @@
+import { LOGO_URL } from "../web/logo.js";
 import type { FC, PropsWithChildren } from "hono/jsx";
 import type { SitePageRow } from "../db/siteStore.js";
 import { DEFAULT_TIME_PREFERENCE, type TimePreference } from "../db/timePreferenceStore.js";
@@ -115,7 +116,7 @@ export const SiteLayout: FC<
         {noindex ? <meta name="robots" content="noindex" /> : null}
         <meta property="og:title" content={isHome ? organisation : title} />
         <meta property="og:site_name" content={organisation} />
-        <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+        <link rel="icon" href={LOGO_URL} type="image/png" />
         <link rel="stylesheet" href={`/assets/site.css?v=${cssVersion}`} />
         {styles ? <link rel="stylesheet" href={styles} /> : null}
       </head>
@@ -145,7 +146,7 @@ export const SiteLayout: FC<
         <header class="site-head">
           <div class="wrap">
             <a class="brand" href="/">
-              <img src="/assets/logo.svg" alt="" width="50" height="50" />
+              <img src={LOGO_URL} alt="" width="50" height="50" />
               <span class="brand-name">
                 {sign.main}
                 {sign.sub ? <small>{sign.sub}</small> : null}
@@ -292,7 +293,7 @@ export const SiteLayout: FC<
             <div class="cols">
               <div>
                 <a class="brand" href="/">
-                  <img src="/assets/logo.svg" alt="" width="50" height="50" />
+                  <img src={LOGO_URL} alt="" width="50" height="50" />
                   {organisation}
                 </a>
                 {description ? <p class="muted small">{description}</p> : null}
