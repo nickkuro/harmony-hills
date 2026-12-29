@@ -20,7 +20,7 @@ import { formatMoney } from "../treasury.js";
 import { createPaymentLink, isFleecaConfigured, type FleecaPayment } from "../fleeca.js";
 import { newlyPaid } from "./fleecaLinks.js";
 import { env } from "../config.js";
-import { readCategory } from "./categories.js";
+import { readCategories } from "./categories.js";
 import { fail, ok, type OpResult } from "./types.js";
 
 /**
@@ -331,7 +331,7 @@ export function saveItem(
   client: Client,
   actorId: string,
   guildId: string,
-  input: { id?: number; name: string; unit: string; price: string; minQty: string; active?: boolean; category?: string },
+  input: { id?: number; name: string; unit: string; price: string; minQty: string; active?: boolean; categories?: string[] },
 ): OpResult<CatalogueItem> {
   const name = input.name.trim().replace(/\s+/g, " ");
   const unit = input.unit.trim().replace(/\s+/g, " ") || "each";
@@ -348,11 +348,11 @@ export function saveItem(
     return fail("The smallest order has to be a whole number, 1 or more.");
   }
 
-  const category = readCategory(guildId, input.category);
-  if (typeof category === "object" && category !== null) return fail(category.error);
+  const picked = readCategories(guildId, input.categories);
+  if (picked !== undefined && !Array.isArray(picked)) return fail(picked.error);
 
   if (input.id === undefined) {
-    const item = partners.createItem({ guildId, name, unit, price, minQty, categoryId: category ?? null });
+    const item = partners.createItem({ guildId, name, unit, price, minQty, categoryIds: picked ?? [] });
     logAction(client, { guildId, actorId, action: "partners.catalogue", summary: `Added ${name} to the catalogue`, level: "minor" });
     return ok(item, [`Added **${name}** to the catalogue.`]);
   }
@@ -365,7 +365,7 @@ export function saveItem(
     price,
     minQty,
     active: input.active ?? existing.active,
-    categoryId: category === undefined ? existing.categoryId : category,
+    categoryIds: picked ?? existing.categoryIds,
   });
   logAction(client, { guildId, actorId, action: "partners.catalogue", summary: `Changed ${name} in the catalogue`, level: "minor" });
   return ok(partners.getItem(existing.id)!, [`Saved **${name}**.`]);

@@ -1,4 +1,5 @@
 import { getDatabase } from "./schema.js";
+import { categoriesOf, setItemCategories } from "./categoryStore.js";
 import { rowsWithIds } from "./byIds.js";
 
 /**
@@ -368,8 +369,8 @@ export interface CatalogueItem {
   price: number | null;
   minQty: number;
   active: boolean;
-  /** What it's filed under (categoryStore.ts), or null. */
-  categoryId: number | null;
+  /** The categories it's in (categoryStore.ts), in the categories' order. */
+  categoryIds: number[];
 }
 
 interface ItemDbRow {
@@ -380,7 +381,6 @@ interface ItemDbRow {
   price: number | null;
   min_qty: number;
   active: number;
-  category_id: number | null;
 }
 
 function toItem(row: ItemDbRow): CatalogueItem {
@@ -392,12 +392,18 @@ function toItem(row: ItemDbRow): CatalogueItem {
     price: row.price,
     minQty: row.min_qty,
     active: row.active === 1,
-    categoryId: row.category_id ?? null,
+    categoryIds: [],
   };
 }
 
+/** Items with their categories filled in. */
+function withCategories(items: CatalogueItem[]): CatalogueItem[] {
+  const map = categoriesOf("wholesale", items.map((item) => item.id));
+  return items.map((item) => ({ ...item, categoryIds: map.get(item.id) ?? [] }));
+}
+
 export function listItems(guildId: string, activeOnly = false): CatalogueItem[] {
-  return (
+  const items = (
     getDatabase()
       .prepare(
         `SELECT * FROM catalogue_items WHERE guild_id = ? ${activeOnly ? "AND active = 1" : ""}
@@ -405,13 +411,14 @@ export function listItems(guildId: string, activeOnly = false): CatalogueItem[] 
       )
       .all(guildId) as ItemDbRow[]
   ).map(toItem);
+  return withCategories(items);
 }
 
 export function getItem(id: number): CatalogueItem | null {
   const row = getDatabase().prepare("SELECT * FROM catalogue_items WHERE id = ?").get(id) as
     | ItemDbRow
     | undefined;
-  return row ? toItem(row) : null;
+  return row ? withCategories([toItem(row)])[0]! : null;
 }
 
 export function createItem(input: {
@@ -420,26 +427,29 @@ export function createItem(input: {
   unit: string;
   price: number | null;
   minQty: number;
-  categoryId: number | null;
+  categoryIds: number[];
 }): CatalogueItem {
   const result = getDatabase()
     .prepare(
-      `INSERT INTO catalogue_items (guild_id, name, unit, price, min_qty, category_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO catalogue_items (guild_id, name, unit, price, min_qty, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     )
-    .run(input.guildId, input.name, input.unit, input.price, input.minQty, input.categoryId, Date.now());
-  return getItem(Number(result.lastInsertRowid))!;
+    .run(input.guildId, input.name, input.unit, input.price, input.minQty, Date.now());
+  const id = Number(result.lastInsertRowid);
+  setItemCategories("wholesale", id, input.categoryIds);
+  return getItem(id)!;
 }
 
 export function updateItem(
   id: number,
-  patch: { name: string; unit: string; price: number | null; minQty: number; active: boolean; categoryId: number | null },
+  patch: { name: string; unit: string; price: number | null; minQty: number; active: boolean; categoryIds: number[] },
 ): void {
   getDatabase()
     .prepare(
-      "UPDATE catalogue_items SET name = ?, unit = ?, price = ?, min_qty = ?, active = ?, category_id = ? WHERE id = ?",
+      "UPDATE catalogue_items SET name = ?, unit = ?, price = ?, min_qty = ?, active = ? WHERE id = ?",
     )
-    .run(patch.name, patch.unit, patch.price, patch.minQty, patch.active ? 1 : 0, patch.categoryId, id);
+    .run(patch.name, patch.unit, patch.price, patch.minQty, patch.active ? 1 : 0, id);
+  setItemCategories("wholesale", id, patch.categoryIds);
 }
 
 // --- Orders ---------------------------------------------------------------------

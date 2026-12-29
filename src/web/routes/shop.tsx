@@ -1,6 +1,6 @@
-import { CategoryPicker } from "./categories.js";
+import { CategoryPicker, CategoryTags, firstCategoryGroups } from "./categories.js";
 import { CategoryLine } from "./orders.js";
-import { groupByCategory, type ProductCategory } from "../../db/categoryStore.js";
+import type { ProductCategory } from "../../db/categoryStore.js";
 import type { FC } from "hono/jsx";
 import { Empty, Tag, When } from "../layout.js";
 import { formatMoney } from "../../treasury.js";
@@ -286,7 +286,7 @@ const ItemForm: FC<{ item: ShopItem | null; categories: ProductCategory[]; csrf:
         <input type="text" name="sort_order" inputmode="numeric" value={item ? String(item.sortOrder) : "0"} autocomplete="off" />
       </label>
     </div>
-    <CategoryPicker categories={categories} selected={item?.categoryId ?? null} />
+    <CategoryPicker categories={categories} selected={item?.categoryIds ?? []} />
     <label>
       A line about it
       <input type="text" name="description" maxlength={300} value={item?.description ?? ""} autocomplete="off" />
@@ -366,7 +366,7 @@ export const ShopCataloguePage: FC<{ items: ShopItem[]; categories: ProductCateg
     <h2>On the shop</h2>
     <CategoryLine categories={categories} />
     {items.length === 0 ? <Empty>Nothing in the shop yet.</Empty> : null}
-    {groupByCategory(items, categories).map((group) => (
+    {firstCategoryGroups(items, categories).map((group) => (
       <>
         {categories.length > 0 ? <h3 class="category-head">{group.category?.name ?? "Uncategorised"}</h3> : null}
         {group.items.map((item) => (
@@ -374,6 +374,7 @@ export const ShopCataloguePage: FC<{ items: ShopItem[]; categories: ProductCateg
             <summary>
               <strong>{item.name}</strong> · {formatMoney(item.price)} per {item.unit}
               {item.active ? null : <> <Tag>Off the shop</Tag></>}
+              {item.categoryIds.length > 1 ? <> <CategoryTags categories={categories} ids={item.categoryIds} /></> : null}
             </summary>
             {canSetUp ? <ItemForm item={item} categories={categories} csrf={csrf} /> : <p class="muted">{item.description ?? ""}</p>}
           </details>

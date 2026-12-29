@@ -33,6 +33,17 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-29-many-categories",
+    at: "2026-12-29T22:00:00Z",
+    title: "Products in more than one category",
+    body: [
+      "A product can now be in as many categories as suit it: apples under Fruit and Seasonal, say.",
+      "- Tick its categories on the item's form in either catalogue.",
+      "- On the website it shows under each of them, with one place to say how many, so it can't be ordered twice by accident.",
+      "- There's no longer a limit on how many categories there can be.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-29-no-exempt-track",
     at: "2026-12-29T21:00:00Z",
     title: "One track: every position is paid",

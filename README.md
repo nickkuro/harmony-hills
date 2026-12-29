@@ -2835,15 +2835,20 @@ of apples are both fruit.
 
 - **Each category** has a name, an optional line shown under its heading, and a
   place in the order (lower first, then by name). Names are unique, whatever
-  the case.
-- **File an item** with the **Category** picker on its form in either catalogue,
-  or leave it at **None**. Both catalogue pages list items under their
-  categories.
+  the case, and there's no limit on how many there are.
+- **File an item** under as many categories as suit it (Fruit and Seasonal,
+  say) by ticking them under **Categories** on its form in either catalogue, or
+  none. Both catalogue pages list each item once, under the first of its
+  categories, with all of them shown beside it.
 - **On the website**, the shop shows each category's items under its heading,
   with a row of links at the top to jump to each, and the wholesale portal's
-  order table has a heading row per category. Anything without a category comes
-  last, under *Everything else*, and a category with nothing in it isn't shown.
-- **Removing a category** leaves its items where they were, uncategorised.
+  order table has a heading row per category. An item in two categories is
+  under both, but its quantity box is only under the first, with a link to it
+  from the others, so it can't be ordered twice by accident. Anything in no
+  category comes last, under *Everything else*, and a category with nothing in
+  it isn't shown.
+- **Removing a category** takes its items out of it and nothing else: they stay
+  in their other categories, or become uncategorised.
 
 Seeing the list needs the Orders feature; changing it needs **Setup**, like the
 catalogues themselves.

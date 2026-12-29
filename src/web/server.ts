@@ -7088,7 +7088,7 @@ export function createWebServer(
     run: (
       c: Context,
       viewer: Viewer,
-      body: Record<string, string | File>,
+      body: FormBody,
     ) => Promise<{ ok: true; notes: string[] } | { ok: false; reason: string }> | { ok: true; notes: string[] } | { ok: false; reason: string },
   ) =>
     // Partners and the catalogue are Setup, a payment link is Payments, and
@@ -7104,7 +7104,7 @@ export function createWebServer(
       ),
       async (c) => {
       const viewer = c.get("viewer");
-      const body = await c.req.parseBody();
+      const body = await c.req.parseBody({ all: true });
       const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
       if (failure) {
         c.status(403);
@@ -8103,7 +8103,7 @@ export function createWebServer(
       unit: field(body, "unit"),
       price: field(body, "price"),
       minQty: field(body, "min_qty"),
-      category: typeof body.category === "string" ? body.category : undefined,
+      categories: field(body, "categories_sent") ? fields(body, "categories") : undefined,
     }),
   );
 
@@ -8115,7 +8115,7 @@ export function createWebServer(
       price: field(body, "price"),
       minQty: field(body, "min_qty"),
       active: field(body, "active") === "1",
-      category: typeof body.category === "string" ? body.category : undefined,
+      categories: field(body, "categories_sent") ? fields(body, "categories") : undefined,
     }),
   );
 
@@ -8130,12 +8130,12 @@ export function createWebServer(
     run: (
       c: Context,
       viewer: Viewer,
-      body: Record<string, string | File>,
+      body: FormBody,
     ) => Promise<{ ok: true; notes: string[] } | { ok: false; reason: string }> | { ok: true; notes: string[] } | { ok: false; reason: string },
   ) =>
     app.post(path, gate(access), async (c) => {
       const viewer = c.get("viewer");
-      const body = await c.req.parseBody();
+      const body = await c.req.parseBody({ all: true });
       const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
       if (failure) {
         c.status(403);
@@ -8228,14 +8228,14 @@ export function createWebServer(
     }),
   );
 
-  const shopItemFields = (body: Record<string, string | File>) => ({
+  const shopItemFields = (body: FormBody) => ({
     name: field(body, "name"),
     description: field(body, "description"),
     unit: field(body, "unit"),
     price: field(body, "price"),
     maxQty: field(body, "max_qty"),
     sortOrder: field(body, "sort_order"),
-    category: typeof body.category === "string" ? body.category : undefined,
+    categories: field(body, "categories_sent") ? fields(body, "categories") : undefined,
   });
 
   shopPost("/shop-orders/catalogue/new", "orders.setup", () => "/shop-orders/catalogue", (_c, viewer, body) =>
@@ -8271,7 +8271,7 @@ export function createWebServer(
     );
   });
 
-  const categoryFields = (body: Record<string, string | File>) => ({
+  const categoryFields = (body: FormBody) => ({
     name: field(body, "name"),
     blurb: field(body, "blurb"),
     sortOrder: field(body, "sort_order"),

@@ -2940,6 +2940,10 @@ td.act .act-form { display: inline; margin-left: 6px; }
 .reg-judging-actions { display: grid; gap: 12px; margin-top: 10px; }
 .reg-judging-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .reg-judging-actions form.stacked { display: block; }
+/* Ticking an item's categories, and showing them beside it. */
+.category-picker .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.tag.category-tag { margin-left: 4px; }
+
 /* A category's heading over its items in a catalogue. */
 .category-head { margin: 22px 0 8px; font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 

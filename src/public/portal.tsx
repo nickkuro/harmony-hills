@@ -457,7 +457,7 @@ const OrderForm = ({
               <th>How many</th>
             </tr>
           </thead>
-          {groupByCategory(items, categories).map((group) => (
+          {((shown: Map<number, string>) => groupByCategory(items, categories).map((group) => (
           <tbody>
             {categories.length > 0 ? (
               <tr class="category-row">
@@ -467,12 +467,21 @@ const OrderForm = ({
                 </th>
               </tr>
             ) : null}
-            {group.items.map((item) => (
+            {group.items.map((item) => {
+              // An item in several categories is listed under each, with its
+              // one quantity box the first time, so it can't be ordered twice.
+              const firstUnder = shown.get(item.id);
+              if (firstUnder === undefined) shown.set(item.id, group.category?.name ?? "Everything else");
+              return (
               <tr>
                 <td>
-                  <label for={`qty-${item.id}`}>
+                  {firstUnder === undefined ? (
+                    <label for={`qty-${item.id}`}>
+                      <strong>{item.name}</strong>
+                    </label>
+                  ) : (
                     <strong>{item.name}</strong>
-                  </label>
+                  )}
                   <span class="muted small">
                     per {item.unit}
                     {item.minQty > 1 ? ` · at least ${item.minQty}` : ""}
@@ -492,21 +501,28 @@ const OrderForm = ({
                   })()}
                 </td>
                 <td>
-                  <input
-                    id={`qty-${item.id}`}
-                    type="text"
-                    inputmode="numeric"
-                    name={`qty_${item.id}`}
-                    value={typed.quantities.get(item.id) ?? ""}
-                    placeholder="0"
-                    maxlength={6}
-                    autocomplete="off"
-                  />
+                  {firstUnder === undefined ? (
+                    <input
+                      id={`qty-${item.id}`}
+                      type="text"
+                      inputmode="numeric"
+                      name={`qty_${item.id}`}
+                      value={typed.quantities.get(item.id) ?? ""}
+                      placeholder="0"
+                      maxlength={6}
+                      autocomplete="off"
+                    />
+                  ) : (
+                    <a class="muted small" href={`#qty-${item.id}`}>
+                      Under {firstUnder}
+                    </a>
+                  )}
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
-          ))}
+          )))(new Map())}
         </table>
       </fieldset>
       <fieldset>

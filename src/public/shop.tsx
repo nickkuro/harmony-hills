@@ -256,18 +256,29 @@ export function registerShop(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void
 /**
  * Items under their categories' headings, with a row of links to jump to each
  * where there's more than one. Without categories, one plain grid.
+ *
+ * An item in several categories is under each. `render` is told, for the
+ * items already shown under an earlier heading, which heading that was, so an
+ * order form can keep a single quantity box per item and point back to it.
  */
-export function Grouped<T extends { categoryId: number | null }>({
+export function Grouped<T extends { id: number; categoryIds: number[] }>({
   items,
   categories,
   render,
 }: {
   items: T[];
   categories: ProductCategory[];
-  render: (items: T[]) => unknown;
+  render: (items: T[], shownUnder: Map<number, string>) => unknown;
 }) {
   const groups = groupByCategory(items, categories);
-  if (categories.length === 0 || groups.length === 0) return <>{render(items)}</>;
+  if (categories.length === 0 || groups.length === 0) return <>{render(items, new Map())}</>;
+  // For each group, the items already shown above it and where.
+  const seen = new Map<number, string>();
+  const earlier = groups.map((group) => {
+    const before = new Map(seen);
+    for (const item of group.items) if (!seen.has(item.id)) seen.set(item.id, group.category?.name ?? "Everything else");
+    return before;
+  });
   const anchor = (category: ProductCategory | null) => (category ? `cat-${category.id}` : "cat-other");
   return (
     <>
@@ -278,11 +289,11 @@ export function Grouped<T extends { categoryId: number | null }>({
           ))}
         </nav>
       ) : null}
-      {groups.map((group) => (
+      {groups.map((group, index) => (
         <section class="category-group" id={anchor(group.category)}>
           <h2 class="category-title">{group.category?.name ?? "Everything else"}</h2>
           {group.category?.blurb ? <p class="muted category-blurb">{group.category.blurb}</p> : null}
-          {render(group.items)}
+          {render(group.items, earlier[index]!)}
         </section>
       ))}
     </>
@@ -335,31 +346,38 @@ const ShopForm = ({
       <Grouped
         items={items}
         categories={categories}
-        render={(list) => (
+        render={(list, shownUnder) => (
       <div class="shop-grid">
         {list.map((item) => (
           <article class="card shop-item">
             <h3>
-              <label for={`qty-${item.id}`}>{item.name}</label>
+              {shownUnder.has(item.id) ? item.name : <label for={`qty-${item.id}`}>{item.name}</label>}
             </h3>
             {item.description ? <p class="muted small">{item.description}</p> : null}
             <div class="shop-item-foot">
               <span class="pay">{formatMoney(item.price)}</span>
               <span class="muted small">per {item.unit}</span>
             </div>
-            <label class="shop-qty">
-              How many
-              <input
-                id={`qty-${item.id}`}
-                type="number"
-                min={0}
-                max={item.maxQty}
-                inputmode="numeric"
-                name={`qty_${item.id}`}
-                value={typed.quantities.get(item.id) ?? ""}
-                placeholder="0"
-              />
-            </label>
+            {shownUnder.has(item.id) ? (
+              // One box per item, or two filled in would order it twice.
+              <p class="shop-qty muted small">
+                Choose how many under <a href={`#qty-${item.id}`}>{shownUnder.get(item.id)}</a>.
+              </p>
+            ) : (
+              <label class="shop-qty">
+                How many
+                <input
+                  id={`qty-${item.id}`}
+                  type="number"
+                  min={0}
+                  max={item.maxQty}
+                  inputmode="numeric"
+                  name={`qty_${item.id}`}
+                  value={typed.quantities.get(item.id) ?? ""}
+                  placeholder="0"
+                />
+              </label>
+            )}
           </article>
         ))}
       </div>

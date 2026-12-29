@@ -1,5 +1,5 @@
-import { CategoryPicker } from "./categories.js";
-import { groupByCategory, type ProductCategory } from "../../db/categoryStore.js";
+import { CategoryPicker, CategoryTags, firstCategoryGroups } from "./categories.js";
+import type { ProductCategory } from "../../db/categoryStore.js";
 import type { FC } from "hono/jsx";
 import { Empty, Tag, When } from "../layout.js";
 import { formatMoney } from "../../treasury.js";
@@ -572,7 +572,7 @@ export const CataloguePage: FC<{ items: CatalogueItem[]; categories: ProductCate
     <Tabs on="catalogue" />
     <CategoryLine categories={categories} />
     {items.length === 0 ? <Empty>Nothing in the catalogue yet. Add something below.</Empty> : null}
-    {groupByCategory(items, categories).map((group) => (
+    {firstCategoryGroups(items, categories).map((group) => (
       <section class="manage positions">
         {categories.length > 0 ? <h2 class="category-head">{group.category?.name ?? "Uncategorised"}</h2> : null}
         {group.items.map((item) => (
@@ -584,6 +584,7 @@ export const CataloguePage: FC<{ items: CatalogueItem[]; categories: ProductCate
                 {item.minQty > 1 ? ` · at least ${item.minQty}` : ""}
               </span>
               {item.active ? null : <Tag tone="warn">Hidden</Tag>}
+              {item.categoryIds.length > 1 ? <CategoryTags categories={categories} ids={item.categoryIds} /> : null}
             </summary>
             <div class="position-body">
               <ItemForm item={item} categories={categories} csrf={csrf} />
@@ -619,7 +620,7 @@ const ItemForm: FC<{ item: CatalogueItem | null; categories: ProductCategory[]; 
       Sold per
       <input type="text" name="unit" maxlength={40} value={item?.unit ?? ""} placeholder="tray of 24" />
     </label>
-    <CategoryPicker categories={categories} selected={item?.categoryId ?? null} />
+    <CategoryPicker categories={categories} selected={item?.categoryIds ?? []} />
     <label>
       Price per unit, in dollars
       <input type="text" name="price" inputmode="numeric" value={item?.price !== null && item ? String(item.price) : ""} placeholder="Blank to quote" />

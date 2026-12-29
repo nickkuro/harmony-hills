@@ -34,6 +34,7 @@ export function openDatabase(path: string): DB {
   dropVolunteerColumns(db);
   dropFarmJobs(db);
   dropExemptTrack(db);
+  moveItemCategories(db);
   backfillLeaveRequests(db);
   backfillProbation(db);
   seedPositionPay(db);
@@ -263,6 +264,36 @@ function dropExemptTrack(database: DB): void {
 }
 
 /**
+ * A product was in one category, held on the item itself; it can be in any
+ * number now, held in product_category_items. Each item's one category moves
+ * across and the old column goes. Runs once: afterwards there's no column.
+ */
+function moveItemCategories(database: DB): void {
+  const tables = [
+    ["shop_items", "shop"],
+    ["catalogue_items", "wholesale"],
+  ] as const;
+  const pending = tables.filter(([table]) =>
+    (database.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((column) => column.name === "category_id"),
+  );
+  if (pending.length === 0) return;
+  console.log(`[db] migrating: moving product categories to product_category_items (${pending.map(([table]) => table).join(", ")})`);
+  database.transaction(() => {
+    // Table names from the list above, never user input.
+    for (const [table, catalogue] of pending) {
+      database
+        .prepare(
+          `INSERT OR IGNORE INTO product_category_items (category_id, catalogue, item_id)
+           SELECT category_id, ?, id FROM ${table}
+            WHERE category_id IS NOT NULL AND category_id IN (SELECT id FROM product_categories)`,
+        )
+        .run(catalogue);
+      database.exec(`ALTER TABLE ${table} DROP COLUMN category_id`);
+    }
+  })();
+}
+
+/**
  * Starts the probation clock for anybody already marked Probation.
  *
  * Probation used to be nothing but a standing, with no start date to count
@@ -390,10 +421,6 @@ interface ColumnAddition {
 }
 
 const COLUMN_ADDITIONS: ColumnAddition[] = [
-  // The category a product is filed under, in the shop and the wholesale
-  // catalogue alike (product_categories). Null for uncategorised.
-  { table: "shop_items", column: "category_id", definition: "INTEGER" },
-  { table: "catalogue_items", column: "category_id", definition: "INTEGER" },
   // A second job somebody keeps doing alongside their position: an HR hire
   // who still works the tills. Null for nearly everybody.
   { table: "applications", column: "also_position", definition: "TEXT" },
@@ -1818,6 +1845,17 @@ function migrate(database: DB): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_product_categories_guild ON product_categories (guild_id, sort_order);
+
+    -- Which categories each product is in, as many as it likes. "catalogue"
+    -- says which list the item is from: the shop's or the wholesale one.
+    CREATE TABLE IF NOT EXISTS product_category_items (
+      category_id INTEGER NOT NULL REFERENCES product_categories (id) ON DELETE CASCADE,
+      catalogue   TEXT    NOT NULL CHECK (catalogue IN ('shop', 'wholesale')),
+      item_id     INTEGER NOT NULL,
+      PRIMARY KEY (category_id, catalogue, item_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_product_category_items_item ON product_category_items (catalogue, item_id);
 
     -- How the sales bonus is worked out, and whether payroll runs itself.
     -- One row a server; the share each position gets is on the pay scale.

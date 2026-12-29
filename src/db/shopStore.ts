@@ -1,4 +1,5 @@
 import { getDatabase } from "./schema.js";
+import { categoriesOf, setItemCategories } from "./categoryStore.js";
 
 /**
  * The shop: the market's own catalogue for anybody signed in on the website,
@@ -95,8 +96,8 @@ export interface ShopItem {
   maxQty: number;
   active: boolean;
   sortOrder: number;
-  /** What it's filed under (categoryStore.ts), or null. */
-  categoryId: number | null;
+  /** The categories it's in (categoryStore.ts), in the categories' order. */
+  categoryIds: number[];
 }
 
 interface ItemRow {
@@ -109,7 +110,6 @@ interface ItemRow {
   max_qty: number;
   active: number;
   sort_order: number;
-  category_id: number | null;
 }
 
 const toItem = (row: ItemRow): ShopItem => ({
@@ -122,11 +122,17 @@ const toItem = (row: ItemRow): ShopItem => ({
   maxQty: row.max_qty,
   active: row.active === 1,
   sortOrder: row.sort_order,
-  categoryId: row.category_id ?? null,
+  categoryIds: [],
 });
 
+/** Items with their categories filled in. */
+function withCategories(items: ShopItem[]): ShopItem[] {
+  const map = categoriesOf("shop", items.map((item) => item.id));
+  return items.map((item) => ({ ...item, categoryIds: map.get(item.id) ?? [] }));
+}
+
 export function listShopItems(guildId: string, activeOnly = false): ShopItem[] {
-  return (
+  const items = (
     getDatabase()
       .prepare(
         `SELECT * FROM shop_items WHERE guild_id = ? ${activeOnly ? "AND active = 1" : ""}
@@ -134,29 +140,33 @@ export function listShopItems(guildId: string, activeOnly = false): ShopItem[] {
       )
       .all(guildId) as ItemRow[]
   ).map(toItem);
+  return withCategories(items);
 }
 
 export function getShopItem(id: number): ShopItem | null {
   const row = getDatabase().prepare("SELECT * FROM shop_items WHERE id = ?").get(id) as ItemRow | undefined;
-  return row ? toItem(row) : null;
+  return row ? withCategories([toItem(row)])[0]! : null;
 }
 
 export function createShopItem(input: Omit<ShopItem, "id" | "active">): ShopItem {
   const result = getDatabase()
     .prepare(
-      `INSERT INTO shop_items (guild_id, name, description, unit, price, max_qty, sort_order, category_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO shop_items (guild_id, name, description, unit, price, max_qty, sort_order, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(input.guildId, input.name, input.description, input.unit, input.price, input.maxQty, input.sortOrder, input.categoryId, Date.now());
-  return getShopItem(Number(result.lastInsertRowid))!;
+    .run(input.guildId, input.name, input.description, input.unit, input.price, input.maxQty, input.sortOrder, Date.now());
+  const id = Number(result.lastInsertRowid);
+  setItemCategories("shop", id, input.categoryIds);
+  return getShopItem(id)!;
 }
 
 export function updateShopItem(id: number, patch: Omit<ShopItem, "id" | "guildId">): void {
   getDatabase()
     .prepare(
-      "UPDATE shop_items SET name = ?, description = ?, unit = ?, price = ?, max_qty = ?, active = ?, sort_order = ?, category_id = ? WHERE id = ?",
+      "UPDATE shop_items SET name = ?, description = ?, unit = ?, price = ?, max_qty = ?, active = ?, sort_order = ? WHERE id = ?",
     )
-    .run(patch.name, patch.description, patch.unit, patch.price, patch.maxQty, patch.active ? 1 : 0, patch.sortOrder, patch.categoryId, id);
+    .run(patch.name, patch.description, patch.unit, patch.price, patch.maxQty, patch.active ? 1 : 0, patch.sortOrder, id);
+  setItemCategories("shop", id, patch.categoryIds);
 }
 
 // --- Orders -------------------------------------------------------------------------

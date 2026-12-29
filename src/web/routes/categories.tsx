@@ -83,24 +83,59 @@ const CategoryForm: FC<{ category: ProductCategory | null; csrf: string }> = ({ 
   </form>
 );
 
-/** The category picker on an item's form, in either catalogue. */
-export const CategoryPicker: FC<{ categories: ProductCategory[]; selected: number | null }> = ({ categories, selected }) => (
-  <label>
-    Category
-    <select name="category">
-      <option value="" selected={selected === null ? true : undefined}>
-        None
-      </option>
-      {categories.map((category) => (
-        <option value={String(category.id)} selected={category.id === selected ? true : undefined}>
-          {category.name}
-        </option>
-      ))}
-    </select>
+/**
+ * The category picker on an item's form, in either catalogue: a box for each
+ * category, as many ticked as suit it. The hidden field says the form had
+ * the picker, so ticking none takes an item out of every category.
+ */
+export const CategoryPicker: FC<{ categories: ProductCategory[]; selected: number[] }> = ({ categories, selected }) => (
+  <fieldset class="category-picker">
+    <legend>Categories</legend>
+    <input type="hidden" name="categories_sent" value="1" />
     {categories.length === 0 ? (
       <span class="muted">
         <a href="/orders/categories">Add categories</a> to file items under them.
       </span>
-    ) : null}
-  </label>
+    ) : (
+      <div class="chips">
+        {categories.map((category) => (
+          <label class="chip">
+            <input type="checkbox" name="categories" value={String(category.id)} checked={selected.includes(category.id) ? true : undefined} />
+            <span class="mark" aria-hidden="true" />
+            <span>{category.name}</span>
+          </label>
+        ))}
+      </div>
+    )}
+    {categories.length > 0 ? <span class="muted small">Tick as many as suit it, or none.</span> : null}
+  </fieldset>
 );
+
+/** The names of an item's categories, as tags beside it in a list. */
+export const CategoryTags: FC<{ categories: ProductCategory[]; ids: number[] }> = ({ categories, ids }) => (
+  <>
+    {categories
+      .filter((category) => ids.includes(category.id))
+      .map((category) => (
+        <span class="tag category-tag">{category.name}</span>
+      ))}
+  </>
+);
+
+/**
+ * Items for a dashboard list: each once, under the first of its categories
+ * (the order on the categories page), then anything in none.
+ */
+export function firstCategoryGroups<T extends { categoryIds: number[] }>(
+  items: T[],
+  categories: ProductCategory[],
+): { category: ProductCategory | null; items: T[] }[] {
+  const known = new Set(categories.map((category) => category.id));
+  const firstOf = (item: T) => categories.find((category) => item.categoryIds.includes(category.id)) ?? null;
+  const groups = categories
+    .map((category) => ({ category: category as ProductCategory | null, items: items.filter((item) => firstOf(item)?.id === category.id) }))
+    .filter((group) => group.items.length > 0);
+  const loose = items.filter((item) => !item.categoryIds.some((id) => known.has(id)));
+  if (loose.length > 0) groups.push({ category: null, items: loose });
+  return groups;
+}

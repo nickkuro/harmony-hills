@@ -9,19 +9,20 @@ import { fail, ok, type OpResult } from "./types.js";
  * Removing one leaves its items where they were, uncategorised.
  */
 
-export const MAX_CATEGORIES = 40;
-
 /**
- * The category a form chose, by id: null for none, undefined where the form
- * didn't say (so an edit keeps what the item had), or a reason it can't be.
+ * The categories a form ticked, by id: as many as were ticked, none at all,
+ * or undefined where the form didn't say (so an edit keeps what the item
+ * had). Or a reason it can't be.
  */
-export function readCategory(guildId: string, raw: string | undefined): number | null | undefined | { error: string } {
+export function readCategories(guildId: string, raw: string[] | undefined): number[] | undefined | { error: string } {
   if (raw === undefined) return undefined;
-  const text = raw.trim();
-  if (text === "" || text === "none") return null;
-  const category = categories.getCategory(Number(text));
-  if (!category || category.guildId !== guildId) return { error: "That category doesn't exist any more. Pick another." };
-  return category.id;
+  const ids: number[] = [];
+  for (const text of raw.map((one) => one.trim()).filter((one) => one !== "" && one !== "none")) {
+    const category = categories.getCategory(Number(text));
+    if (!category || category.guildId !== guildId) return { error: "One of those categories doesn't exist any more. Pick again." };
+    if (!ids.includes(category.id)) ids.push(category.id);
+  }
+  return ids;
 }
 
 export function saveCategory(
@@ -40,7 +41,6 @@ export function saveCategory(
 
   if (input.id === undefined) {
     if (same) return fail(`There's a **${same.name}** category already.`);
-    if (categories.listCategories(guildId).length >= MAX_CATEGORIES) return fail(`That's ${MAX_CATEGORIES} categories already, the most there can be.`);
     const category = categories.createCategory({ guildId, name, blurb, sortOrder });
     logAction(client, { guildId, actorId, action: "products.category", summary: `Added the ${name} product category`, level: "minor" });
     return ok(category, [`Added **${name}**. File items under it from the catalogues.`]);
@@ -67,6 +67,6 @@ export function removeCategory(client: Client, actorId: string, guildId: string,
   logAction(client, { guildId, actorId, action: "products.category", summary: `Removed the ${existing.name} product category`, level: "minor" });
   const left = counts.shop + counts.wholesale;
   return ok(null, [
-    `Removed **${existing.name}**.${left > 0 ? ` Its ${left === 1 ? "item is" : `${left} items are`} still there, uncategorised.` : ""}`,
+    `Removed **${existing.name}**.${left > 0 ? ` Its ${left === 1 ? "item is" : `${left} items are`} still there, in any other categories ${left === 1 ? "it's" : "they're"} in.` : ""}`,
   ]);
 }
