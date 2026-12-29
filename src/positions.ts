@@ -44,24 +44,25 @@ export function positionNames(config: GuildConfig, track?: PositionTrack): strin
     .map((position) => position.name);
 }
 
-/** Paid positions: the ones applied for, and paid for the work. */
+/** Paid positions: every position, all paid for the work. */
 export function paidPositions(config: GuildConfig): string[] {
   return positionNames(config, "paid");
 }
 
-/** Exempt positions: appointed, and unpaid. */
-export function exemptPositions(config: GuildConfig): string[] {
-  return positionNames(config, "exempt");
-}
-
-/** Every posting somebody can apply for: the paid positions. */
+/**
+ * Every posting somebody can apply for: the positions, less the board's.
+ * Owner and Co-Owner are paid like everybody else, but nobody applies to own
+ * the market: board positions are filled by placing somebody in them by hand.
+ */
 export function hireablePostings(config: GuildConfig): string[] {
-  return paidPositions(config);
+  return positionsOf(config)
+    .filter((position) => !position.powers.includes("board"))
+    .map((position) => position.name);
 }
 
 /** Positions a track offers. */
-export function positionsForTrack(config: GuildConfig, track: Track): string[] {
-  return track === "exempt" ? exemptPositions(config) : paidPositions(config);
+export function positionsForTrack(config: GuildConfig, _track: Track): string[] {
+  return paidPositions(config);
 }
 
 /**
@@ -139,12 +140,13 @@ export function parsePositions(raw: string | null | undefined): PositionDef[] {
       const { name, track, powers } = entry as Record<string, unknown>;
       if (typeof name !== "string" || !name.trim() || seen.has(name.trim())) continue;
       // The market has no volunteer track: a volunteer position saved before
-      // it was removed is left off the list.
+      // it was removed is left off the list. Exempt positions, from before
+      // that track went too, are paid ones now.
       if (track === "volunteer") continue;
       seen.add(name.trim());
       out.push({
         name: name.trim(),
-        track: track === "exempt" ? "exempt" : "paid",
+        track: "paid",
         powers: Array.isArray(powers)
           ? orderPowers(powers.filter((one): one is string => typeof one === "string"))
           : [],

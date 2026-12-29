@@ -19,7 +19,6 @@ import {
   EMPLOYMENT_STATUS_META,
   type ApplicationRow,
   type GuildConfig,
-  type Track,
 } from "./types.js";
 
 /**
@@ -247,58 +246,6 @@ export async function syncPositionRoles(
     const mentions = adding.map((id) => `<@&${id}>`).join(" ");
     try {
       await member.roles.add(adding, "Position changed");
-      notes.push(`Granted ${mentions}`);
-    } catch {
-      notes.push(`⚠️ Couldn't grant ${mentions}. Check my role is above them.`);
-    }
-  }
-
-  return notes;
-}
-
-/**
- * Swaps the on-acceptance roles over when someone moves between tracks.
- *
- * Same rule as a promotion: a role mapped to both tracks stays put rather than
- * being removed and re-added, so a shared `@Employee` doesn't flicker off, or
- * vanish for good if the re-add fails.
- */
-export async function syncTrackRoles(
-  client: Client,
-  application: ApplicationRow,
-  fromTrack: Track,
-  toTrack: Track,
-): Promise<string[]> {
-  const config = store.getConfig(application.guildId);
-  const oldRoles = trackAcceptRoleIds(config, fromTrack);
-  const newRoles = trackAcceptRoleIds(config, toTrack);
-
-  const keep = new Set(newRoles);
-  const toRemove = oldRoles.filter((id) => !keep.has(id));
-
-  if (toRemove.length === 0 && newRoles.length === 0) return [];
-
-  const member = await fetchMember(client, application);
-  if (!member) return ["⚠️ They're not in the server, so no roles were changed."];
-
-  const notes: string[] = [];
-
-  const removing = toRemove.filter((id) => member.roles.cache.has(id));
-  if (removing.length > 0) {
-    const mentions = removing.map((id) => `<@&${id}>`).join(" ");
-    try {
-      await member.roles.remove(removing, "Track changed");
-      notes.push(`Removed ${mentions}`);
-    } catch {
-      notes.push(`⚠️ Couldn't remove ${mentions}`);
-    }
-  }
-
-  const adding = newRoles.filter((id) => !member.roles.cache.has(id));
-  if (adding.length > 0) {
-    const mentions = adding.map((id) => `<@&${id}>`).join(" ");
-    try {
-      await member.roles.add(adding, "Track changed");
       notes.push(`Granted ${mentions}`);
     } catch {
       notes.push(`⚠️ Couldn't grant ${mentions}. Check my role is above them.`);

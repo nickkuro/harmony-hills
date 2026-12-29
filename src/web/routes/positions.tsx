@@ -3,7 +3,7 @@ import { Tag } from "../layout.js";
 import type { Choice } from "../guildChoices.js";
 import { FEATURES, FEATURE_META, expandGrants, permissionMeta, permissionsOf } from "../../permissions.js";
 import { isSeniorPosition } from "../../positions.js";
-import { POSITION_TRACK_LABEL, POWERS, POWER_META, type GuildConfig, type PositionDef } from "../../types.js";
+import { POWERS, POWER_META, type GuildConfig, type PositionDef } from "../../types.js";
 import type { PositionProfile } from "../../db/positionProfileStore.js";
 import { positionSlug } from "../../public/live.js";
 import { PROFILE_LIMITS } from "../../ops/positionProfiles.js";
@@ -126,9 +126,7 @@ const PositionCard: FC<{
       <summary>
         <span class="rank mono">{index + 1}</span>
         <span class="position-name">{position.name}</span>
-        <Tag tone={position.track === "paid" ? undefined : position.track === "exempt" ? "warn" : "ok"}>
-          {POSITION_TRACK_LABEL[position.track]}
-        </Tag>
+        {position.powers.includes("board") ? <Tag tone="warn">Not applied for</Tag> : null}
         {position.powers.map((power) => (
           <Tag>{POWER_META[power].label}</Tag>
         ))}
@@ -187,18 +185,6 @@ const PositionCard: FC<{
             </span>
           </label>
 
-          <fieldset>
-            <legend>Track</legend>
-            <label class="inline">
-              <input type="radio" name="track" value="paid" checked={position.track === "paid" ? true : undefined} />{" "}
-              Paid — applied for, and paid for the work
-            </label>
-            <label class="inline">
-              <input type="radio" name="track" value="exempt" checked={position.track === "exempt" ? true : undefined} />{" "}
-              Exempt — appointed, and unpaid
-            </label>
-            {occupied ? <p class="muted small">Can't change while somebody holds it.</p> : null}
-          </fieldset>
 
           <fieldset>
             <legend>Standing</legend>
@@ -279,17 +265,13 @@ const PositionCard: FC<{
           </fieldset>
 
           <p class="muted small">
-            {position.track === "paid" ? (
-              <>
-                Pay is on the <a href="/treasury/rates">pay scale</a>
-                {config.filledPositions.includes(position.name)
-                  ? ". Marked filled, so it's taking no applications"
-                  : ""}
-                .
-              </>
-            ) : (
-              "Exempt positions aren't paid."
-            )}
+            Pay is on the <a href="/treasury/rates">pay scale</a>
+            {position.powers.includes("board")
+              ? ". A board position, so nobody applies for it: put somebody in it from their record"
+              : config.filledPositions.includes(position.name)
+                ? ". Marked filled, so it's taking no applications"
+                : ""}
+            .
           </p>
 
           <button class="btn" type="submit">
@@ -401,16 +383,6 @@ export const PositionsPage: FC<{
           Name
           <input type="text" name="name" maxlength={40} autocomplete="off" required value={draftName ?? ""} />
         </label>
-        <fieldset>
-          <legend>Track</legend>
-          <label class="inline">
-            <input type="radio" name="track" value="paid" checked /> Paid — people apply for it, and it
-            shows on the website
-          </label>
-          <label class="inline">
-            <input type="radio" name="track" value="exempt" /> Exempt — appointed, and unpaid
-          </label>
-        </fieldset>
         <p class="muted small">
           It starts at the bottom of the order, opening nothing. Open it above afterwards to give it
           permissions, standing and roles.

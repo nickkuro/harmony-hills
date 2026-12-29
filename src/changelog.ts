@@ -33,6 +33,17 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-29-no-exempt-track",
+    at: "2026-12-29T21:00:00Z",
+    title: "One track: every position is paid",
+    body: [
+      "The Exempt track is gone. Owner and Co-Owner are paid positions now, from the pay scale like everybody else.",
+      "- Nobody can apply for them: board positions are left off the panel, the website and the position question, and filled by putting somebody in them by hand.",
+      "- The panel has just the one section, and `/appconfig`, `/application` and the dashboard no longer offer Exempt. `/personnel track` is gone too.",
+      "- Give Owner and Co-Owner a rate on the pay scale, or payroll will flag them as having none.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-29-product-categories",
     at: "2026-12-29T20:00:00Z",
     title: "Product categories",

@@ -3,7 +3,7 @@ import * as profiles from "../db/positionProfileStore.js";
 import { formatMoney } from "../treasury.js";
 import { isPositionFilled, trackIsOpen, trackMinAge } from "../tracks.js";
 import { recordName } from "../characters.js";
-import { isSeniorPosition, paidPositions, positionRank } from "../positions.js";
+import { hireablePostings, isSeniorPosition, positionRank } from "../positions.js";
 import {
   EMPLOYMENT_STATUS_META,
   type ShiftRow,
@@ -52,14 +52,14 @@ export function positionSlug(name: string): string {
 /**
  * The positions somebody from outside can apply for.
  *
- * Every paid post. The exempt track (the owners) is not applied for; people
- * are appointed to it.
+ * Every post that's applied for. Owner and Co-Owner (the board) are paid
+ * positions too, but nobody applies for them, so they aren't listed.
  */
 export function publicPositions(guildId: string): PublicPosition[] {
   const config = store.getConfig(guildId);
   const period = config.treasuryPeriod === "weekly" ? "week" : "month";
 
-  const paid = paidPositions(config).map((name): PublicPosition => {
+  const paid = hireablePostings(config).map((name): PublicPosition => {
     const pay = config.positionPay[name];
     const [rate, per] = pay
       ? pay.shiftRate > 0

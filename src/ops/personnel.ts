@@ -4,7 +4,6 @@ import { logAction } from "../audit.js";
 import {
   stripEmploymentRoles,
   syncPositionRoles,
-  syncTrackRoles,
 } from "../acceptance.js";
 import {
   filePersonnelRecord,
@@ -12,7 +11,7 @@ import {
   updatePersonnelRecord,
   type RenameResult,
 } from "../personnel.js";
-import { trackIsPaid, trackLabel, trackPicksPosition } from "../tracks.js";
+import { trackLabel, trackPicksPosition } from "../tracks.js";
 import { getQuestion, validateAnswer } from "../questions.js";
 import {
   isPositionName,
@@ -30,7 +29,6 @@ import {
   type ApplicationRow,
   type EmploymentStatus,
   type OocInfo,
-  type Track,
 } from "../types.js";
 import {
   PROBATION_TARGET_MAX,
@@ -311,124 +309,6 @@ export async function setSecondJob(
     ...roleNotes,
     filed ? "Personnel record updated." : "*No personnel record to update.*",
   ]);
-}
-
-// ---------------------------------------------------------------------------
-// Track
-// ---------------------------------------------------------------------------
-
-export async function changeTrack(
-  client: Client,
-  actorId: string,
-  record: ApplicationRow,
-  input: { track: Track; position: string | null; note: string | null },
-): Promise<OpResult<ApplicationRow>> {
-  const position = input.position?.trim() || null;
-  if (position) {
-    const offered = positionsForTrack(store.getConfig(record.guildId), input.track);
-    if (!offered.includes(position)) {
-      return fail(
-        offered.length > 0
-          ? `**${position}** isn't a ${trackLabel(input.track).toLowerCase()} position. Pick one of: ${offered.join(", ")}.`
-          : `The ${trackLabel(input.track).toLowerCase()} track has no positions.`,
-      );
-    }
-  }
-
-  if (input.track === record.track && !position) {
-    return fail(`They're already on the **${trackLabel(input.track)}** track.`);
-  }
-  const refused = await positionGuard(
-    client,
-    record.guildId,
-    actorId,
-    record.userId,
-    [record.currentPosition, position],
-    position,
-  );
-  if (refused) return fail(refused);
-
-  const previousTrack = record.track;
-  const previousPosition = record.currentPosition;
-
-  const updated = store.updateApplication(record.id, {
-    track: input.track,
-    ...(position ? { currentPosition: position } : {}),
-  })!;
-
-  if (input.track !== previousTrack) {
-    store.addPersonnelEvent(
-      record.id,
-      "track",
-      trackLabel(previousTrack),
-      trackLabel(input.track),
-      actorId,
-      input.note,
-    );
-  }
-
-  if (position && position !== previousPosition) {
-    store.addPersonnelEvent(
-      record.id,
-      "transferred",
-      previousPosition,
-      position,
-      actorId,
-      input.note,
-    );
-  }
-
-  logAction(client, {
-    guildId: record.guildId,
-    actorId,
-    action: "personnel.track",
-    summary: `Moved to the ${trackLabel(input.track)} track`,
-    level: "important",
-    target: `Record #${record.sequence}`,
-    targetUserId: record.userId,
-    details: [
-      { name: "From", value: trackLabel(previousTrack) },
-      { name: "To", value: trackLabel(input.track) },
-      ...(position ? [{ name: "Position", value: position }] : []),
-      ...(input.note ? [{ name: "Note", value: input.note }] : []),
-    ],
-  });
-
-  const roleNotes =
-    input.track === previousTrack
-      ? []
-      : await syncTrackRoles(client, updated, previousTrack, input.track);
-
-  if (position && position !== previousPosition) {
-    roleNotes.push(
-      ...(await syncPositionRoles(client, updated)),
-    );
-  }
-
-  const filed = await updatePersonnelRecord(client, updated);
-  const renamed = await syncPersonnelThreadName(client, updated);
-
-  const notes = [
-    input.track === previousTrack
-      ? `Position updated for <@${record.userId}>.`
-      : `<@${record.userId}> moved **${trackLabel(previousTrack)} → ${trackLabel(input.track)}**.`,
-  ];
-
-  // Payroll is the consequence people forget, so it is said outright.
-  if (trackIsPaid(previousTrack) && !trackIsPaid(input.track)) {
-    notes.push("💸 They're **off the payroll** now, and won't appear in a payment run.");
-  } else if (!trackIsPaid(previousTrack) && trackIsPaid(input.track)) {
-    notes.push(
-      "💸 They're **on the payroll** now. Set a salary for their position with `/treasury salary` if there isn't one.",
-    );
-  }
-
-  if (position) notes.push(`Position set to **${position}**.`);
-  notes.push(...roleNotes);
-  notes.push(filed ? "Personnel record updated." : "*No personnel record to update.*");
-  notes.push(...describeRename(renamed));
-
-  return ok(updated, notes);
 }
 
 // ---------------------------------------------------------------------------

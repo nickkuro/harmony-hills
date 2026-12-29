@@ -96,9 +96,6 @@ export async function handlePersonnelCommand(
     case "second-job":
       await setSecondJob(interaction);
       return;
-    case "track":
-      await changeTrack(interaction);
-      return;
     case "status":
       await changeStatus(interaction);
       return;
@@ -381,43 +378,6 @@ async function setSecondJob(
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   const result = await personnelOps.setSecondJob(interaction.client, interaction.user.id, record, {
-    position: interaction.options.getString("position"),
-    note: interaction.options.getString("note"),
-  });
-
-  await interaction.editReply({
-    content: outcomeReply(interaction, result),
-    allowedMentions: { users: [], roles: [] },
-  });
-}
-
-/**
- * Moves someone between tracks.
- *
- * Not the same as a promotion: the track decides whether they are on the
- * payroll at all, so this is the difference between an owner appearing in a
- * payment run and never being seen by one. The position usually needs changing
- * with it, since the two tracks offer different lists.
- */
-async function changeTrack(
-  interaction: ChatInputCommandInteraction<"cached">,
-): Promise<void> {
-  const record = await resolveRecord(interaction);
-  if (!record) return;
-
-  const next = interaction.options.getString("track", true);
-  if (!isTrack(next)) {
-    await interaction.reply({
-      content: "Unknown track.",
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
-  }
-
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-  const result = await personnelOps.changeTrack(interaction.client, interaction.user.id, record, {
-    track: next,
     position: interaction.options.getString("position"),
     note: interaction.options.getString("note"),
   });

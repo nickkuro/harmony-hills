@@ -37,18 +37,13 @@ const WORKSPACE_MODE_CHOICES = WORKSPACE_MODES.map((mode) => ({
   value: mode,
 }));
 
-const TRACK_CHOICES = [
-  { name: "Paid", value: "paid" },
-  { name: "Exempt", value: "exempt" },
-  { name: "All", value: "both" },
-];
+// One track now; kept as a choice so the commands that take one read the same.
+const TRACK_CHOICES = [{ name: "Paid", value: "paid" }];
 
 const ROLE_TARGET_CHOICES = [
   { name: "Staff (can manage applications)", value: "staff" },
   { name: "Ping on paid application", value: "paid_ping" },
   { name: "Grant on acceptance (paid)", value: "paid_accept" },
-  { name: "Ping on exempt application", value: "exempt_ping" },
-  { name: "Grant on acceptance (exempt)", value: "exempt_accept" },
   { name: "Remove on acceptance", value: "remove_on_accept" },
   { name: "Ping for shifts", value: "shift_ping" },
   { name: "Ping for meetings", value: "meeting_ping" },
@@ -95,7 +90,6 @@ const LEAVE_CHOICE_OPTIONS = LEAVE_CHOICES.map((kind) => ({
 const TEXT_SECTION_CHOICES = [
   { name: "Panel header (title, colour, image)", value: "header" },
   { name: "Paid section", value: "paid" },
-  { name: "Exempt section", value: "exempt" },
   { name: "OOC requirements", value: "ooc" },
   { name: "Closed message", value: "closed" },
 ];
@@ -524,8 +518,7 @@ export const appConfigCommand = new SlashCommandBuilder()
           .setDescription("Ask new hires for a bank routing number")
           .addChoices(
             { name: "Off", value: "off" },
-            { name: "Paid applicants only", value: "paid" },
-            { name: "Everybody, paid and exempt", value: "both" },
+            { name: "On", value: "paid" },
           ),
       )
       .addStringOption((option) =>
@@ -710,18 +703,6 @@ export const appConfigCommand = new SlashCommandBuilder()
           .setDescription("Minimum age for paid applicants")
           .setMinValue(0)
           .setMaxValue(100),
-      )
-      .addIntegerOption((option) =>
-        option
-          .setName("exempt-min-age")
-          .setDescription("Minimum age for exempt applicants")
-          .setMinValue(0)
-          .setMaxValue(100),
-      )
-      .addBooleanOption((option) =>
-        option
-          .setName("hide-exempt")
-          .setDescription("Leave the exempt track off the panel entirely"),
       )
       .addBooleanOption((option) =>
         option
@@ -1085,37 +1066,6 @@ export const personnelCommand = new SlashCommandBuilder()
   )
   .addSubcommand((sub) =>
     sub
-      .setName("track")
-      .setDescription("Move someone between the Paid and Exempt tracks")
-      .addUserOption((option) =>
-        option.setName("user").setDescription("The member").setRequired(true),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("track")
-          .setDescription("Which track they should be on")
-          .setRequired(true)
-          .addChoices(
-            { name: "Paid (salaried)", value: "paid" },
-            { name: "Exempt (no payroll)", value: "exempt" },
-          ),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("position")
-          .setDescription("Set their position at the same time")
-          .setAutocomplete(true)
-          .setMaxLength(80),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("note")
-          .setDescription("Why, for the service history")
-          .setMaxLength(300),
-      ),
-  )
-  .addSubcommand((sub) =>
-    sub
       .setName("ooc")
       .setDescription("((OOC)) Record forum name, Discord handle and timezone")
       .addUserOption((option) =>
@@ -1226,15 +1176,6 @@ export const personnelCommand = new SlashCommandBuilder()
           .setRequired(true)
           .setAutocomplete(true)
           .setMaxLength(80),
-      )
-      .addStringOption((option) =>
-        option
-          .setName("track")
-          .setDescription("Paid or exempt (defaults to paid)")
-          .addChoices(
-            { name: "Paid", value: "paid" },
-            { name: "Exempt", value: "exempt" },
-          ),
       ),
   );
 

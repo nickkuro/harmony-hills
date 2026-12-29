@@ -74,13 +74,11 @@ interface ConfigDbRow {
   lock_on_decision: number;
   staff_role_ids: string;
   paid_ping_role_ids: string;
-  exempt_ping_role_ids: string;
   feature_role_ids: string;
   position_features: string;
   strict_character_permissions: number;
   strict_permissions: number;
   paid_accept_role_ids: string;
-  exempt_accept_role_ids: string;
   position_role_ids: string;
   remove_on_accept_role_ids: string;
   rename_on_accept: number;
@@ -145,8 +143,6 @@ interface ConfigDbRow {
   donation_panel_message_id: string | null;
   donation_synced_at: number | null;
   paid_open: number;
-  exempt_open: number;
-  exempt_hidden: number;
   closed_message: string;
   panel_title: string;
   panel_accent_color: number;
@@ -154,16 +150,11 @@ interface ConfigDbRow {
   paid_body: string;
   paid_requirements: string;
   paid_button_label: string;
-  exempt_heading: string;
-  exempt_body: string;
-  exempt_requirements: string;
-  exempt_button_label: string;
   ooc_heading: string;
   ooc_requirements: string;
   panel_image_url: string | null;
   enforce_age: number;
   paid_min_age: number;
-  exempt_min_age: number;
   allow_multiple_open: number;
   allow_reapply: number;
   reapply_cooldown_hours: number;
@@ -363,13 +354,11 @@ function toConfig(row: ConfigDbRow): GuildConfig {
     lockOnDecision: row.lock_on_decision,
     staffRoleIds: parseIdList(row.staff_role_ids),
     paidPingRoleIds: parseIdList(row.paid_ping_role_ids),
-    exemptPingRoleIds: parseIdList(row.exempt_ping_role_ids),
     featureRoleIds: parseRoleListMap(row.feature_role_ids),
     positionFeatures: parseRoleListMap(row.position_features),
     strictCharacterPermissions: row.strict_character_permissions,
     strictPermissions: row.strict_permissions,
     paidAcceptRoleIds: parseIdList(row.paid_accept_role_ids),
-    exemptAcceptRoleIds: parseIdList(row.exempt_accept_role_ids),
     positionRoleIds: parseIdMap(row.position_role_ids),
     removeOnAcceptRoleIds: parseIdList(row.remove_on_accept_role_ids),
     renameOnAccept: row.rename_on_accept,
@@ -437,8 +426,6 @@ function toConfig(row: ConfigDbRow): GuildConfig {
     donationPanelMessageId: row.donation_panel_message_id,
     donationSyncedAt: row.donation_synced_at,
     paidOpen: row.paid_open,
-    exemptOpen: row.exempt_open,
-    exemptHidden: row.exempt_hidden,
     closedMessage: row.closed_message,
     panelTitle: row.panel_title,
     panelAccentColor: row.panel_accent_color,
@@ -446,16 +433,11 @@ function toConfig(row: ConfigDbRow): GuildConfig {
     paidBody: row.paid_body,
     paidRequirements: row.paid_requirements,
     paidButtonLabel: row.paid_button_label,
-    exemptHeading: row.exempt_heading,
-    exemptBody: row.exempt_body,
-    exemptRequirements: row.exempt_requirements,
-    exemptButtonLabel: row.exempt_button_label,
     oocHeading: row.ooc_heading,
     oocRequirements: row.ooc_requirements,
     panelImageUrl: row.panel_image_url,
     enforceAge: row.enforce_age,
     paidMinAge: row.paid_min_age,
-    exemptMinAge: row.exempt_min_age,
     allowMultipleOpen: row.allow_multiple_open,
     allowReapply: row.allow_reapply,
     reapplyCooldownHours: row.reapply_cooldown_hours,
@@ -472,9 +454,9 @@ function toApplication(row: ApplicationDbRow): ApplicationRow {
     id: row.id,
     guildId: row.guild_id,
     userId: row.user_id,
-    // Anything that isn't exempt reads as paid, including an application made
-    // on the volunteer track before the market removed it.
-    track: row.track === "exempt" ? "exempt" : "paid",
+    // Every application is on the paid track, including any made on the
+    // volunteer or exempt tracks before the market removed them.
+    track: "paid",
     state: row.state as ApplicationState,
     status: row.status as Status,
     workspaceId: row.workspace_id,
@@ -537,13 +519,11 @@ const CONFIG_COLUMNS: Record<keyof Omit<GuildConfig, "guildId">, string> = {
   lockOnDecision: "lock_on_decision",
   staffRoleIds: "staff_role_ids",
   paidPingRoleIds: "paid_ping_role_ids",
-  exemptPingRoleIds: "exempt_ping_role_ids",
   featureRoleIds: "feature_role_ids",
   positionFeatures: "position_features",
   strictCharacterPermissions: "strict_character_permissions",
   strictPermissions: "strict_permissions",
   paidAcceptRoleIds: "paid_accept_role_ids",
-  exemptAcceptRoleIds: "exempt_accept_role_ids",
   positionRoleIds: "position_role_ids",
   removeOnAcceptRoleIds: "remove_on_accept_role_ids",
   renameOnAccept: "rename_on_accept",
@@ -607,8 +587,6 @@ const CONFIG_COLUMNS: Record<keyof Omit<GuildConfig, "guildId">, string> = {
   donationPanelMessageId: "donation_panel_message_id",
   donationSyncedAt: "donation_synced_at",
   paidOpen: "paid_open",
-  exemptOpen: "exempt_open",
-  exemptHidden: "exempt_hidden",
   closedMessage: "closed_message",
   panelTitle: "panel_title",
   panelAccentColor: "panel_accent_color",
@@ -616,16 +594,11 @@ const CONFIG_COLUMNS: Record<keyof Omit<GuildConfig, "guildId">, string> = {
   paidBody: "paid_body",
   paidRequirements: "paid_requirements",
   paidButtonLabel: "paid_button_label",
-  exemptHeading: "exempt_heading",
-  exemptBody: "exempt_body",
-  exemptRequirements: "exempt_requirements",
-  exemptButtonLabel: "exempt_button_label",
   oocHeading: "ooc_heading",
   oocRequirements: "ooc_requirements",
   panelImageUrl: "panel_image_url",
   enforceAge: "enforce_age",
   paidMinAge: "paid_min_age",
-  exemptMinAge: "exempt_min_age",
   allowMultipleOpen: "allow_multiple_open",
   allowReapply: "allow_reapply",
   reapplyCooldownHours: "reapply_cooldown_hours",

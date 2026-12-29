@@ -1,6 +1,6 @@
 import { calculateAge, formatDate, isFuture, parseDate, today } from "./dates.js";
 import type { GuildConfig, Track } from "./types.js";
-import { exemptPositions, isPositionName } from "./positions.js";
+import { isPositionName } from "./positions.js";
 import { openPaidPositions, trackEngagement, trackMinAge, trackRoleWording } from "./tracks.js";
 
 /**
@@ -147,18 +147,14 @@ export const QUESTIONS: Question[] = [
     prompt: "Which position are you applying for?",
     help: "Let us know which role you'd like to be considered for and we'll pass your application to the right department.",
     kind: "select",
-    tracks: ["paid", "exempt"],
-    // Each track offers its own list: the owners are not applying to be a
-    // Store Clerk, and nobody is applying to be an owner.
-    // A filled posting isn't offered.
-    optionsFor: (ctx) =>
-      (ctx.track === "exempt" ? exemptPositions(ctx.config) : openPaidPositions(ctx.config)).map(
-        (position) => ({ label: position, value: position }),
-      ),
+    tracks: ["paid"],
+    // Nobody applies to be an owner, so the board's positions aren't offered;
+    // nor is a filled posting.
+    optionsFor: (ctx) => openPaidPositions(ctx.config).map((position) => ({ label: position, value: position })),
     // And isn't taken, for a menu that was posted before it was filled.
     validate: (raw, ctx) => {
       const value = raw.trim();
-      const offered = ctx.track === "exempt" ? exemptPositions(ctx.config) : openPaidPositions(ctx.config);
+      const offered = openPaidPositions(ctx.config);
       if (offered.includes(value)) return { ok: true, value };
       return {
         ok: false,

@@ -22,7 +22,7 @@ import type { Track } from "./types.js";
  * track is closed by hand: only starting one is refused.
  */
 
-export const ALL_TRACKS: Track[] = ["paid", "exempt"];
+export const ALL_TRACKS: Track[] = ["paid"];
 
 const LONGEST_MS = 60 * 24 * 60 * 60 * 1000;
 const REASON_MAX = 80;

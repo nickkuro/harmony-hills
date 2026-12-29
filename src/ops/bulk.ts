@@ -1,7 +1,6 @@
 import type { Client } from "discord.js";
 import * as store from "../db/store.js";
 import { logAction } from "../audit.js";
-import { trackLabel } from "../tracks.js";
 import { mayMassEdit, type Permission } from "../permissions.js";
 import { isOnProbation } from "../probation.js";
 import {
@@ -9,17 +8,14 @@ import {
   PROBATION_MEASURE_META,
   isEmploymentStatus,
   isProbationMeasure,
-  isTrack,
   type ApplicationRow,
   type EmploymentStatus,
   type ProbationMeasure,
-  type Track,
 } from "../types.js";
 import {
   addNote,
   changePosition,
   changeStanding,
-  changeTrack,
   setProbationTerms,
 } from "./personnel.js";
 import { fail, ok, type OpResult } from "./types.js";
@@ -44,11 +40,10 @@ export const BULK_LIMIT = 200;
 export type BulkAction =
   | { kind: "standing"; status: EmploymentStatus; note: string | null }
   | { kind: "position"; position: string; lateral: boolean; note: string | null }
-  | { kind: "track"; track: Track; note: string | null }
   | { kind: "note"; note: string }
   | { kind: "probation"; measure: ProbationMeasure | null; target: number | null };
 
-export const BULK_KINDS = ["standing", "position", "track", "note", "probation"] as const;
+export const BULK_KINDS = ["standing", "position", "note", "probation"] as const;
 
 /**
  * Which list the change was made from.
@@ -75,7 +70,6 @@ export function bulkAccess(action: BulkAction): Permission {
     case "standing":
       return "personnel.standing";
     case "position":
-    case "track":
       return "personnel.positions";
     default:
       return "personnel.edit";
@@ -107,11 +101,6 @@ export function readBulkAction(input: {
       if (position.length > 60) return fail("That position name is too long.");
       return ok({ kind: "position", position, lateral: input.lateral === true, note });
     }
-    case "track": {
-      const track = input.track ?? "";
-      if (!isTrack(track)) return fail("Pick the track to move them to.");
-      return ok({ kind: "track", track, note });
-    }
     case "note":
       if (!note) return fail("Write the note to add.");
       return ok({ kind: "note", note });
@@ -139,8 +128,6 @@ export function describeBulk(action: BulkAction): string {
       return `Set standing to ${EMPLOYMENT_STATUS_META[action.status].label}`;
     case "position":
       return `${action.lateral ? "Move" : "Promote"} to ${action.position}`;
-    case "track":
-      return `Move to the ${trackLabel(action.track)} track`;
     case "note":
       return `Add a note: "${action.note}"`;
     case "probation":
@@ -220,9 +207,7 @@ export function previewBulk(
         ? "This only changes how their leaving is recorded. Their leaving dates stay as they were."
         : departing
           ? `${EMPLOYMENT_STATUS_META[action.status].label} is a departure: it stamps a leaving date and takes back the roles the job gave each of them. Undoing it means reinstating them from the archive.`
-          : action.kind === "track"
-            ? "Changing track swaps the roles each track grants, and moves people on or off the payroll."
-            : null;
+          : null;
 
   return ok({ action, rows, warning, danger: departing && scope === "current" });
 }
@@ -240,10 +225,6 @@ function plan(record: ApplicationRow, action: BulkAction): { change: string; app
       return record.currentPosition === action.position
         ? { change: `Already ${action.position}`, applies: false }
         : { change: `${record.currentPosition ?? "—"} → ${action.position}`, applies: true };
-    case "track":
-      return record.track === action.track
-        ? { change: `Already ${trackLabel(action.track)}`, applies: false }
-        : { change: `${trackLabel(record.track)} → ${trackLabel(action.track)}`, applies: true };
     case "note":
       return { change: "Note added to their history", applies: true };
     case "probation":
@@ -342,12 +323,6 @@ async function run(
         position: action.position,
         note: action.note,
         lateral: action.lateral,
-      });
-    case "track":
-      return changeTrack(client, actorId, record, {
-        track: action.track,
-        position: null,
-        note: action.note,
       });
     case "note":
       return addNote(client, actorId, record, action.note);

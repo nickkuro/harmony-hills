@@ -233,7 +233,7 @@ export const NoticeForm: FC<{
       </p>
       <h1>Add an entry</h1>
       <p class="sub">
-        Notices for promotions, transfers, suspensions and separations, and appointments to Exempt and
+        Notices for promotions, transfers, suspensions and separations, and appointments to
         board-filled positions, are filed on their own as those happen. Leave never goes on the desk. Add one here for anything else, or anything that happened before the desk. You're the issuing
         authority, and it's signed in your name.
       </p>

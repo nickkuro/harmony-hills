@@ -325,13 +325,6 @@ export const SECTIONS: Section[] = [
         max: 120,
       },
       {
-        key: "exemptMinAge",
-        label: "Exempt minimum age",
-        kind: "number",
-        min: 0,
-        max: 120,
-      },
-      {
         key: "allowMultipleOpen",
         label: "Allow more than one open application",
         kind: "toggle",
@@ -358,12 +351,6 @@ export const SECTIONS: Section[] = [
       {
         key: "paidAcceptRoleIds",
         label: "Roles granted to employees",
-        kind: "snowflakes",
-        picks: "role",
-      },
-      {
-        key: "exemptAcceptRoleIds",
-        label: "Roles granted to exempt members",
         kind: "snowflakes",
         picks: "role",
       },
@@ -403,12 +390,6 @@ export const SECTIONS: Section[] = [
       {
         key: "paidPingRoleIds",
         label: "New employee application",
-        kind: "snowflakes",
-        picks: "role",
-      },
-      {
-        key: "exemptPingRoleIds",
-        label: "New exempt application",
         kind: "snowflakes",
         picks: "role",
       },
@@ -617,17 +598,6 @@ export const SECTIONS: Section[] = [
       { key: "paidBody", label: "Employee blurb", kind: "longtext" },
       { key: "paidRequirements", label: "Employee requirements", kind: "longtext" },
       { key: "paidButtonLabel", label: "Employee button", kind: "text" },
-      { key: "exemptOpen", label: "Exempt applications open", kind: "toggle" },
-      {
-        key: "exemptHidden",
-        label: "Hide the exempt track from the panel",
-        kind: "toggle",
-        hint: "Removes the section entirely. Hiding does not close the track — a hidden, open track still accepts applications with no button to start one.",
-      },
-      { key: "exemptHeading", label: "Exempt heading", kind: "text" },
-      { key: "exemptBody", label: "Exempt blurb", kind: "longtext" },
-      { key: "exemptRequirements", label: "Exempt requirements", kind: "longtext" },
-      { key: "exemptButtonLabel", label: "Exempt button", kind: "text" },
       { key: "oocHeading", label: "OOC section heading", kind: "text" },
       { key: "oocRequirements", label: "OOC section blurb", kind: "longtext" },
       { key: "closedMessage", label: "Shown when a track is closed", kind: "longtext" },

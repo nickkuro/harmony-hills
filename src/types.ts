@@ -3,12 +3,13 @@
  */
 
 /**
- * Which of the two application tracks an applicant is going through: hired
- * and paid, or appointed and unpaid. The market has no volunteers.
+ * The application track. The market has one: every position is applied for
+ * and paid. (It had volunteer and exempt tracks once; both are gone.) Kept as
+ * a type so records and closures still say which track they're about.
  */
-export type Track = "paid" | "exempt";
+export type Track = "paid";
 
-export const TRACKS: Track[] = ["paid", "exempt"];
+export const TRACKS: Track[] = ["paid"];
 
 export function isTrack(value: string): value is Track {
   return (TRACKS as string[]).includes(value);
@@ -130,20 +131,19 @@ export function isStatus(value: string): value is Status {
  * server that has never touched that page reads exactly this list.
  */
 export const DEFAULT_POSITIONS: PositionDef[] = [
-  { name: "Owner", track: "exempt", powers: ["board", "management", "probation", "massedit"] },
-  { name: "Co-Owner", track: "exempt", powers: ["board", "management", "probation", "massedit"] },
+  { name: "Owner", track: "paid", powers: ["board", "management", "probation", "massedit"] },
+  { name: "Co-Owner", track: "paid", powers: ["board", "management", "probation", "massedit"] },
   { name: "General Manager", track: "paid", powers: ["management", "probation"] },
   { name: "Human Resources", track: "paid", powers: ["probation"] },
   { name: "Store Clerk", track: "paid", powers: [] },
   { name: "Part Time Clerk", track: "paid", powers: [] },
 ];
 
-/** Which track a position sits on: hired and paid, or appointed and unpaid. */
-export type PositionTrack = "paid" | "exempt";
+/** Which track a position sits on. There is only the one: paid. */
+export type PositionTrack = "paid";
 
 export const POSITION_TRACK_LABEL: Record<PositionTrack, string> = {
   paid: "Paid",
-  exempt: "Exempt",
 };
 
 /**
@@ -1586,12 +1586,10 @@ export interface GuildConfig {
   strictPermissions: number;
   /** Roles pinged when a paid application is submitted. */
   paidPingRoleIds: string[];
-  exemptPingRoleIds: string[];
 
   // --- On acceptance -------------------------------------------------------
   /** Roles granted when a paid application is accepted. */
   paidAcceptRoleIds: string[];
-  exemptAcceptRoleIds: string[];
   /**
    * Extra role granted per paid position, keyed by the position label.
    * Applied on top of `paidAcceptRoleIds`.
@@ -1778,15 +1776,6 @@ export interface GuildConfig {
 
   // --- Track availability --------------------------------------------------
   paidOpen: number;
-  exemptOpen: number;
-  /**
-   * Leave the exempt track off the panel entirely.
-   *
-   * Presentational, and separate from `exemptOpen`: hiding it removes the
-   * section rather than closing the track, so exempt staff already on the
-   * books and `/personnel track` are unaffected either way.
-   */
-  exemptHidden: number;
   /** Shown to applicants when a closed track's button is pressed. */
   closedMessage: string;
 
@@ -1798,10 +1787,6 @@ export interface GuildConfig {
   paidRequirements: string;
   paidButtonLabel: string;
 
-  exemptHeading: string;
-  exemptBody: string;
-  exemptRequirements: string;
-  exemptButtonLabel: string;
   oocHeading: string;
   oocRequirements: string;
   /** Optional image shown at the bottom of the panel. */
@@ -1811,7 +1796,6 @@ export interface GuildConfig {
   /** Enforce a minimum character age from the date of birth answer. */
   enforceAge: number;
   paidMinAge: number;
-  exemptMinAge: number;
   /** Allow a user to hold more than one open application at a time. */
   allowMultipleOpen: number;
   /** Allow re-applying after a terminal decision. */

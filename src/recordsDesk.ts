@@ -30,8 +30,8 @@ import {
  * A notice keeps the names and positions as they stood when it was filed, so
  * a later rename or promotion doesn't rewrite what was issued.
  *
- * Two things stay off it. Appointments, unless to an Exempt position or one
- * only the board fills: hiring to an ordinary position is everyday business,
+ * Two things stay off it. Appointments, unless to a position only the board
+ * fills: hiring to an ordinary position is everyday business,
  * and the desk is for what's formally announced. And leave, of every kind,
  * along with coming back from it: it's somebody's own business, and the
  * position is theirs throughout.
@@ -176,15 +176,18 @@ const AWAY: EmploymentStatus[] = ["on_leave", "long_leave", "reduced"];
 const STOOD_DOWN: EmploymentStatus[] = ["suspended", "resigned", "terminated", "retired"];
 
 /**
- * Whether an appointment goes on the desk: to an Exempt position, or one only
- * the board fills (the board, management, or Configuration). Read from the
- * position the notice names, or the track it was filed under.
+ * Whether an appointment goes on the desk: to a position only the board fills
+ * (the board, management, or Configuration). Read from the position the
+ * notice names, or, for one the server no longer has, the track it was filed
+ * under: the owners' old Exempt track.
  */
 export function appointmentShows(config: GuildConfig, position: string | null, track: string | null): boolean {
   const known = findPosition(config, position);
   // A position the server still has says for itself; one it doesn't, the track.
-  if (known) return known.track === "exempt" || isSeniorPosition(config, position);
-  return track === "exempt" || track === trackLabel("exempt");
+  // Owner and Co-Owner were on an exempt track once; old notices filed under
+  // it are still the board's.
+  if (known) return isSeniorPosition(config, position);
+  return track === "exempt" || track === "Exempt";
 }
 
 /** Which notice a history entry is, if it's one at all. */
@@ -326,7 +329,7 @@ export function addNoticeByHand(
   const record = store.getApplication(input.applicationId);
   if (!record || record.guildId !== guildId || record.status !== "accepted") return fail("Pick who it's about.");
   if (input.kind === "appointment" && !appointmentShows(store.getConfig(guildId), record.currentPosition, record.track)) {
-    return fail("Notices of appointment are only for Exempt positions and ones the board fills.");
+    return fail("Notices of appointment are only for positions the board fills.");
   }
   const reason = input.reason.trim().slice(0, 300);
   if (!reason) return fail("Give the reason: it's printed on the notice.");

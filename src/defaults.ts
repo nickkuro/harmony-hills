@@ -77,18 +77,6 @@ export const DEFAULT_PANEL = {
   ].join("\n"),
   paidButtonLabel: "Apply Now",
 
-  // Closed by default. Exempt covers the owners, so it is opened deliberately
-  // for a specific appointment rather than left standing open to the public.
-  exemptHeading: "Exempt Positions",
-  exemptBody:
-    "Exempt positions are appointed rather than hired, and carry no salary. They are not open for general application.",
-  exemptRequirements: [
-    "**Exempt Position Requirements**",
-    "- You must be eighteen (18) or older.",
-    "- Background check consent is a requirement.",
-    "- These positions are unpaid and sit outside our payroll.",
-  ].join("\n"),
-  exemptButtonLabel: "Exempt Position",
 
   oocHeading: "OOC Requirements",
   oocRequirements: [
@@ -175,10 +163,8 @@ export function defaultConfig(guildId: string): GuildConfig {
     strictPermissions: 0,
     strictCharacterPermissions: 0,
     paidPingRoleIds: [],
-    exemptPingRoleIds: [],
 
     paidAcceptRoleIds: [],
-    exemptAcceptRoleIds: [],
     positionRoleIds: {},
     removeOnAcceptRoleIds: [],
     renameOnAccept: 0,
@@ -249,8 +235,6 @@ export function defaultConfig(guildId: string): GuildConfig {
     donationSyncedAt: null,
 
     paidOpen: 1,
-    exemptOpen: 0,
-    exemptHidden: 0,
     closedMessage: DEFAULT_CLOSED_MESSAGE,
 
     panelTitle: DEFAULT_PANEL.title,
@@ -259,17 +243,12 @@ export function defaultConfig(guildId: string): GuildConfig {
     paidBody: DEFAULT_PANEL.paidBody,
     paidRequirements: DEFAULT_PANEL.paidRequirements,
     paidButtonLabel: DEFAULT_PANEL.paidButtonLabel,
-    exemptHeading: DEFAULT_PANEL.exemptHeading,
-    exemptBody: DEFAULT_PANEL.exemptBody,
-    exemptRequirements: DEFAULT_PANEL.exemptRequirements,
-    exemptButtonLabel: DEFAULT_PANEL.exemptButtonLabel,
     oocHeading: DEFAULT_PANEL.oocHeading,
     oocRequirements: DEFAULT_PANEL.oocRequirements,
     panelImageUrl: null,
 
     enforceAge: 1,
     paidMinAge: 18,
-    exemptMinAge: 18,
     allowMultipleOpen: 0,
     allowReapply: 1,
     reapplyCooldownHours: 0,

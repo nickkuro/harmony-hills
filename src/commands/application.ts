@@ -191,8 +191,8 @@ async function setTrackOpen(
   const value = open ? 1 : 0;
 
   const patch: Record<string, number> = {};
+  // "both" from a command registered before there was only the one track.
   if (track === "paid" || track === "both") patch.paidOpen = value;
-  if (track === "exempt" || track === "both") patch.exemptOpen = value;
 
   store.updateConfig(interaction.guildId, patch);
 

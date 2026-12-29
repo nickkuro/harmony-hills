@@ -33,6 +33,7 @@ export function openDatabase(path: string): DB {
   dropStoredAddresses(db);
   dropVolunteerColumns(db);
   dropFarmJobs(db);
+  dropExemptTrack(db);
   backfillLeaveRequests(db);
   backfillProbation(db);
   seedPositionPay(db);
@@ -213,6 +214,52 @@ function dropFarmJobs(database: DB): void {
   // Outside any transaction, which VACUUM requires. Only where there were
   // tables to give back: a settings column or two isn't worth rewriting the file.
   if (staleTables.length > 0) database.exec("VACUUM");
+}
+
+/**
+ * The exempt track, from before the market made every position a paid one.
+ *
+ * It held Owner and Co-Owner: appointed, and off the payroll. They're paid
+ * positions now (not applied for, being the board's), so their records and
+ * the stored positions move to the paid track, and the track's nine settings
+ * on `guild_config` (switches, roles, panel wording, minimum age) go.
+ *
+ * Runs once; afterwards nothing is marked exempt and the columns are gone.
+ */
+export const EXEMPT_COLUMNS = [
+  "exempt_open",
+  "exempt_hidden",
+  "exempt_ping_role_ids",
+  "exempt_accept_role_ids",
+  "exempt_min_age",
+  "exempt_heading",
+  "exempt_body",
+  "exempt_requirements",
+  "exempt_button_label",
+] as const;
+
+function dropExemptTrack(database: DB): void {
+  const present = new Set(
+    (database.prepare("PRAGMA table_info(guild_config)").all() as { name: string }[]).map((column) => column.name),
+  );
+  const stale = EXEMPT_COLUMNS.filter((column) => present.has(column));
+  const records = (database.prepare("SELECT COUNT(*) AS n FROM applications WHERE track = 'exempt'").get() as { n: number }).n;
+  const positions = (
+    database.prepare("SELECT COUNT(*) AS n FROM guild_config WHERE positions LIKE '%\"track\":\"exempt\"%'").get() as { n: number }
+  ).n;
+  if (stale.length === 0 && records === 0 && positions === 0) return;
+
+  console.log(
+    `[db] migrating: removing the exempt track (${records} record(s) and ${positions} server(s) positions to paid, ${stale.length} setting column(s))`,
+  );
+  database.transaction(() => {
+    database.prepare("UPDATE applications SET track = 'paid' WHERE track = 'exempt'").run();
+    database
+      .prepare(`UPDATE guild_config SET positions = REPLACE(positions, '"track":"exempt"', '"track":"paid"') WHERE positions LIKE '%"track":"exempt"%'`)
+      .run();
+    // Names from the list above, never user input.
+    for (const column of stale) database.exec(`ALTER TABLE guild_config DROP COLUMN ${column}`);
+  })();
 }
 
 /**
@@ -658,51 +705,6 @@ const COLUMN_ADDITIONS: ColumnAddition[] = [
     definition: "INTEGER NOT NULL DEFAULT 1",
   },
   { table: "guild_config", column: "donation_synced_at", definition: "INTEGER" },
-  {
-    table: "guild_config",
-    column: "exempt_open",
-    definition: "INTEGER NOT NULL DEFAULT 0",
-  },
-  {
-    table: "guild_config",
-    column: "exempt_hidden",
-    definition: "INTEGER NOT NULL DEFAULT 0",
-  },
-  {
-    table: "guild_config",
-    column: "exempt_ping_role_ids",
-    definition: "TEXT NOT NULL DEFAULT '[]'",
-  },
-  {
-    table: "guild_config",
-    column: "exempt_accept_role_ids",
-    definition: "TEXT NOT NULL DEFAULT '[]'",
-  },
-  {
-    table: "guild_config",
-    column: "exempt_min_age",
-    definition: "INTEGER NOT NULL DEFAULT 18",
-  },
-  {
-    table: "guild_config",
-    column: "exempt_heading",
-    definition: "TEXT NOT NULL DEFAULT 'Exempt Positions'",
-  },
-  {
-    table: "guild_config",
-    column: "exempt_body",
-    definition: "TEXT NOT NULL DEFAULT ''",
-  },
-  {
-    table: "guild_config",
-    column: "exempt_requirements",
-    definition: "TEXT NOT NULL DEFAULT ''",
-  },
-  {
-    table: "guild_config",
-    column: "exempt_button_label",
-    definition: "TEXT NOT NULL DEFAULT 'Exempt Position'",
-  },
   { table: "incidents", column: "outcome", definition: "TEXT" },
   { table: "incidents", column: "thread_id", definition: "TEXT" },
   {
@@ -1053,15 +1055,6 @@ function migrate(database: DB): void {
       donation_panel_channel_id      TEXT,
       donation_panel_message_id      TEXT,
       donation_synced_at             INTEGER,
-      exempt_open                    INTEGER NOT NULL DEFAULT 0,
-      exempt_hidden                  INTEGER NOT NULL DEFAULT 0,
-      exempt_ping_role_ids           TEXT NOT NULL DEFAULT '[]',
-      exempt_accept_role_ids         TEXT NOT NULL DEFAULT '[]',
-      exempt_min_age                 INTEGER NOT NULL DEFAULT 18,
-      exempt_heading                 TEXT NOT NULL DEFAULT 'Exempt Positions',
-      exempt_body                    TEXT NOT NULL DEFAULT '',
-      exempt_requirements            TEXT NOT NULL DEFAULT '',
-      exempt_button_label            TEXT NOT NULL DEFAULT 'Exempt Position',
 
       paid_open                      INTEGER NOT NULL DEFAULT 1,
       closed_message                 TEXT    NOT NULL,

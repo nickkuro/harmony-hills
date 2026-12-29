@@ -1,4 +1,4 @@
-import { exemptPositions, hireablePostings, paidPositions, positionNames, positionRank, positionsOf } from "../positions.js";
+import { hireablePostings, paidPositions, positionNames, positionRank, positionsOf } from "../positions.js";
 import * as positionOps from "../ops/positions.js";
 import * as positionProfiles from "../db/positionProfileStore.js";
 import { savePositionWords } from "../ops/positionProfiles.js";
@@ -4498,7 +4498,6 @@ export function createWebServer(
         token: issueActionToken(viewer, "personnel:new"),
         draft: drafts.take(viewer.session.id, "/personnel/new"),
         paid: paidPositions(store.getConfig(web.guildId)),
-        exempt: exemptPositions(store.getConfig(web.guildId)),
       }),
     );
   });
@@ -4910,7 +4909,6 @@ export function createWebServer(
           : ManagePersonnel({
           record,
           csrf: viewer.session.csrfToken,
-          trackToken: issueActionToken(viewer, `track:${record.id}`),
           standingToken: issueActionToken(viewer, `standing:${record.id}`),
           positions: positionNames(store.getConfig(web.guildId)),
           paidPositions: paidPositions(store.getConfig(web.guildId)),
@@ -5020,24 +5018,6 @@ export function createWebServer(
       note: field(body, "note") || null,
     }),
   );
-
-  action("personnel", "/personnel/:id/track", "personnel.positions", store.getApplication, async ({ c, viewer, record, body }) => {
-    // Single-use: a track move swaps roles, and running it twice from a
-    // refreshed page leaves a confusing half-state.
-    if (!once(viewer, `track:${record.id}`, body)) {
-      setFlash(c, web, spent);
-      return c.redirect(`/personnel/${record.id}`);
-    }
-
-    const track = field(body, "track");
-    if (!isTrack(track)) return fail("Unknown track.");
-
-    return personnelOps.changeTrack(client, viewer.member.id, record, {
-      track,
-      position: field(body, "position") || null,
-      note: field(body, "note") || null,
-    });
-  });
 
   action("personnel", "/personnel/:id/standing", "personnel.standing", store.getApplication, async ({ c, viewer, record, body }) => {
     // Single-use: a departure strips roles, and doing that twice would report
@@ -6834,10 +6814,8 @@ export function createWebServer(
       return c.redirect(`/settings/positions${/^[a-z0-9-]{1,80}$/.test(anchor) ? `#${anchor}` : ""}`);
     });
 
-  const trackFrom = (body: Record<string, unknown>): "paid" | "exempt" => {
-    const track = field(body as never, "track");
-    return track === "exempt" ? "exempt" : "paid";
-  };
+  /** Every position is on the paid track now. */
+  const trackFrom = (_body: Record<string, unknown>): "paid" => "paid";
 
   // Who can do what used to be its own settings page. It is all positions now.
   app.get("/settings/permissions", gate("config"), (c) => c.redirect("/settings/positions"));

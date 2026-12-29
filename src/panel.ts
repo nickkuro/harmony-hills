@@ -7,14 +7,12 @@ import {
   MediaGalleryItemBuilder,
   MessageFlags,
   SectionBuilder,
-  SeparatorBuilder,
-  SeparatorSpacingSize,
   TextDisplayBuilder,
   type MessageCreateOptions,
   type MessageEditOptions,
 } from "discord.js";
 import type { GuildConfig, Track } from "./types.js";
-import { paidPositions } from "./positions.js";
+import { hireablePostings } from "./positions.js";
 
 /** Custom id prefix for the two panel buttons. */
 export const PANEL_START_PREFIX = "app:start";
@@ -42,7 +40,7 @@ export function buildPanel(config: GuildConfig): ContainerBuilder {
   // Filled positions are named, so nobody presses the button for one of them;
   // with every one filled, the track reads as filled rather than open.
   const stillHiring = openPaidPositions(config);
-  const filledPaid = paidPositions(config).filter((position) => isPositionFilled(config, position));
+  const filledPaid = hireablePostings(config).filter((position) => isPositionFilled(config, position));
   const allFilled = stillHiring.length === 0;
   const paidOpen = trackIsOpen(config, "paid");
   container.addSectionComponents(
@@ -66,37 +64,6 @@ export function buildPanel(config: GuildConfig): ContainerBuilder {
     );
   }
 
-  // --- Exempt --------------------------------------------------------------
-  // Listed whether open or shut, the same as the other two — a closed track
-  // still reads as closed, so nobody wastes an application on it.
-  //
-  // Unless hidden outright. Exempt covers the owners, and a server that
-  // appoints them privately has no reason to advertise the track at all. The
-  // separator goes with it, or the panel ends on a rule with nothing under it.
-  if (config.exemptHidden !== 1) {
-    container.addSeparatorComponents(
-      new SeparatorBuilder()
-        .setDivider(true)
-        .setSpacing(SeparatorSpacingSize.Large),
-    );
-
-    container.addSectionComponents(
-      trackSection({
-        heading: config.exemptHeading,
-        statusLine: statusLine("Exempt Applications", trackIsOpen(config, "exempt"), false, closureNote(config, "exempt")),
-        buttonLabel: config.exemptButtonLabel,
-        track: "exempt",
-        open: trackIsOpen(config, "exempt"),
-      }),
-    );
-
-    const exemptBody = joinSections(config.exemptBody, config.exemptRequirements);
-    if (exemptBody) {
-      container.addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(exemptBody),
-      );
-    }
-  }
 
   // --- OOC requirements ----------------------------------------------------
   const ooc = joinSections(

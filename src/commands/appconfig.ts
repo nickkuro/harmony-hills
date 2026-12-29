@@ -327,11 +327,6 @@ async function changeRole(
       key: "paidAcceptRoleIds",
       label: "Granted when a paid applicant is accepted",
     },
-    exempt_ping: { key: "exemptPingRoleIds", label: "Exempt ping roles" },
-    exempt_accept: {
-      key: "exemptAcceptRoleIds",
-      label: "Granted when an exempt applicant is accepted",
-    },
     remove_on_accept: {
       key: "removeOnAcceptRoleIds",
       label: "Removed on acceptance",
@@ -362,8 +357,6 @@ async function changeRole(
     | "staffRoleIds"
     | "paidPingRoleIds"
     | "paidAcceptRoleIds"
-    | "exemptPingRoleIds"
-    | "exemptAcceptRoleIds"
     | "removeOnAcceptRoleIds"
     | "shiftPingRoleIds"
     | "meetingPingRoleIds"
@@ -419,11 +412,7 @@ async function setAcceptance(
     patch.collectRouting = routing as RoutingCollection;
     changes.push(
       `Ask for a routing number → **${
-        routing === "off"
-          ? "never"
-          : routing === "paid"
-            ? "paid applicants only"
-            : "everybody, paid and exempt"
+        routing === "off" ? "never" : "on"
       }**`,
     );
   }
@@ -885,33 +874,7 @@ async function setRules(
     changes.push(`Paid minimum age → **${paidMinAge}**`);
   }
 
-  const exemptMinAge = interaction.options.getInteger("exempt-min-age");
-  if (exemptMinAge !== null) {
-    patch.exemptMinAge = exemptMinAge;
-    changes.push(`Exempt minimum age → **${exemptMinAge}**`);
-  }
-
   const notes: string[] = [];
-
-  const hideExempt = interaction.options.getBoolean("hide-exempt");
-  if (hideExempt !== null) {
-    patch.exemptHidden = hideExempt ? 1 : 0;
-    changes.push(
-      `Exempt track on the panel → **${hideExempt ? "hidden" : "shown"}**`,
-    );
-
-    /*
-     * Hiding an open track is a contradiction worth saying out loud: it still
-     * takes applications and there is no longer a button to start one. Allowed
-     * rather than corrected — closing it is a separate decision with its own
-     * command, and the bot shouldn't make it on their behalf.
-     */
-    if (hideExempt && store.getConfig(interaction.guildId).exemptOpen === 1) {
-      notes.push(
-        "⚠️ Exempt is still **open**, so it accepts applications with nothing on the panel to start one. Close it with `/application close track:Exempt` if that isn't what you meant.",
-      );
-    }
-  }
 
   const allowMultiple = interaction.options.getBoolean("allow-multiple-open");
   if (allowMultiple !== null) {
@@ -1049,43 +1012,6 @@ const TEXT_SECTIONS: Record<string, { title: string; fields: TextField[] }> = {
         id: "requirements",
         label: "Requirements (markdown, one per line)",
         key: "paidRequirements",
-        style: TextInputStyle.Paragraph,
-        maxLength: 1800,
-        required: false,
-      },
-    ],
-  },
-  exempt: {
-    title: "Exempt section",
-    fields: [
-      {
-        id: "heading",
-        label: "Heading",
-        key: "exemptHeading",
-        style: TextInputStyle.Short,
-        maxLength: 100,
-        required: true,
-      },
-      {
-        id: "button_label",
-        label: "Button label",
-        key: "exemptButtonLabel",
-        style: TextInputStyle.Short,
-        maxLength: 80,
-        required: true,
-      },
-      {
-        id: "body",
-        label: "Description",
-        key: "exemptBody",
-        style: TextInputStyle.Paragraph,
-        maxLength: 1200,
-        required: false,
-      },
-      {
-        id: "requirements",
-        label: "Requirements (markdown, one per line)",
-        key: "exemptRequirements",
         style: TextInputStyle.Paragraph,
         maxLength: 1800,
         required: false,
@@ -1282,7 +1208,6 @@ async function setupTags(
       emoji: { id: null, name: STATUS_META[status].emoji },
     })),
     { name: "Paid", moderated: false, emoji: { id: null, name: "💼" } },
-    { name: "Exempt", moderated: false, emoji: { id: null, name: "🎖️" } },
   ];
 
   const missing = wanted.filter((tag) => !existing.has(tag.name.toLowerCase()));
@@ -1377,7 +1302,6 @@ async function showConfig(
         value: [
           `Staff: ${roleList(config.staffRoleIds)}`,
           `Paid ping: ${roleList(config.paidPingRoleIds)}`,
-          `Exempt ping: ${roleList(config.exemptPingRoleIds)}`,
         ].join("\n"),
       },
       {
@@ -1405,16 +1329,13 @@ async function showConfig(
         value: [
           // Closed on a schedule reads as closed, with what for and until when.
           `Paid: **${trackIsOpen(config, "paid") ? "OPEN" : "CLOSED"}**${closureNote(config, "paid")}`,
-          `Exempt: **${trackIsOpen(config, "exempt") ? "OPEN" : "CLOSED"}**${closureNote(config, "exempt")}${
-            config.exemptHidden ? " · hidden from the panel" : ""
-          }`,
         ].join("\n"),
         inline: true,
       },
       {
         name: "Rules",
         value: [
-          `Age enforcement: **${onOff(config.enforceAge)}** (${config.paidMinAge}+ paid / ${config.exemptMinAge}+ exempt)`,
+          `Age enforcement: **${onOff(config.enforceAge)}** (${config.paidMinAge}+)`,
           `Multiple open: **${config.allowMultipleOpen ? "allowed" : "blocked"}**`,
           `Re-apply: **${config.allowReapply ? "allowed" : "blocked"}**`,
           `Cooldown: **${config.reapplyCooldownHours}h**`,
@@ -1470,10 +1391,6 @@ async function resetPanelText(
     paidBody: fresh.paidBody,
     paidRequirements: fresh.paidRequirements,
     paidButtonLabel: fresh.paidButtonLabel,
-    exemptHeading: fresh.exemptHeading,
-    exemptBody: fresh.exemptBody,
-    exemptRequirements: fresh.exemptRequirements,
-    exemptButtonLabel: fresh.exemptButtonLabel,
     oocHeading: fresh.oocHeading,
     oocRequirements: fresh.oocRequirements,
     closedMessage: fresh.closedMessage,

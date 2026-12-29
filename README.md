@@ -21,9 +21,9 @@ pantry and sponsorship features taken out.
 
 **For applicants**
 
-- One panel with two independently openable tracks: **Paid** and **Exempt**.
-  Both are listed; a closed one says so and its button greys out.
-- Pressing a track's button opens a private thread just for them.
+- One panel with an **Apply** button, opened and closed by hand or on a
+  schedule; closed, it says so and the button greys out.
+- Pressing the button opens a private thread just for them.
 - The bot asks each question in turn. Constrained answers (title, gender, race,
   position) use a dropdown; everything else is typed. Answers are validated and
   normalised as they go — dates become `DD/MMM/YYYY`, ages are checked against
@@ -159,62 +159,36 @@ everything still works, just without tags.
 
 ---
 
-## Tracks
+## Positions and applications
 
-| Track | Positions | Payroll | Open by default |
-|-------|-----------|---------|-----------------|
-| **Paid** | General Manager, Human Resources, Store Clerk, Part Time Clerk | paid per shift, event, meeting or application | yes |
-| **Exempt** | Owner, Co-Owner | **never** | no |
+Every position is paid, from the [pay scale](#payroll). There's one track,
+**Paid**: the market had volunteer and exempt tracks once, and both are gone.
 
-There's no volunteer track: the market hires paid staff and appoints its owners.
+| Position | Applied for |
+|----------|-------------|
+| Owner, Co-Owner | **no**: board positions, filled by putting somebody in them by hand |
+| General Manager, Human Resources, Store Clerk, Part Time Clerk | yes, unless marked filled |
 
-**Exempt** covers the owners. They hold a position, a personnel record and a
-background check like anyone else, but draw no salary, so `/treasury generate`
-never sees them: a payroll run only considers the Paid track.
+**Board positions aren't applied for.** A position with the **Board** power
+(Owner and Co-Owner as shipped) is left off the panel, the website's Positions
+page and the position question, so nobody can apply to own the market. Put
+somebody in one from their record, or with `/personnel add` or
+`/personnel promote`. They're paid like everybody else: give them a rate on the
+pay scale, or payroll flags them as having none.
 
-Someone already on the books can be moved across with `/personnel track`,
-which swaps the on-acceptance roles over (keeping anything both tracks share),
-records the move in their service history, and tells you outright whether they
-have just come **on** or **off** the payroll. Pass `position:` at the same time,
-since the two tracks offer different lists.
-
-It ships **closed**, and appears on the panel as a closed track, the same way
-Paid does when it's shut. A server that appoints its owners
-privately can leave it off the panel altogether:
-
-```
-/appconfig rules hide-exempt:True
-```
-
-That removes the section and its separator, and re-renders the live panel. It is
-**presentational only** — hiding does not close the track, and existing exempt
-staff, `/personnel track` and payroll are all unaffected. Hiding it while it is
-still open is allowed but pointed out, since the track would go on accepting
-applications with nothing on the panel to start one.
-
-These are appointments rather than openings, so the usual shape is to open it
-for one, then close it again:
-
-```
-/application open track:Exempt
-/application close track:Exempt
-```
-
-Each track has its own ping roles, on-acceptance roles, minimum age, panel
-wording and forum tag. Per-track behaviour lives in
-[`src/tracks.ts`](src/tracks.ts) as a set of small lookups rather than
-`track === "paid" ? … : …` scattered through the codebase, so adding a third
-track is a line in each table. Questions default to **every** track and only
-name `tracks:` when deliberately limited, so a new track gets the whole form
-instead of silently inheriting an empty one.
+Applications open and close as a whole (`/application open` and `close`, or a
+[scheduled closure](#scheduled-closures)), with their own ping roles,
+on-acceptance roles, minimum age and panel wording. Per-track behaviour still
+lives in [`src/tracks.ts`](src/tracks.ts) as a set of small lookups, so the
+code reads the same whichever track a record says it's on.
 
 ## The questions
 
-Asked in this order: 17 questions on both tracks.
+Asked in this order: 17 questions.
 
 | # | Question | Type | Notes |
 |---|----------|------|-------|
-| 1 | Position applied for | dropdown | Paid: General Manager, Human Resources, Store Clerk, Part Time Clerk. Exempt: Owner, Co-Owner |
+| 1 | Position applied for | dropdown | General Manager, Human Resources, Store Clerk, Part Time Clerk: every position that isn't the board's or marked filled |
 | 2 | Your Title | dropdown + typed | Mr. Ms. Mrs. Miss Mx. Dr. Prof. Rev., or type your own |
 | 3 | First name | text | |
 | 4 | Surname | text | |
@@ -232,8 +206,8 @@ Asked in this order: 17 questions on both tracks.
 | 16 | Discord ((OOC)) | text | Their handle. `same` uses the account they applied from |
 | 17 | Timezone ((OOC)) | text | Optional. `skip` stores a blank |
 
-The consent wording adapts per track: "as a condition of my employment" for
-Paid, "of my appointment" for Exempt. It uses whatever organisation name is configured.
+The consent wording reads "as a condition of my employment", with whatever
+organisation name is configured.
 
 The last three are an **out-of-character section**, asked together at the end so
 the in-character interview isn't interrupted by questions about the player. They
@@ -360,7 +334,7 @@ When an application is submitted, the signed consent statement is rendered to a
 PNG and posted in the review thread — the applicant's typed signature, the date
 they gave, and a footer tying it to the application number, their Discord
 account and the submission time. The wording matches what they were actually
-shown, including the paid/exempt difference. **Consent Record** on the review
+shown. **Consent Record** on the review
 post regenerates it on demand.
 
 This is the artefact the request's "Link to the signed authorisation" is meant
@@ -664,8 +638,8 @@ staff-only and are refused for everyone else.
 
 | Command | Purpose |
 |---------|---------|
-| `/application open track:` | Open Paid, Exempt, or both. Refreshes the panel |
-| `/application close track:` | Close Paid, Exempt, or both |
+| `/application open track:Paid` | Open applications. Refreshes the panel |
+| `/application close track:Paid` | Close applications |
 | `/application closure schedule track: from: until: reason: [yearly:]` | Close applications for a while on a schedule. See [Scheduled closures](#scheduled-closures) |
 | `/application closure list` | Closures running now and still to come, with their numbers |
 | `/application closure cancel id:` | Call one off; a running one reopens applications now |
@@ -840,7 +814,6 @@ happened to that person.
 | `/personnel roster [status:]` | Everyone taken on, grouped by standing |
 | `/personnel promote user: position: [note:] [lateral:] [keep_previous:]` | Change their position. `keep_previous:True` keeps the old one as a second job |
 | `/personnel second-job user: [position:] [note:]` | A job they still do alongside their position; no position takes it away |
-| `/personnel track user: track: [position:] [note:]` | Move them between Paid and Exempt |
 | `/personnel status user: status: [note:]` | Active, Probation, Reduced Activity, On Leave, Long-term LOA, Suspended, Resigned, Terminated, Retired |
 | `/personnel probation user: [measure:] [length:] [default:]` | See or set one person's probation terms. **HR and management only** |
 | `/personnel note user: note:` | Add a line to their history |
@@ -918,7 +891,6 @@ heading, or **Everybody listed**, which respects the standing filter you're on
 |--------|------|
 | **Standing** | Sets it, exactly as `/personnel status` would — a departure stamps a leaving date and takes the job's roles back |
 | **Position** | Promotes, or with the box ticked records a sideways move |
-| **Track** | Moves them between Paid and Exempt, swapping the track roles |
 | **Probation terms** | Gives everybody ticked who is on probation the same terms. Human Resources and management only, as on a single record |
 | **Just a note** | Adds a line to each history |
 
@@ -951,7 +923,7 @@ Separations, and a search looks through names, positions and reasons.
 
 Two things stay off it:
 
-- **Appointments, unless to an Exempt position or one only the board fills** —
+- **Appointments, unless to a position only the board fills** —
   the board, management, or a position that opens Configuration. Hiring to an
   ordinary position doesn't get a notice, by hand or otherwise.
 - **Leave of every kind** — On Leave, Long-term LOA, Reduced Activity —
@@ -1236,7 +1208,6 @@ Each position has:
 | | |
 |---|---|
 | **Name** | Up to 40 characters. Renaming it carries the new name to everyone holding it, the pay scale, filled postings and applications in flight. Past history keeps the old name |
-| **Track** | Paid (applied for, and paid) or Exempt (appointed, and unpaid). Can't change while somebody holds it |
 | **Standing** | Powers only a position gives, never a role (below) |
 | **Opens** | What it may do, one permission at a time, in a row per area. The only way in: Discord roles open nothing |
 | **Discord roles** | Given to whoever holds it, as their position or second job, and taken off when they stop |
@@ -1287,7 +1258,6 @@ is a Store Clerk. The server owner always has them, and Manage Server does unles
 | Setting | Default | Meaning |
 |---------|---------|---------|
 | `enforce-age` | on | Reject a DOB below the track's minimum |
-| `hide-exempt` | off | Leave the exempt track off the panel entirely |
 | `paid-min-age` | 18 | |
 | `allow-multiple-open` | off | Whether one member can hold several open applications |
 | `allow-reapply` | on | Whether they can apply again after a decision |
@@ -1315,7 +1285,7 @@ log.
 ### Panel wording
 
 `/appconfig text section:` opens a modal for each part — header (title, accent
-colour, image), Paid, Exempt, OOC requirements, and the message shown when
+colour, image), Paid, OOC requirements, and the message shown when
 someone clicks a closed track. Modals are used rather than command options
 because the requirement lists are multi-line. The panel re-renders on save.
 
@@ -2303,7 +2273,6 @@ simply be drafted again.
 
 Someone appears in a run when **all** of these hold:
 
-- they're on the **paid** track — the exempt owners draw no salary;
 - their standing is **Active**, **Probation** or **Reduced Activity** — both
   leaves, Suspended and former staff are left out entirely. Reduced Activity is
   in on purpose: they are working, and pay is per attendance, so somebody doing

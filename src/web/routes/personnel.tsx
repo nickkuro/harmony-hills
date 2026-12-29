@@ -31,7 +31,6 @@ import {
   type EmploymentStatus,
   type LeaveRequestRow,
   type PersonnelEventRow,
-  TRACKS,
 } from "../../types.js";
 
 /** The roster and one personnel record, mirroring the Discord record layout. */
@@ -385,24 +384,6 @@ export const BulkPanel: FC<{
         </datalist>
         <label class="inline">
           <input type="checkbox" name="lateral" value="1" checked={was("lateral") === "1" ? true : undefined} /> A sideways move, not a promotion
-        </label>
-      </fieldset>
-
-      <fieldset>
-        <legend>
-          <label class="inline">
-            <input type="radio" name="kind" value="track" checked={kind === "track" ? true : undefined} /> Track
-          </label>
-        </legend>
-        <label>
-          Move to
-          <select name="track">
-            {TRACKS.map((track) => (
-              <option value={track} selected={was("track") === track ? true : undefined}>
-                {trackLabel(track)}
-              </option>
-            ))}
-          </select>
         </label>
       </fieldset>
 
@@ -797,7 +778,6 @@ export const ProbationPanel: FC<{
 export const ManagePersonnel: FC<{
   record: ApplicationRow;
   csrf: string;
-  trackToken: string;
   standingToken: string;
   positions: string[];
   /** The paid positions, which are the ones a second job can be. */
@@ -813,7 +793,6 @@ export const ManagePersonnel: FC<{
 }> = ({
   record,
   csrf,
-  trackToken,
   standingToken,
   positions,
   paidPositions,
@@ -915,44 +894,6 @@ export const ManagePersonnel: FC<{
       </form>
     </details>
 
-    <details>
-      <summary>Change track</summary>
-      <form method="post" action={`/personnel/${record.id}/track`}>
-        <input type="hidden" name="_csrf" value={csrf} />
-        <input type="hidden" name="_action" value={trackToken} />
-        <label>
-          Track
-          <select name="track">
-            {TRACKS.map((track) => (
-              <option value={track} selected={track === record.track}>
-                {trackLabel(track)}
-                {track === "paid" ? " (salaried)" : " (no payroll)"}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Position, if it changes too
-          <input
-            type="text"
-            name="position"
-            autocomplete="off"
-            list="positions"
-          />
-        </label>
-        <label>
-          Note
-          <input type="text" name="note" autocomplete="off" maxlength={300} />
-        </label>
-        <p class="muted">
-          The track decides whether they are on the payroll at all. The reply
-          will say which way it went.
-        </p>
-        <button class="btn" type="submit">
-          Move track
-        </button>
-      </form>
-    </details>
     </>
     ) : null}
 
@@ -1486,8 +1427,7 @@ export const AddToRoster: FC<{
   /** What was typed last time, when the last time was a refusal. */
   draft?: Draft | null;
   paid: string[];
-  exempt: string[];
-}> = ({ csrf, token, draft, paid, exempt }) => {
+}> = ({ csrf, token, draft, paid }) => {
   // Fifteen boxes, and a refusal used to cost all of them.
   const kept = valuesFor(draft, "/personnel/new");
   const was = (field: string) => text(kept, field) ?? "";
@@ -1537,16 +1477,7 @@ export const AddToRoster: FC<{
           <strong>Your account</strong>.
         </p>
 
-        <label>
-          Track
-          <select name="track">
-            {TRACKS.map((track) => (
-              <option value={track} selected={track === (text(kept, "track") ?? "paid")}>
-                {trackLabel(track)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <input type="hidden" name="track" value="paid" />
 
         <label>
           Position
@@ -1556,18 +1487,10 @@ export const AddToRoster: FC<{
             </option>
             {paid.map((position) => (
               <option value={position} selected={position === text(kept, "position")}>
-                {position} (paid)
-              </option>
-            ))}
-            {exempt.map((position) => (
-              <option value={position} selected={position === text(kept, "position")}>
-                {position} (exempt)
+                {position}
               </option>
             ))}
           </select>
-          <span class="muted">
-            Has to match the track: each track has its own positions.
-          </span>
         </label>
 
         <label>

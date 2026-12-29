@@ -1,5 +1,5 @@
 import type { GuildConfig, Track } from "./types.js";
-import { paidPositions } from "./positions.js";
+import { hireablePostings } from "./positions.js";
 import { activeClosureFor } from "./db/closureStore.js";
 import { formatMoment } from "./dates.js";
 
@@ -9,15 +9,14 @@ import { formatMoment } from "./dates.js";
  * Everything used to be a `track === "paid" ? … : …` ternary at each call site,
  * which quietly assumed there would only ever be two tracks. Gathering them
  * here means adding a track is a line in each table rather than a hunt through
- * the codebase for branches. Two tracks: paid, and exempt.
+ * the codebase for branches. One track now: paid. The volunteer and exempt
+ * tracks are gone, and Owner and Co-Owner are paid positions like the rest.
  */
 
 export function trackLabel(track: Track): string {
   switch (track) {
     case "paid":
       return "Paid";
-    case "exempt":
-      return "Exempt";
   }
 }
 
@@ -26,8 +25,6 @@ export function trackSwitchOn(config: GuildConfig, track: Track): boolean {
   switch (track) {
     case "paid":
       return config.paidOpen === 1;
-    case "exempt":
-      return config.exemptOpen === 1;
   }
 }
 
@@ -57,8 +54,6 @@ export function trackPingRoleIds(config: GuildConfig, track: Track): string[] {
   switch (track) {
     case "paid":
       return config.paidPingRoleIds;
-    case "exempt":
-      return config.exemptPingRoleIds;
   }
 }
 
@@ -66,8 +61,6 @@ export function trackAcceptRoleIds(config: GuildConfig, track: Track): string[] 
   switch (track) {
     case "paid":
       return config.paidAcceptRoleIds;
-    case "exempt":
-      return config.exemptAcceptRoleIds;
   }
 }
 
@@ -75,8 +68,6 @@ export function trackMinAge(config: GuildConfig, track: Track): number {
   switch (track) {
     case "paid":
       return config.paidMinAge;
-    case "exempt":
-      return config.exemptMinAge;
   }
 }
 
@@ -85,8 +76,6 @@ export function trackEngagement(track: Track): string {
   switch (track) {
     case "paid":
       return "my employment";
-    case "exempt":
-      return "my appointment";
   }
 }
 
@@ -95,22 +84,15 @@ export function trackRoleWording(track: Track): string {
   switch (track) {
     case "paid":
       return "our paid positions";
-    case "exempt":
-      return "our exempt positions";
   }
 }
 
-/** Tracks that choose a position during the interview: both of them. */
+/** Tracks that choose a position during the interview: the one there is. */
 export function trackPicksPosition(_track: Track): boolean {
   return true;
 }
 
-/**
- * Whether a track draws a salary.
- *
- * Exempt covers the owners, who hold a position and a record but are not on
- * the payroll, so a run must never sweep them up.
- */
+/** Whether a track draws a salary. The only one does. */
 export function trackIsPaid(track: Track): boolean {
   return track === "paid";
 }
@@ -120,9 +102,9 @@ export function isPositionFilled(config: GuildConfig, position: string): boolean
   return config.filledPositions.includes(position);
 }
 
-/** The paid positions still taking applications. */
+/** The postings still taking applications: not the board's, and not filled. */
 export function openPaidPositions(config: GuildConfig): string[] {
-  return paidPositions(config).filter((position) => !isPositionFilled(config, position));
+  return hireablePostings(config).filter((position) => !isPositionFilled(config, position));
 }
 
 /**
