@@ -1,3 +1,5 @@
+import { CategoryPicker } from "./categories.js";
+import { groupByCategory, type ProductCategory } from "../../db/categoryStore.js";
 import type { FC } from "hono/jsx";
 import { Empty, Tag, When } from "../layout.js";
 import { formatMoney } from "../../treasury.js";
@@ -560,7 +562,7 @@ const PricesForm: FC<{ partner: Partner; items: CatalogueItem[]; own: Map<number
   </details>
 );
 
-export const CataloguePage: FC<{ items: CatalogueItem[]; csrf: string }> = ({ items, csrf }) => (
+export const CataloguePage: FC<{ items: CatalogueItem[]; categories: ProductCategory[]; csrf: string }> = ({ items, categories, csrf }) => (
   <>
     <h1>Catalogue</h1>
     <p class="sub">
@@ -568,32 +570,45 @@ export const CataloguePage: FC<{ items: CatalogueItem[]; csrf: string }> = ({ it
       Hiding an item takes it off the portal without touching orders that already have it.
     </p>
     <Tabs on="catalogue" />
+    <CategoryLine categories={categories} />
     {items.length === 0 ? <Empty>Nothing in the catalogue yet. Add something below.</Empty> : null}
-    <section class="manage positions">
-      {items.map((item) => (
-        <details class="position-card">
-          <summary>
-            <span class="position-name">{item.name}</span>
-            <span class="muted small">
-              per {item.unit} · {item.price !== null ? formatMoney(item.price) : "quoted"}
-              {item.minQty > 1 ? ` · at least ${item.minQty}` : ""}
-            </span>
-            {item.active ? null : <Tag tone="warn">Hidden</Tag>}
-          </summary>
-          <div class="position-body">
-            <ItemForm item={item} csrf={csrf} />
-          </div>
-        </details>
-      ))}
-    </section>
+    {groupByCategory(items, categories).map((group) => (
+      <section class="manage positions">
+        {categories.length > 0 ? <h2 class="category-head">{group.category?.name ?? "Uncategorised"}</h2> : null}
+        {group.items.map((item) => (
+          <details class="position-card">
+            <summary>
+              <span class="position-name">{item.name}</span>
+              <span class="muted small">
+                per {item.unit} · {item.price !== null ? formatMoney(item.price) : "quoted"}
+                {item.minQty > 1 ? ` · at least ${item.minQty}` : ""}
+              </span>
+              {item.active ? null : <Tag tone="warn">Hidden</Tag>}
+            </summary>
+            <div class="position-body">
+              <ItemForm item={item} categories={categories} csrf={csrf} />
+            </div>
+          </details>
+        ))}
+      </section>
+    ))}
     <section class="manage">
       <h2>Add an item</h2>
-      <ItemForm item={null} csrf={csrf} />
+      <ItemForm item={null} categories={categories} csrf={csrf} />
     </section>
   </>
 );
 
-const ItemForm: FC<{ item: CatalogueItem | null; csrf: string }> = ({ item, csrf }) => (
+/** The categories in a line, with where to change them. */
+export const CategoryLine: FC<{ categories: ProductCategory[] }> = ({ categories }) => (
+  <p class="muted small">
+    {categories.length === 0 ? "No product categories yet. " : `Filed under ${categories.map((category) => category.name).join(", ")}. `}
+    <a href="/orders/categories">{categories.length === 0 ? "Add categories" : "Change the categories"}</a>, shared with the{" "}
+    {"other catalogue."}
+  </p>
+);
+
+const ItemForm: FC<{ item: CatalogueItem | null; categories: ProductCategory[]; csrf: string }> = ({ item, categories, csrf }) => (
   <form method="post" action={item ? `/orders/catalogue/${item.id}` : "/orders/catalogue/new"} class="stacked">
     <input type="hidden" name="_csrf" value={csrf} />
     <label>
@@ -604,6 +619,7 @@ const ItemForm: FC<{ item: CatalogueItem | null; csrf: string }> = ({ item, csrf
       Sold per
       <input type="text" name="unit" maxlength={40} value={item?.unit ?? ""} placeholder="tray of 24" />
     </label>
+    <CategoryPicker categories={categories} selected={item?.categoryId ?? null} />
     <label>
       Price per unit, in dollars
       <input type="text" name="price" inputmode="numeric" value={item?.price !== null && item ? String(item.price) : ""} placeholder="Blank to quote" />

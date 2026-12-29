@@ -343,6 +343,10 @@ interface ColumnAddition {
 }
 
 const COLUMN_ADDITIONS: ColumnAddition[] = [
+  // The category a product is filed under, in the shop and the wholesale
+  // catalogue alike (product_categories). Null for uncategorised.
+  { table: "shop_items", column: "category_id", definition: "INTEGER" },
+  { table: "catalogue_items", column: "category_id", definition: "INTEGER" },
   // A second job somebody keeps doing alongside their position: an HR hire
   // who still works the tills. Null for nearly everybody.
   { table: "applications", column: "also_position", definition: "TEXT" },
@@ -1808,6 +1812,19 @@ function migrate(database: DB): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_partner_inquiries_guild ON partner_inquiries (guild_id, status, created_at DESC);
+
+    -- What the market's products are filed under: Fruit, Vegetables, Dairy.
+    -- One list for the shop and the wholesale catalogue, in the order set.
+    CREATE TABLE IF NOT EXISTS product_categories (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id    TEXT    NOT NULL,
+      name        TEXT    NOT NULL,
+      blurb       TEXT,
+      sort_order  INTEGER NOT NULL DEFAULT 0,
+      created_at  INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_product_categories_guild ON product_categories (guild_id, sort_order);
 
     -- How the sales bonus is worked out, and whether payroll runs itself.
     -- One row a server; the share each position gets is on the pay scale.

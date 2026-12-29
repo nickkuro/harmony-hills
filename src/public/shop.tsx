@@ -1,3 +1,4 @@
+import { groupByCategory, listCategories, type ProductCategory } from "../db/categoryStore.js";
 import type { Context, Hono } from "hono";
 import { setFlash, field } from "../web/forms.js";
 import { At } from "./times.js";
@@ -32,6 +33,7 @@ export function registerShop(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void
   const page = (c: Context, visitor: Visitor | null, typed: OrderTyped, error: string | null) => {
     const settings = shop.getShopSettings(guildId);
     const items = shop.listShopItems(guildId, true);
+    const categories = listCategories(guildId);
     const signed = visitor?.character ? (visitor as Signed) : null;
     const orders = signed ? shop.listShopOrders(guildId, { characterId: signed.character.id }, 30) : [];
     const signIn = `/auth/login?for=site&next=${encodeURIComponent("/shop")}`;
@@ -73,10 +75,10 @@ export function registerShop(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void
             {items.length === 0 ? (
               <div class="card empty">There's nothing in the shop yet. Do check back soon.</div>
             ) : signed && settings.open ? (
-              <ShopForm items={items} settings={settings} typed={typed} csrf={signed.session.csrfToken} name={characterName(signed.character)} />
+              <ShopForm items={items} categories={categories} settings={settings} typed={typed} csrf={signed.session.csrfToken} name={characterName(signed.character)} />
             ) : (
               <>
-                <ItemGrid items={items} />
+                <ItemGrid items={items} categories={categories} />
                 {settings.open ? (
                   <div class="shop-signin card">
                     {visitor && !visitor.character ? (
@@ -251,31 +253,75 @@ export function registerShop(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void
   });
 }
 
+/**
+ * Items under their categories' headings, with a row of links to jump to each
+ * where there's more than one. Without categories, one plain grid.
+ */
+export function Grouped<T extends { categoryId: number | null }>({
+  items,
+  categories,
+  render,
+}: {
+  items: T[];
+  categories: ProductCategory[];
+  render: (items: T[]) => unknown;
+}) {
+  const groups = groupByCategory(items, categories);
+  if (categories.length === 0 || groups.length === 0) return <>{render(items)}</>;
+  const anchor = (category: ProductCategory | null) => (category ? `cat-${category.id}` : "cat-other");
+  return (
+    <>
+      {groups.length > 1 ? (
+        <nav class="category-jump" aria-label="Categories">
+          {groups.map((group) => (
+            <a href={`#${anchor(group.category)}`}>{group.category?.name ?? "Everything else"}</a>
+          ))}
+        </nav>
+      ) : null}
+      {groups.map((group) => (
+        <section class="category-group" id={anchor(group.category)}>
+          <h2 class="category-title">{group.category?.name ?? "Everything else"}</h2>
+          {group.category?.blurb ? <p class="muted category-blurb">{group.category.blurb}</p> : null}
+          {render(group.items)}
+        </section>
+      ))}
+    </>
+  );
+}
+
 /** What's on the shop, for somebody not ordering. */
-const ItemGrid = ({ items }: { items: ShopItem[] }) => (
-  <div class="shop-grid">
-    {items.map((item) => (
-      <article class="card shop-item">
-        <h3>{item.name}</h3>
-        {item.description ? <p class="muted small">{item.description}</p> : null}
-        <div class="shop-item-foot">
-          <span class="pay">{formatMoney(item.price)}</span>
-          <span class="muted small">per {item.unit}</span>
-        </div>
-      </article>
-    ))}
-  </div>
+const ItemGrid = ({ items, categories }: { items: ShopItem[]; categories: ProductCategory[] }) => (
+  <Grouped
+    items={items}
+    categories={categories}
+    render={(list) => (
+      <div class="shop-grid">
+        {list.map((item) => (
+          <article class="card shop-item">
+            <h3>{item.name}</h3>
+            {item.description ? <p class="muted small">{item.description}</p> : null}
+            <div class="shop-item-foot">
+              <span class="pay">{formatMoney(item.price)}</span>
+              <span class="muted small">per {item.unit}</span>
+            </div>
+          </article>
+        ))}
+      </div>
+    )}
+  />
 );
 
 /** The order form: a card per item with how many, then how it reaches them. */
 const ShopForm = ({
   items,
+  categories,
   settings,
   typed,
   csrf,
   name,
 }: {
   items: ShopItem[];
+  categories: ProductCategory[];
   settings: ShopSettings;
   typed: OrderTyped;
   csrf: string;
@@ -286,8 +332,12 @@ const ShopForm = ({
   return (
     <form method="post" action="/shop/orders" class="shop-form" id="order-form">
       <input type="hidden" name="_csrf" value={csrf} />
+      <Grouped
+        items={items}
+        categories={categories}
+        render={(list) => (
       <div class="shop-grid">
-        {items.map((item) => (
+        {list.map((item) => (
           <article class="card shop-item">
             <h3>
               <label for={`qty-${item.id}`}>{item.name}</label>
@@ -313,6 +363,8 @@ const ShopForm = ({
           </article>
         ))}
       </div>
+        )}
+      />
 
       <div class="form-layout single shop-details">
         <fieldset>

@@ -7,6 +7,9 @@ import * as partnerOps from "../ops/partners.js";
 import * as partnerStore from "../db/partnerStore.js";
 import { CataloguePage, OrderDetail, OrdersPage, PartnersPage } from "./routes/orders.js";
 import { ShopCataloguePage, ShopOrderDetail, ShopOrdersPage } from "./routes/shop.js";
+import { CategoriesPage } from "./routes/categories.js";
+import * as categoryStore from "../db/categoryStore.js";
+import * as categoryOps from "../ops/categories.js";
 import { RequestDetail, RequestsPage } from "./routes/inquiries.js";
 import { VenueRequestDetail, VenueRequestsPage } from "./routes/venue.js";
 import * as venueStore from "../db/venueStore.js";
@@ -7986,7 +7989,14 @@ export function createWebServer(
     shell(
       c,
       "Catalogue",
-      setupOnly(c, CataloguePage({ items: partnerStore.listItems(web.guildId), csrf: c.get("viewer").session.csrfToken })),
+      setupOnly(
+        c,
+        CataloguePage({
+          items: partnerStore.listItems(web.guildId),
+          categories: categoryStore.listCategories(web.guildId),
+          csrf: c.get("viewer").session.csrfToken,
+        }),
+      ),
     ),
   );
 
@@ -8115,6 +8125,7 @@ export function createWebServer(
       unit: field(body, "unit"),
       price: field(body, "price"),
       minQty: field(body, "min_qty"),
+      category: typeof body.category === "string" ? body.category : undefined,
     }),
   );
 
@@ -8126,6 +8137,7 @@ export function createWebServer(
       price: field(body, "price"),
       minQty: field(body, "min_qty"),
       active: field(body, "active") === "1",
+      category: typeof body.category === "string" ? body.category : undefined,
     }),
   );
 
@@ -8180,6 +8192,7 @@ export function createWebServer(
       "Shop catalogue",
       ShopCataloguePage({
         items: shopStore.listShopItems(web.guildId),
+        categories: categoryStore.listCategories(web.guildId),
         settings: shopStore.getShopSettings(web.guildId),
         canSetUp: viewer.can("orders.setup"),
         csrf: viewer.session.csrfToken,
@@ -8244,6 +8257,7 @@ export function createWebServer(
     price: field(body, "price"),
     maxQty: field(body, "max_qty"),
     sortOrder: field(body, "sort_order"),
+    category: typeof body.category === "string" ? body.category : undefined,
   });
 
   shopPost("/shop-orders/catalogue/new", "orders.setup", () => "/shop-orders/catalogue", (_c, viewer, body) =>
@@ -8260,6 +8274,44 @@ export function createWebServer(
         id: Number(c.req.param("id")),
         active: field(body, "active") === "1",
       }),
+  );
+
+  // --- Product categories: one list for both catalogues ---------------------
+  // Read by anybody on Orders; kept by Setup, like the catalogues themselves.
+
+  app.get("/orders/categories", gate("orders"), (c) => {
+    const viewer = c.get("viewer");
+    return shell(
+      c,
+      "Product categories",
+      CategoriesPage({
+        categories: categoryStore.listCategories(web.guildId),
+        counts: categoryStore.categoryCounts(web.guildId),
+        canSetUp: viewer.can("orders.setup"),
+        csrf: viewer.session.csrfToken,
+      }),
+    );
+  });
+
+  const categoryFields = (body: Record<string, string | File>) => ({
+    name: field(body, "name"),
+    blurb: field(body, "blurb"),
+    sortOrder: field(body, "sort_order"),
+  });
+
+  shopPost("/orders/categories/new", "orders.setup", () => "/orders/categories", (_c, viewer, body) =>
+    categoryOps.saveCategory(client, viewer.member.id, web.guildId, categoryFields(body)),
+  );
+
+  shopPost(
+    "/orders/categories/:id{[0-9]+}",
+    "orders.setup",
+    (c) => `/orders/categories#category-${c.req.param("id")}`,
+    (c, viewer, body) => categoryOps.saveCategory(client, viewer.member.id, web.guildId, { ...categoryFields(body), id: Number(c.req.param("id")) }),
+  );
+
+  shopPost("/orders/categories/:id{[0-9]+}/remove", "orders.setup", () => "/orders/categories", (c, viewer) =>
+    categoryOps.removeCategory(client, viewer.member.id, web.guildId, Number(c.req.param("id"))),
   );
 
   // --- The event venue: requests to hold an event there ---------------------

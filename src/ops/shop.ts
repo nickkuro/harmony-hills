@@ -18,6 +18,7 @@ import { createPaymentLink, isFleecaConfigured, type FleecaPayment } from "../fl
 import { bankBusy, noteBankCall } from "../bankBudget.js";
 import { newlyPaid } from "./fleecaLinks.js";
 import { env } from "../config.js";
+import { readCategory } from "./categories.js";
 import { fail, ok, type OpResult } from "./types.js";
 
 /**
@@ -93,6 +94,8 @@ export function saveItem(
     maxQty: string;
     sortOrder: string;
     active?: boolean;
+    /** A category id, "" for none; left out, an edit keeps the item's. */
+    category?: string;
   },
 ): OpResult<ShopItem> {
   const name = input.name.trim().replace(/\s+/g, " ");
@@ -106,9 +109,11 @@ export function saveItem(
   const sortOrder = input.sortOrder.trim() === "" ? 0 : Number(input.sortOrder);
   if (!Number.isInteger(sortOrder) || Math.abs(sortOrder) > 10_000) return fail("The order on the page has to be a whole number.");
   const description = clean(input.description, 300);
+  const category = readCategory(guildId, input.category);
+  if (typeof category === "object" && category !== null) return fail(category.error);
 
   if (input.id === undefined) {
-    const item = shop.createShopItem({ guildId, name, description, unit, price, maxQty, sortOrder });
+    const item = shop.createShopItem({ guildId, name, description, unit, price, maxQty, sortOrder, categoryId: category ?? null });
     logAction(client, { guildId, actorId, action: "shop.catalogue", summary: `Added ${name} to the shop`, level: "minor" });
     return ok(item, [`Added **${name}** to the shop.`]);
   }
@@ -122,6 +127,7 @@ export function saveItem(
     maxQty,
     sortOrder,
     active: input.active ?? existing.active,
+    categoryId: category === undefined ? existing.categoryId : category,
   });
   logAction(client, { guildId, actorId, action: "shop.catalogue", summary: `Changed ${name} in the shop`, level: "minor" });
   return ok(shop.getShopItem(existing.id)!, [`Saved **${name}**.`]);

@@ -1,3 +1,4 @@
+import { groupByCategory, listCategories, type ProductCategory } from "../db/categoryStore.js";
 import type { Context, Hono } from "hono";
 import { setFlash, field } from "../web/forms.js";
 import { At } from "./times.js";
@@ -140,7 +141,7 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
             <p>{error}</p>
           </div>
         ) : null}
-        <OrderForm partner={partner} items={items} own={own} typed={typed ?? freshFor(partner)} csrf={visitor.session.csrfToken} />
+        <OrderForm partner={partner} items={items} categories={listCategories(guildId)} own={own} typed={typed ?? freshFor(partner)} csrf={visitor.session.csrfToken} />
         <section class="portal-ask" id="ask">
           <h2 class="portal-h2">Can't find it? Ask us</h2>
           <p class="muted">
@@ -417,12 +418,14 @@ export function registerPortal(app: Hono<any>, deps: SiteDeps, kit: SiteKit): vo
 const OrderForm = ({
   partner,
   items,
+  categories,
   own,
   typed,
   csrf,
 }: {
   partner: Partner;
   items: partners.CatalogueItem[];
+  categories: ProductCategory[];
   own: Map<number, number>;
   typed: Typed;
   csrf: string;
@@ -454,8 +457,17 @@ const OrderForm = ({
               <th>How many</th>
             </tr>
           </thead>
+          {groupByCategory(items, categories).map((group) => (
           <tbody>
-            {items.map((item) => (
+            {categories.length > 0 ? (
+              <tr class="category-row">
+                <th colspan={3} scope="rowgroup">
+                  {group.category?.name ?? "Everything else"}
+                  {group.category?.blurb ? <span class="muted small"> · {group.category.blurb}</span> : null}
+                </th>
+              </tr>
+            ) : null}
+            {group.items.map((item) => (
               <tr>
                 <td>
                   <label for={`qty-${item.id}`}>
@@ -494,6 +506,7 @@ const OrderForm = ({
               </tr>
             ))}
           </tbody>
+          ))}
         </table>
       </fieldset>
       <fieldset>

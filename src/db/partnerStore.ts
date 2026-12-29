@@ -368,6 +368,8 @@ export interface CatalogueItem {
   price: number | null;
   minQty: number;
   active: boolean;
+  /** What it's filed under (categoryStore.ts), or null. */
+  categoryId: number | null;
 }
 
 interface ItemDbRow {
@@ -378,6 +380,7 @@ interface ItemDbRow {
   price: number | null;
   min_qty: number;
   active: number;
+  category_id: number | null;
 }
 
 function toItem(row: ItemDbRow): CatalogueItem {
@@ -389,6 +392,7 @@ function toItem(row: ItemDbRow): CatalogueItem {
     price: row.price,
     minQty: row.min_qty,
     active: row.active === 1,
+    categoryId: row.category_id ?? null,
   };
 }
 
@@ -416,25 +420,26 @@ export function createItem(input: {
   unit: string;
   price: number | null;
   minQty: number;
+  categoryId: number | null;
 }): CatalogueItem {
   const result = getDatabase()
     .prepare(
-      `INSERT INTO catalogue_items (guild_id, name, unit, price, min_qty, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO catalogue_items (guild_id, name, unit, price, min_qty, category_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(input.guildId, input.name, input.unit, input.price, input.minQty, Date.now());
+    .run(input.guildId, input.name, input.unit, input.price, input.minQty, input.categoryId, Date.now());
   return getItem(Number(result.lastInsertRowid))!;
 }
 
 export function updateItem(
   id: number,
-  patch: { name: string; unit: string; price: number | null; minQty: number; active: boolean },
+  patch: { name: string; unit: string; price: number | null; minQty: number; active: boolean; categoryId: number | null },
 ): void {
   getDatabase()
     .prepare(
-      "UPDATE catalogue_items SET name = ?, unit = ?, price = ?, min_qty = ?, active = ? WHERE id = ?",
+      "UPDATE catalogue_items SET name = ?, unit = ?, price = ?, min_qty = ?, active = ?, category_id = ? WHERE id = ?",
     )
-    .run(patch.name, patch.unit, patch.price, patch.minQty, patch.active ? 1 : 0, id);
+    .run(patch.name, patch.unit, patch.price, patch.minQty, patch.active ? 1 : 0, patch.categoryId, id);
 }
 
 // --- Orders ---------------------------------------------------------------------

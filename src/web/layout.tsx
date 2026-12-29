@@ -175,6 +175,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/orders", label: "Wholesale orders", icon: "budget", feature: "orders", count: "orders" },
       { href: "/shop-orders", label: "Shop orders", icon: "budget", feature: "orders", count: "shop" },
+      { href: "/orders/categories", label: "Product categories", icon: "budget", feature: "orders" },
       // People from partner agencies on file, what each agency turns up for,
       // and setting the agencies up. Setup alone is for whoever holds the
       // configuration, so either opens the entry.

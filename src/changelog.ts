@@ -33,6 +33,17 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-29-product-categories",
+    at: "2026-12-29T20:00:00Z",
+    title: "Product categories",
+    body: [
+      "Products can now be filed under categories, such as Fruit, Vegetables and Bakery.",
+      "- Set the categories up under **Orders → Product categories**: one list for the shop and the wholesale catalogue.",
+      "- Pick each item's category on its form in either catalogue.",
+      "- The shop on the website shows items under their headings, with links to jump to each, and the wholesale portal does the same.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-29-sales-bonus",
     at: "2026-12-29T18:00:00Z",
     title: "A sales bonus for whoever runs an opening",

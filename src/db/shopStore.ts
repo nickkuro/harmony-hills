@@ -95,6 +95,8 @@ export interface ShopItem {
   maxQty: number;
   active: boolean;
   sortOrder: number;
+  /** What it's filed under (categoryStore.ts), or null. */
+  categoryId: number | null;
 }
 
 interface ItemRow {
@@ -107,6 +109,7 @@ interface ItemRow {
   max_qty: number;
   active: number;
   sort_order: number;
+  category_id: number | null;
 }
 
 const toItem = (row: ItemRow): ShopItem => ({
@@ -119,6 +122,7 @@ const toItem = (row: ItemRow): ShopItem => ({
   maxQty: row.max_qty,
   active: row.active === 1,
   sortOrder: row.sort_order,
+  categoryId: row.category_id ?? null,
 });
 
 export function listShopItems(guildId: string, activeOnly = false): ShopItem[] {
@@ -140,19 +144,19 @@ export function getShopItem(id: number): ShopItem | null {
 export function createShopItem(input: Omit<ShopItem, "id" | "active">): ShopItem {
   const result = getDatabase()
     .prepare(
-      `INSERT INTO shop_items (guild_id, name, description, unit, price, max_qty, sort_order, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO shop_items (guild_id, name, description, unit, price, max_qty, sort_order, category_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(input.guildId, input.name, input.description, input.unit, input.price, input.maxQty, input.sortOrder, Date.now());
+    .run(input.guildId, input.name, input.description, input.unit, input.price, input.maxQty, input.sortOrder, input.categoryId, Date.now());
   return getShopItem(Number(result.lastInsertRowid))!;
 }
 
 export function updateShopItem(id: number, patch: Omit<ShopItem, "id" | "guildId">): void {
   getDatabase()
     .prepare(
-      "UPDATE shop_items SET name = ?, description = ?, unit = ?, price = ?, max_qty = ?, active = ?, sort_order = ? WHERE id = ?",
+      "UPDATE shop_items SET name = ?, description = ?, unit = ?, price = ?, max_qty = ?, active = ?, sort_order = ?, category_id = ? WHERE id = ?",
     )
-    .run(patch.name, patch.description, patch.unit, patch.price, patch.maxQty, patch.active ? 1 : 0, patch.sortOrder, id);
+    .run(patch.name, patch.description, patch.unit, patch.price, patch.maxQty, patch.active ? 1 : 0, patch.sortOrder, patch.categoryId, id);
 }
 
 // --- Orders -------------------------------------------------------------------------

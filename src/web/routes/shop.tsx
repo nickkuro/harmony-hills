@@ -1,3 +1,6 @@
+import { CategoryPicker } from "./categories.js";
+import { CategoryLine } from "./orders.js";
+import { groupByCategory, type ProductCategory } from "../../db/categoryStore.js";
 import type { FC } from "hono/jsx";
 import { Empty, Tag, When } from "../layout.js";
 import { formatMoney } from "../../treasury.js";
@@ -257,7 +260,7 @@ export const ShopOrderDetail: FC<{
   );
 };
 
-const ItemForm: FC<{ item: ShopItem | null; csrf: string }> = ({ item, csrf }) => (
+const ItemForm: FC<{ item: ShopItem | null; categories: ProductCategory[]; csrf: string }> = ({ item, categories, csrf }) => (
   <form method="post" action={item ? `/shop-orders/catalogue/${item.id}` : "/shop-orders/catalogue/new"} class="stacked">
     <input type="hidden" name="_csrf" value={csrf} />
     {item ? <input type="hidden" name="active" value="0" /> : null}
@@ -283,6 +286,7 @@ const ItemForm: FC<{ item: ShopItem | null; csrf: string }> = ({ item, csrf }) =
         <input type="text" name="sort_order" inputmode="numeric" value={item ? String(item.sortOrder) : "0"} autocomplete="off" />
       </label>
     </div>
+    <CategoryPicker categories={categories} selected={item?.categoryId ?? null} />
     <label>
       A line about it
       <input type="text" name="description" maxlength={300} value={item?.description ?? ""} autocomplete="off" />
@@ -298,8 +302,9 @@ const ItemForm: FC<{ item: ShopItem | null; csrf: string }> = ({ item, csrf }) =
   </form>
 );
 
-export const ShopCataloguePage: FC<{ items: ShopItem[]; settings: ShopSettings; canSetUp: boolean; csrf: string }> = ({
+export const ShopCataloguePage: FC<{ items: ShopItem[]; categories: ProductCategory[]; settings: ShopSettings; canSetUp: boolean; csrf: string }> = ({
   items,
+  categories,
   settings,
   canSetUp,
   csrf,
@@ -359,20 +364,26 @@ export const ShopCataloguePage: FC<{ items: ShopItem[]; settings: ShopSettings; 
     </section>
 
     <h2>On the shop</h2>
+    <CategoryLine categories={categories} />
     {items.length === 0 ? <Empty>Nothing in the shop yet.</Empty> : null}
-    {items.map((item) => (
-      <details class="manage shop-admin-item" id={`item-${item.id}`}>
-        <summary>
-          <strong>{item.name}</strong> · {formatMoney(item.price)} per {item.unit}
-          {item.active ? null : <> <Tag>Off the shop</Tag></>}
-        </summary>
-        {canSetUp ? <ItemForm item={item} csrf={csrf} /> : <p class="muted">{item.description ?? ""}</p>}
-      </details>
+    {groupByCategory(items, categories).map((group) => (
+      <>
+        {categories.length > 0 ? <h3 class="category-head">{group.category?.name ?? "Uncategorised"}</h3> : null}
+        {group.items.map((item) => (
+          <details class="manage shop-admin-item" id={`item-${item.id}`}>
+            <summary>
+              <strong>{item.name}</strong> · {formatMoney(item.price)} per {item.unit}
+              {item.active ? null : <> <Tag>Off the shop</Tag></>}
+            </summary>
+            {canSetUp ? <ItemForm item={item} categories={categories} csrf={csrf} /> : <p class="muted">{item.description ?? ""}</p>}
+          </details>
+        ))}
+      </>
     ))}
     {canSetUp ? (
       <section class="manage">
         <h2>Add to the shop</h2>
-        <ItemForm item={null} csrf={csrf} />
+        <ItemForm item={null} categories={categories} csrf={csrf} />
       </section>
     ) : null}
   </>

@@ -1,0 +1,106 @@
+import type { FC } from "hono/jsx";
+import { Empty } from "../layout.js";
+import type { ProductCategory } from "../../db/categoryStore.js";
+
+/**
+ * Product categories: one list for the shop and the wholesale catalogue.
+ * Items are filed under them from each catalogue's item form.
+ */
+
+export const CategoriesPage: FC<{
+  categories: ProductCategory[];
+  counts: Map<number, { shop: number; wholesale: number }>;
+  canSetUp: boolean;
+  csrf: string;
+}> = ({ categories, counts, canSetUp, csrf }) => (
+  <>
+    <h1>Product categories</h1>
+    <p class="sub">
+      What the market's products are filed under, for the <a href="/shop-orders/catalogue">shop</a> and the{" "}
+      <a href="/orders/catalogue">wholesale catalogue</a> alike. Both storefronts show items under their category's heading,
+      in the order set here, with anything uncategorised last. Pick an item's category on its form in either catalogue.
+    </p>
+    {categories.length === 0 ? <Empty>No categories yet. Add the first below: Fruit, say.</Empty> : null}
+    <section class="manage positions">
+      {categories.map((category) => {
+        const count = counts.get(category.id) ?? { shop: 0, wholesale: 0 };
+        return (
+          <details class="position-card" id={`category-${category.id}`}>
+            <summary>
+              <span class="position-name">{category.name}</span>
+              <span class="muted small">
+                {count.shop} in the shop · {count.wholesale} wholesale
+              </span>
+            </summary>
+            <div class="position-body">
+              {canSetUp ? (
+                <>
+                  <CategoryForm category={category} csrf={csrf} />
+                  <form method="post" action={`/orders/categories/${category.id}/remove`} class="actions">
+                    <input type="hidden" name="_csrf" value={csrf} />
+                    <button class="btn ghost small" type="submit">
+                      Remove {category.name}
+                    </button>
+                    <span class="muted small">Its items stay, uncategorised.</span>
+                  </form>
+                </>
+              ) : (
+                <p class="muted">{category.blurb ?? ""}</p>
+              )}
+            </div>
+          </details>
+        );
+      })}
+    </section>
+    {canSetUp ? (
+      <section class="manage">
+        <h2>Add a category</h2>
+        <CategoryForm category={null} csrf={csrf} />
+      </section>
+    ) : null}
+  </>
+);
+
+const CategoryForm: FC<{ category: ProductCategory | null; csrf: string }> = ({ category, csrf }) => (
+  <form method="post" action={category ? `/orders/categories/${category.id}` : "/orders/categories/new"} class="stacked">
+    <input type="hidden" name="_csrf" value={csrf} />
+    <label>
+      Name
+      <input type="text" name="name" maxlength={40} required value={category?.name ?? ""} placeholder="Fruit" autocomplete="off" />
+    </label>
+    <label>
+      A line under the heading
+      <input type="text" name="blurb" maxlength={200} value={category?.blurb ?? ""} placeholder="Optional: picked this week from the orchard" autocomplete="off" />
+    </label>
+    <label>
+      Place on the page
+      <input type="text" name="sort_order" inputmode="numeric" value={category ? String(category.sortOrder) : "0"} autocomplete="off" />
+      <span class="muted">Lower comes first. Equal places go by name.</span>
+    </label>
+    <button class="btn" type="submit">
+      {category ? `Save ${category.name}` : "Add category"}
+    </button>
+  </form>
+);
+
+/** The category picker on an item's form, in either catalogue. */
+export const CategoryPicker: FC<{ categories: ProductCategory[]; selected: number | null }> = ({ categories, selected }) => (
+  <label>
+    Category
+    <select name="category">
+      <option value="" selected={selected === null ? true : undefined}>
+        None
+      </option>
+      {categories.map((category) => (
+        <option value={String(category.id)} selected={category.id === selected ? true : undefined}>
+          {category.name}
+        </option>
+      ))}
+    </select>
+    {categories.length === 0 ? (
+      <span class="muted">
+        <a href="/orders/categories">Add categories</a> to file items under them.
+      </span>
+    ) : null}
+  </label>
+);

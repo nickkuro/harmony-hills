@@ -2857,6 +2857,28 @@ and settings.
 - **In Discord:** shop orders are posted to the same orders channel as wholesale
   ones, and kept up to date.
 
+## Product categories
+
+**Orders → Product categories** (`/orders/categories`) files the market's
+products under headings: Fruit, Vegetables, Bakery. There's one list for both
+catalogues, the shop and the wholesale one, since a bag of apples and a crate
+of apples are both fruit.
+
+- **Each category** has a name, an optional line shown under its heading, and a
+  place in the order (lower first, then by name). Names are unique, whatever
+  the case.
+- **File an item** with the **Category** picker on its form in either catalogue,
+  or leave it at **None**. Both catalogue pages list items under their
+  categories.
+- **On the website**, the shop shows each category's items under its heading,
+  with a row of links at the top to jump to each, and the wholesale portal's
+  order table has a heading row per category. Anything without a category comes
+  last, under *Everything else*, and a category with nothing in it isn't shown.
+- **Removing a category** leaves its items where they were, uncategorised.
+
+Seeing the list needs the Orders feature; changing it needs **Setup**, like the
+catalogues themselves.
+
 ## The event venue
 
 People can ask to hold their own event at the market's venue: **`/venue`** on

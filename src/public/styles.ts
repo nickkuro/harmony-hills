@@ -607,6 +607,24 @@ main input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .portal-logo.initials { display: grid; place-items: center; font-family: var(--serif); font-size: 32px; font-weight: 700; color: var(--portal-accent); }
 .portal-prices-note { margin: -8px 0 16px; }
 
+/* Products under their categories: a row of links to jump to each, then a
+   heading per category. In the wholesale order table, a heading row. */
+.category-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
+.category-jump a {
+  padding: 6px 14px; border: 2px solid var(--line); border-radius: 999px; background: var(--panel);
+  font-weight: 600; font-size: 14.5px; color: var(--heading); text-decoration: none;
+}
+.category-jump a:hover { border-color: var(--accent); color: var(--accent); }
+.category-group { margin: 0 0 30px; scroll-margin-top: 90px; }
+.category-title { margin: 0 0 4px; font-size: 26px; }
+.category-blurb { margin: 0 0 14px; }
+.category-group .shop-grid { margin-top: 12px; }
+.order-table tr.category-row th {
+  padding-top: 18px; text-align: left; font-size: 17px; color: var(--heading);
+  border-bottom: 2px solid var(--line);
+}
+.order-table tbody:first-of-type tr.category-row th { padding-top: 6px; }
+
 /* The event venue: its facts, and asking for a date. */
 .venue-facts { display: flex; flex-wrap: wrap; gap: 10px 14px; list-style: none; margin: 18px 0 0; padding: 0; }
 .venue-facts li { padding: 6px 14px; border: 2px dashed var(--line); border-radius: 999px; background: var(--panel); font-size: 14.5px; }
