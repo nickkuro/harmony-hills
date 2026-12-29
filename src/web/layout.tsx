@@ -151,6 +151,7 @@ const NAV: NavGroup[] = [
       { href: "/events", label: "Events", icon: "events", feature: "events" },
       { href: "/registrations", label: "Registrations", icon: "events", feature: "events", count: "registrations" },
       { href: "/venue-requests", label: "Venue requests", icon: "events", feature: "events", count: "venue" },
+      { href: "/open", label: "We're open", icon: "shifts", allow: (viewer) => viewer.can("shifts.open") || viewer.can("config") },
     ],
   },
   {

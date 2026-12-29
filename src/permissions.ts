@@ -153,6 +153,7 @@ const ACTIONS: Record<Feature, [action: string, label: string, description: stri
     ["view", "See shifts", "The schedule and who signed up"],
     ["schedule", "Schedule shifts", "Post, edit, announce and cancel them"],
     ["attendance", "Record shift attendance", "Close sign-ups and record who came"],
+    ["open", "Say we're open", "Ping the staff from the dashboard, and post the public \"we're open\" from the button in Discord"],
   ],
   treasury: [
     ["view", "See payroll", "Payroll runs, rates, the budget and sales"],

@@ -288,6 +288,9 @@ import { salesBonusFor } from "../salesBonus.js";
 import { getSalesBonusSettings } from "../db/salesBonusStore.js";
 import * as salesBonusOps from "../ops/salesBonus.js";
 import { OpeningPage, SalesBonusPage } from "./routes/salesBonus.js";
+import { OpenPage } from "./routes/openNotices.js";
+import * as openStore from "../db/openStore.js";
+import * as openOps from "../ops/openNotices.js";
 import { getTill } from "../db/salesBonusStore.js";
 import {
   AuditLog,
@@ -2539,6 +2542,10 @@ export function createWebServer(
             }
           : null,
         members: await memberNames(queue.map((row) => row.who)),
+        openButton:
+          viewer.can("shifts.open") && openOps.staffChannelOf(openStore.getOpenSettings(web.guildId))
+            ? { csrf: viewer.session.csrfToken }
+            : null,
       }),
       // Two columns, so it takes the window rather than leaving the side
       // column stranded in the middle with a gutter beside it.
@@ -8256,6 +8263,76 @@ export function createWebServer(
         active: field(body, "active") === "1",
       }),
   );
+
+  // --- Saying we're open --------------------------------------------------------
+  // Pinging the staff is Say we're open; where it all goes is Configuration.
+
+  const openGate = async (c: Context, next: Next) => {
+    const viewer = c.get("viewer") as Viewer | undefined;
+    if (!viewer || !(viewer.can("shifts.open") || viewer.can("config"))) {
+      c.status(403);
+      return shell(c, "Not for you", Forbidden({ feature: "shifts.open" }));
+    }
+    return next();
+  };
+
+  app.get("/open", openGate, async (c) => {
+    const viewer = c.get("viewer");
+    const settings = openStore.getOpenSettings(web.guildId);
+    const guild = client.guilds.cache.get(web.guildId) ?? null;
+    return shell(
+      c,
+      "We're open",
+      OpenPage({
+        settings,
+        staffChannel: openOps.staffChannelOf(settings),
+        staffRoles: openOps.staffRolesOf(settings),
+        names: await memberNames([settings.lastStaffBy, settings.lastPublicBy]),
+        channels: choicesFor(guild, "text"),
+        roles: choicesFor(guild, "role"),
+        canTell: viewer.can("shifts.open"),
+        canSetUp: viewer.can("config"),
+        csrf: viewer.session.csrfToken,
+      }),
+    );
+  });
+
+  const openPost = (
+    path: string,
+    access: Access,
+    run: (viewer: Viewer, body: FormBody) => Promise<{ ok: true; notes: string[] } | { ok: false; reason: string }> | { ok: true; notes: string[] } | { ok: false; reason: string },
+  ) =>
+    app.post(path, gate(access), async (c) => {
+      const viewer = c.get("viewer");
+      const body = await c.req.parseBody({ all: true });
+      // Back to where it was pressed: the Overview or this page, nowhere else.
+      const back = field(body, "back") === "/dashboard" ? "/dashboard" : "/open";
+      const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+      if (failure) {
+        c.status(403);
+        return shell(c, "Not sent", StaleForm({ reason: failure.reason, back }));
+      }
+      const result = await run(viewer, body);
+      setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+      return c.redirect(back);
+    });
+
+  openPost("/open/staff", "shifts.open", (viewer) => openOps.tellStaff(client, viewer.member.id, web.guildId));
+
+  openPost("/open/settings", "config", (viewer, body) =>
+    openOps.saveSettings(client, viewer.member.id, web.guildId, {
+      staffChannelId: field(body, "staff_channel"),
+      staffRoleIds: fields(body, "staff_roles").flatMap((one) => one.split(/\s+/)),
+      staffMessage: field(body, "staff_message"),
+      publicChannelId: field(body, "public_channel"),
+      publicRoleIds: fields(body, "public_roles").flatMap((one) => one.split(/\s+/)),
+      publicMessage: field(body, "public_message"),
+      panelChannelId: field(body, "panel_channel"),
+      cooldownMinutes: field(body, "cooldown"),
+    }),
+  );
+
+  openPost("/open/panel", "config", (viewer) => openOps.postPanel(client, viewer.member.id, web.guildId));
 
   // --- Product categories: one list for both catalogues ---------------------
   // Read by anybody on Orders; kept by Setup, like the catalogues themselves.

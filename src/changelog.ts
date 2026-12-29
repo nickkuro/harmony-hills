@@ -33,6 +33,17 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-29-were-open",
+    at: "2026-12-29T23:00:00Z",
+    title: "Buttons to say we're open",
+    body: [
+      "Supervisors and up can now say the market has opened, in one press.",
+      "- **On the dashboard**, a button on the Overview pings the staff that we're open, so they come in.",
+      "- **In Discord**, a *We're open* button posts the public notice in its channel.",
+      "- Each is held back for a while after it goes, so it's only sent once. Set it all up under **Scheduling → We're open**, and tick **Say we're open** for the positions that should have it.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-29-many-categories",
     at: "2026-12-29T22:00:00Z",
     title: "Products in more than one category",

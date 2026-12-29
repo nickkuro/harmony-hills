@@ -1,3 +1,4 @@
+import { TellStaffButton } from "./openNotices.js";
 import type { FC } from "hono/jsx";
 import { Empty, Member, Tag, When, accessLabel } from "../layout.js";
 import type { MemberNames } from "../memberNames.js";
@@ -65,6 +66,8 @@ export const Overview: FC<{
   /** Where the reader stands, when they have a record of their own. */
   standing: { position: string; track: string; status: string } | null;
   members: MemberNames;
+  /** The "we're open" button, for those who may press it and once there's somewhere to ping. */
+  openButton?: { csrf: string } | null;
 }> = ({
   organisation,
   displayName,
@@ -74,10 +77,12 @@ export const Overview: FC<{
   actions,
   standing,
   members,
+  openButton,
 }) => (
   <>
     <h1>Good to see you, {displayName}</h1>
     <p class="sub">{organisation}, as things stand today.</p>
+    {openButton ? <TellStaffButton csrf={openButton.csrf} back="/dashboard" /> : null}
 
     {tiles.length > 0 ? (
       <div class="tiles">

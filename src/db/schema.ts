@@ -1833,6 +1833,27 @@ function migrate(database: DB): void {
 
     CREATE INDEX IF NOT EXISTS idx_partner_inquiries_guild ON partner_inquiries (guild_id, status, created_at DESC);
 
+    -- Saying the market is open: who's pinged and where, from the dashboard
+    -- (staff) and from a button in Discord (the public). One row a server.
+    CREATE TABLE IF NOT EXISTS open_notice_settings (
+      guild_id          TEXT    PRIMARY KEY,
+      staff_channel_id  TEXT,
+      staff_role_ids    TEXT    NOT NULL DEFAULT '[]',
+      staff_message     TEXT,
+      public_channel_id TEXT,
+      public_role_ids   TEXT    NOT NULL DEFAULT '[]',
+      public_message    TEXT,
+      panel_channel_id  TEXT,
+      panel_message_id  TEXT,
+      cooldown_minutes  INTEGER NOT NULL DEFAULT 30,
+      last_staff_at     INTEGER,
+      last_staff_by     TEXT,
+      last_public_at    INTEGER,
+      last_public_by    TEXT,
+      updated_by        TEXT,
+      updated_at        INTEGER
+    );
+
     -- What the market's products are filed under: Fruit, Vegetables, Dairy.
     -- One list for the shop and the wholesale catalogue, in the order set.
     CREATE TABLE IF NOT EXISTS product_categories (

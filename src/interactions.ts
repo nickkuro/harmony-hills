@@ -65,6 +65,8 @@ import {
   handleRsvpIdentity,
 } from "./shifts.js";
 import { INTEREST_PREFIX, handleInterest } from "./publicEvents.js";
+import { OPEN_NOW_PREFIX } from "./ops/openNotices.js";
+import { handleOpenNow } from "./openButton.js";
 import {
   INTERVIEW_MOVE_MODAL_PREFIX,
   INTERVIEW_MOVE_PREFIX,
@@ -235,6 +237,9 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
           return;
         case ATTENDANCE_PREFIX:
           await showAttendancePicker(interaction, Number(args[0]));
+          return;
+        case OPEN_NOW_PREFIX:
+          await handleOpenNow(interaction);
           return;
         case INTEREST_PREFIX:
           await handleInterest(interaction, Number(args[0]));

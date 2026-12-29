@@ -2940,6 +2940,12 @@ td.act .act-form { display: inline; margin-left: 6px; }
 .reg-judging-actions { display: grid; gap: 12px; margin-top: 10px; }
 .reg-judging-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .reg-judging-actions form.stacked { display: block; }
+/* "We're open": the button that pings the staff, on its page and the Overview. */
+.open-now { margin: 14px 0 6px; }
+.open-btn { font-size: 16px; padding: 12px 22px; background: #2f8a4c; border-color: #23683a; color: #fff; }
+.open-btn:hover { background: #23683a; }
+.open-card .chips, .manage .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+
 /* Ticking an item's categories, and showing them beside it. */
 .category-picker .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
 .tag.category-tag { margin-left: 4px; }

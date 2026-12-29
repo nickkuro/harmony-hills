@@ -2853,6 +2853,27 @@ of apples are both fruit.
 Seeing the list needs the Orders feature; changing it needs **Setup**, like the
 catalogues themselves.
 
+## Saying we're open
+
+**Scheduling → We're open** (`/open`). Two ways to say the market has opened,
+both for positions with **Say we're open** (Shifts), ticked on the Positions
+page for supervisors and everybody above them:
+
+- **Ping the staff**, from the dashboard: a button on the page and on the
+  Overview posts in the staff channel (the shifts channel if none is set),
+  pinging the staff roles (the roles every new hire is given if none are
+  ticked): *Harmony Hills Farmers Market is open! Head in and clock on.*
+- **Tell the public**, from Discord: **Post the button in Discord** puts a
+  *We're open* button in a channel supervisors see. Pressing it posts the
+  public notice, with any role to ping (a customers' "tell me when you open"
+  role, say), in the channel set for it. Anybody without Say we're open who
+  presses it is told it's not for them.
+
+Each notice is held back for 30 minutes after it goes (changeable), so a double
+press or two supervisors at once only send it once; a post Discord refuses
+doesn't count. Both words can be changed. Where they go is Configuration, on
+the same page, which also says when each last went out and who sent it.
+
 ## The event venue
 
 People can ask to hold their own event at the market's venue: **`/venue`** on
