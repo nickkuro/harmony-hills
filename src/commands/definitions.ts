@@ -1636,6 +1636,13 @@ export const treasuryCommand = new SlashCommandBuilder()
           .setMinValue(0)
           .setMaxValue(100000000),
       )
+      .addNumberOption((option) =>
+        option
+          .setName("sales-share")
+          .setDescription("Percent of each opening's sales paid to whoever of this position worked it. 0 for none")
+          .setMinValue(0)
+          .setMaxValue(100),
+      )
       .addBooleanOption((option) =>
         option
           .setName("clear")

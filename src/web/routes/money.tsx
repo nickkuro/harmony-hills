@@ -1,3 +1,4 @@
+import { formatPercent } from "../../salesBonus.js";
 import type { FC } from "hono/jsx";
 import { Empty, Member, Tag, When } from "../layout.js";
 import type { MemberNames } from "../memberNames.js";
@@ -787,6 +788,18 @@ const RateRow: FC<{
         </label>
       </fieldset>
 
+      <fieldset>
+        <legend>Sales bonus</legend>
+        <label>
+          Share of each opening's sales, in percent
+          <input type="text" name="salesShare" inputmode="decimal" value={String(pay.salesShare)} />
+          <span class="muted">
+            Paid to whoever of this position worked the opening, on top of the rest and outside every ceiling. 0 for
+            none. See <a href="/treasury/bonus">Sales bonus</a> for what counts.
+          </span>
+        </label>
+      </fieldset>
+
       <button class="btn" type="submit">
         Save {position}
       </button>
@@ -803,6 +816,7 @@ function summarisePay(pay: PositionPay, per: string): string {
   if (pay.applicationRate > 0) {
     parts.push(`${formatMoney(pay.applicationRate)}/application`);
   }
+  if (pay.salesShare > 0) parts.push(`${formatPercent(pay.salesShare)} of sales`);
   if (parts.length === 0) return "nothing set — nobody in this position is paid";
 
   const summary = parts.join(" · ");

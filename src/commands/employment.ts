@@ -338,7 +338,7 @@ async function viewEmployment(
       value: summary.accruing.components
         .map(
           (component) =>
-            `${component.count} × ${formatMoney(component.rate)} ${component.label.toLowerCase()} — **${formatMoney(component.amount)}**${
+            `${component.detail ? `${component.label}: ${component.detail}` : `${component.count} × ${formatMoney(component.rate)} ${component.label.toLowerCase()}`} — **${formatMoney(component.amount)}**${
               component.cappedAt !== null
                 ? ` *(capped at ${formatMoney(component.cappedAt)})*`
                 : ""

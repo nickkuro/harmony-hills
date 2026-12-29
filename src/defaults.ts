@@ -21,6 +21,7 @@ export const DEFAULT_POSITION_PAY: Record<string, PositionPay> = {
     attendanceCap: 45_000,
     meetingCap: 0,
     applicationCap: 0,
+    salesShare: 0,
   },
   "Human Resources": {
     shiftRate: 0,
@@ -31,6 +32,7 @@ export const DEFAULT_POSITION_PAY: Record<string, PositionPay> = {
     attendanceCap: 30_000,
     meetingCap: 0,
     applicationCap: 0,
+    salesShare: 0,
   },
   "Store Clerk": {
     shiftRate: 11_000,
@@ -40,6 +42,7 @@ export const DEFAULT_POSITION_PAY: Record<string, PositionPay> = {
     attendanceCap: 33_000,
     meetingCap: 0,
     applicationCap: 0,
+    salesShare: 0,
   },
   // Weekends only, so a lower ceiling: two market days a week.
   "Part Time Clerk": {
@@ -50,6 +53,7 @@ export const DEFAULT_POSITION_PAY: Record<string, PositionPay> = {
     attendanceCap: 16_000,
     meetingCap: 0,
     applicationCap: 0,
+    salesShare: 0,
   },
 };
 

@@ -280,7 +280,11 @@ import { InterviewRecordings, RecordingForm } from "./routes/recordings.js";
 import { buildPayrollRun, buildStoredRunCsv, formatMoney } from "../treasury.js";
 import { buildBudget, recentPeriods } from "../budget.js";
 import { BudgetPage } from "./routes/budget.js";
-import { currentPeriod, periodKeyFor, resolvePeriod } from "../periods.js";
+import { currentPeriod, periodKeyFor, previousPeriod, resolvePeriod } from "../periods.js";
+import { salesBonusFor } from "../salesBonus.js";
+import { getSalesBonusSettings } from "../db/salesBonusStore.js";
+import * as salesBonusOps from "../ops/salesBonus.js";
+import { SalesBonusPage } from "./routes/salesBonus.js";
 import {
   AuditLog,
   BoardOnly,
@@ -5775,6 +5779,15 @@ export function createWebServer(
       next[key] = value;
     }
 
+    // A percentage, so the one figure here that may have a decimal point.
+    const shareRaw = field(body, "salesShare").trim().replace(/%$/, "");
+    const share = shareRaw === "" ? 0 : Number(shareRaw);
+    if (!Number.isFinite(share) || share < 0 || share > 100) {
+      setFlash(c, web, { tone: "bad", lines: ["The **sales share** must be a percentage from 0 to 100."] });
+      return c.redirect("/treasury/rates");
+    }
+    next.salesShare = Math.round(share * 100) / 100;
+
     const scale = { ...store.getConfig(web.guildId).positionPay, [position]: next };
     store.updateConfig(web.guildId, { positionPay: scale });
 
@@ -5794,6 +5807,7 @@ export function createWebServer(
           name: "Caps",
           value: `attendance ${next.attendanceCap} · meeting ${next.meetingCap} · application ${next.applicationCap}`,
         },
+        { name: "Sales share", value: `${next.salesShare}%` },
       ],
     });
 
@@ -6405,6 +6419,70 @@ export function createWebServer(
     // Not into the future: there's nothing there to report.
     return asked && asked.start <= now.start ? asked : now;
   }
+
+  // --- The sales bonus: a share of each opening's sales ----------------------
+  // Read by anybody who sees payroll; set by whoever manages it. Payroll that
+  // sends itself also needs the power to send money.
+
+  app.get("/treasury/bonus", gate("treasury"), (c) => {
+    const viewer = c.get("viewer");
+    const config = store.getConfig(web.guildId);
+    const now = Date.now();
+    const bounds = resolvePeriod(config.treasuryPeriod, c.req.query("period") ?? "current", now) ?? currentPeriod(config.treasuryPeriod, now);
+    const current = currentPeriod(config.treasuryPeriod, now);
+    const following = bounds.end <= current.start ? currentPeriod(config.treasuryPeriod, bounds.end) : null;
+    return shell(
+      c,
+      "Sales bonus",
+      SalesBonusPage({
+        bonus: salesBonusFor(web.guildId, bounds.start, Math.min(bounds.end, now)),
+        bounds,
+        previous: previousPeriod(config.treasuryPeriod, bounds.start),
+        next: following,
+        shares: Object.entries(config.positionPay)
+          .filter(([, pay]) => pay.salesShare > 0)
+          .map(([position, pay]) => ({ position, percent: pay.salesShare })),
+        per: config.treasuryPeriod === "weekly" ? "week" : "month",
+        canManage: viewer.can("treasury.manage"),
+        canPay: viewer.can("treasury.pay"),
+        fleeca: isFleecaConfigured(),
+        payrollChannel: Boolean(config.payrollChannelId),
+        csrf: viewer.session.csrfToken,
+      }),
+    );
+  });
+
+  app.post("/treasury/bonus/settings", gate("treasury.manage"), async (c) => {
+    const viewer = c.get("viewer");
+    const body = await c.req.parseBody({ all: true });
+    const one = (key: string): string => {
+      const value = body[key];
+      return typeof value === "string" ? value : Array.isArray(value) && typeof value[0] === "string" ? value[0] : "";
+    };
+    const many = (key: string): string[] => {
+      const value = body[key];
+      return (Array.isArray(value) ? value : [value]).filter((item): item is string => typeof item === "string");
+    };
+    const failure = checkCsrf(c, web, viewer, one("_csrf"));
+    if (failure) {
+      c.status(403);
+      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back: "/treasury/bonus" }));
+    }
+    const auto = one("auto");
+    // Sending money on a timer is sending money: only for those who may send it.
+    const result =
+      auto === "pay" && !viewer.can("treasury.pay") && getSalesBonusSettings(web.guildId).auto !== "pay"
+        ? fail<never>("Only somebody who can send money can set payroll to send itself.")
+        : salesBonusOps.saveSettings(client, viewer.member.id, web.guildId, {
+            kinds: many("kinds"),
+            sources: many("sources"),
+            split: one("split") !== "0",
+            auto,
+            delayHours: one("delay_hours"),
+          });
+    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+    return c.redirect("/treasury/bonus");
+  });
 
   app.get("/treasury/report", gate("treasury"), (c) => {
     const bounds = reportMonth(c);

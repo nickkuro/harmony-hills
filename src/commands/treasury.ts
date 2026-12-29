@@ -1,3 +1,4 @@
+import { formatPercent } from "../salesBonus.js";
 import { isPositionName, positionNames } from "../positions.js";
 import {
   ActionRowBuilder,
@@ -879,6 +880,12 @@ async function setSalary(
     changed.push(`${option} → ${formatMoney(given)}`);
   }
 
+  const share = interaction.options.getNumber("sales-share");
+  if (share !== null) {
+    next.salesShare = Math.round(share * 100) / 100;
+    changed.push(`sales-share → ${formatPercent(next.salesShare)}`);
+  }
+
   if (changed.length === 0) {
     await interaction.reply({
       content:
@@ -979,6 +986,7 @@ async function showRates(
     if (pay.applicationRate > 0) {
       parts.push(`${formatMoney(pay.applicationRate)}/application`);
     }
+    if (pay.salesShare > 0) parts.push(`${formatPercent(pay.salesShare)} of sales per opening`);
     if (parts.length === 0) parts.push("nothing set");
 
     const caps: string[] = [];
@@ -1099,7 +1107,9 @@ function describeComponents(line: PayrollLine): string {
 
   return line.components
     .map((component) => {
-      const base = `${component.count} × ${formatMoney(component.rate)} ${component.label.toLowerCase()}`;
+      const base = component.detail
+        ? `${formatMoney(component.amount)} ${component.label.toLowerCase()} (${component.detail})`
+        : `${component.count} × ${formatMoney(component.rate)} ${component.label.toLowerCase()}`;
       return component.cappedAt !== null
         ? `${base} (capped at ${formatMoney(component.cappedAt)})`
         : base;

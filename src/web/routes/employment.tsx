@@ -213,7 +213,7 @@ export const YourEmployment: FC<{
                     ) : null}
                   </td>
                   <td>{component.count}</td>
-                  <td>{formatMoney(component.rate)}</td>
+                  <td>{component.detail ?? formatMoney(component.rate)}</td>
                   <td>{formatMoney(component.amount)}</td>
                 </tr>
               ))}

@@ -1809,6 +1809,20 @@ function migrate(database: DB): void {
 
     CREATE INDEX IF NOT EXISTS idx_partner_inquiries_guild ON partner_inquiries (guild_id, status, created_at DESC);
 
+    -- How the sales bonus is worked out, and whether payroll runs itself.
+    -- One row a server; the share each position gets is on the pay scale.
+    CREATE TABLE IF NOT EXISTS sales_bonus_settings (
+      guild_id           TEXT    PRIMARY KEY,
+      kinds              TEXT    NOT NULL DEFAULT '["shift"]',
+      sources            TEXT    NOT NULL DEFAULT '["donation","paylink-sale","shop","order"]',
+      split              INTEGER NOT NULL DEFAULT 1,
+      auto               TEXT    NOT NULL DEFAULT 'off',
+      auto_delay_hours   INTEGER NOT NULL DEFAULT 12,
+      auto_last_period   TEXT,
+      updated_by         TEXT,
+      updated_at         INTEGER
+    );
+
     -- Somebody asking to hold their event at the market's venue. Staff
     -- answer it; approving it can put it on the events calendar ("shift_id").
     CREATE TABLE IF NOT EXISTS venue_requests (

@@ -771,6 +771,11 @@ export interface PositionPay {
   meetingCap: number;
   /** Dollar cap on application pay. 0 is uncapped. */
   applicationCap: number;
+  /**
+   * Percent of each opening's sales paid to this position, shared between the
+   * holders who worked it (see salesBonus.ts). 0 for none.
+   */
+  salesShare: number;
 }
 
 export const EMPTY_POSITION_PAY: PositionPay = {
@@ -781,6 +786,7 @@ export const EMPTY_POSITION_PAY: PositionPay = {
   attendanceCap: 0,
   meetingCap: 0,
   applicationCap: 0,
+  salesShare: 0,
 };
 
 /** One earning component on a payslip, kept so a figure can be explained. */
@@ -795,6 +801,11 @@ export interface PayrollComponent {
   amount: number;
   /** Set where the cap bit, so the run can say so. */
   cappedAt: number | null;
+  /**
+   * The working in words, where "count × rate" can't say it: a sales bonus
+   * is a percentage of different takings each opening, not a fixed rate.
+   */
+  detail?: string;
 }
 
 export interface PayrollLine {

@@ -1,6 +1,7 @@
 import * as store from "./db/store.js";
 import { trackIsPaid, trackLabel } from "./tracks.js";
 import type { PeriodBounds } from "./periods.js";
+import { bonusComponent, salesBonusFor } from "./salesBonus.js";
 import {
   EMPTY_POSITION_PAY,
   PAYABLE_STANDINGS,
@@ -69,6 +70,7 @@ export function payFor(config: GuildConfig, record: ApplicationRow): PositionPay
     attendanceCap: main.attendanceCap === 0 || second.attendanceCap === 0 ? 0 : Math.max(main.attendanceCap, second.attendanceCap),
     meetingCap: main.meetingCap === 0 || second.meetingCap === 0 ? 0 : Math.max(main.meetingCap, second.meetingCap),
     applicationCap: main.applicationCap === 0 || second.applicationCap === 0 ? 0 : Math.max(main.applicationCap, second.applicationCap),
+    salesShare: Math.max(main.salesShare, second.salesShare),
   };
 }
 
@@ -236,6 +238,10 @@ export function buildPayrollRun(
 
   const alreadySettled = store.getPaidUserIdsForPeriod(guildId, bounds.key);
 
+  // The sales bonus for the openings in the window, once for everybody.
+  const bonus = salesBonusFor(guildId, since, until);
+  const bonusCredited = new Set<string>();
+
   const payable: PayrollLine[] = [];
   const excluded: PayrollLine[] = [];
   const alreadyPaid: PayrollLine[] = [];
@@ -291,18 +297,33 @@ export function buildPayrollRun(
      * all, and applying the floor to their whole payslip would zero it.
      */
     const belowFloor = creditedMinutes < config.treasuryMinMinutes;
-    const components = belowFloor
-      ? earned.filter((component) => component.label === "Applications")
-      : earned;
 
     /*
-     * A personal override replaces the whole calculation rather than adjusting
-     * it. Someone on an agreed personal figure is on that figure, and quietly
-     * adding per-shift pay on top would pay them twice.
+     * The sales bonus, on its own line. Not held back by the floor, because
+     * it is only earned by working an opening; and paid to a person once,
+     * however many files they hold.
+     */
+    const bonusTotal = bonusCredited.has(record.userId) ? undefined : bonus.totals.get(record.userId);
+    if (bonusTotal) bonusCredited.add(record.userId);
+    const bonusLine = bonusTotal ? [bonusComponent(bonusTotal)] : [];
+
+    const components = [
+      ...(belowFloor ? earned.filter((component) => component.label === "Applications") : earned),
+      ...bonusLine,
+    ];
+
+    /*
+     * A personal override replaces the attendance calculation rather than
+     * adjusting it. Someone on an agreed personal figure is on that figure,
+     * and quietly adding per-shift pay on top would pay them twice. The sales
+     * bonus is commission rather than pay for turning up, so it still comes
+     * on top.
      */
     const override = record.salaryOverride;
     const amount =
-      override ?? components.reduce((sum, component) => sum + component.amount, 0);
+      override === null
+        ? components.reduce((sum, component) => sum + component.amount, 0)
+        : override + (bonusTotal?.amount ?? 0);
 
     const line: PayrollLine = {
       applicationId: record.id,
@@ -322,6 +343,7 @@ export function buildPayrollRun(
                 amount: override,
                 cappedAt: null,
               },
+              ...bonusLine,
             ]),
       ],
       routingNumber: record.routingNumber,
@@ -352,7 +374,8 @@ export function buildPayrollRun(
       pay.shiftRate > 0 ||
       pay.meetingRate > 0 ||
       pay.eventRate > 0 ||
-      pay.applicationRate > 0;
+      pay.applicationRate > 0 ||
+      pay.salesShare > 0;
 
     if (!hasRates) {
       excluded.push({ ...line, excluded: "no_salary" });
@@ -400,6 +423,8 @@ export function earningsForMember(
   until: number,
 ): { components: PayrollComponent[]; total: number } {
   const config = store.getConfig(guildId);
+  const bonusTotal = salesBonusFor(guildId, since, until).totals.get(record.userId);
+  const bonusLine = bonusTotal ? [bonusComponent(bonusTotal)] : [];
   if (record.salaryOverride !== null) {
     const component: PayrollComponent = {
       label: "Agreed personal rate",
@@ -409,7 +434,7 @@ export function earningsForMember(
       amount: record.salaryOverride,
       cappedAt: null,
     };
-    return { components: [component], total: record.salaryOverride };
+    return { components: [component, ...bonusLine], total: record.salaryOverride + (bonusTotal?.amount ?? 0) };
   }
 
   const worked = store
@@ -431,6 +456,7 @@ export function earningsForMember(
       events: worked?.event ?? 0,
       applications,
     }),
+    ...bonusLine,
   ];
 
   return {

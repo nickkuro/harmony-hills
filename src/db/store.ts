@@ -308,6 +308,7 @@ function parsePositionPay(raw: string): Record<string, PositionPay> {
       attendanceCap: read("attendanceCap"),
       meetingCap: read("meetingCap"),
       applicationCap: read("applicationCap"),
+      salesShare: read("salesShare"),
     };
   }
 
