@@ -4350,8 +4350,10 @@ and `-# small print`, a line drawn small and muted under the one above it, as
 Discord shows it. Small print works on the dashboard too, wherever markdown is
 shown.
 
-**Nothing you do is public until you press Publish.** Visitors keep seeing the
-published page while you work. **Preview** shows the draft exactly as a visitor
+**Nothing you do to a page's words and sections is public until you press
+Publish.** Visitors keep seeing the published page while you work. The one
+exception is **Page settings** (title, address, summary, and its place in the
+menu), which goes live as soon as it's saved, and says so. **Preview** shows the draft exactly as a visitor
 would see it, and **Discard** throws the draft away. Publish takes an optional
 note.
 
@@ -4407,7 +4409,15 @@ News, and a page per
 position, exist from the start with placeholder text. **New page** adds your
 own, like `/partners` or `/history`: it starts unpublished, so only editors see
 it until it is published, and **Page settings** decides whether it shows in the
-menu and where. Addresses the site or dashboard already use are refused. The
+menu and where. A page ticked for the menu only joins it once it's published, so
+the menu never leads visitors to a page they can't open. Addresses the site or
+dashboard already use (`/shop`, `/venue`, `/open`, `/search` and the rest) are
+refused.
+
+While editing, the editing bar holds the top of the window and the site's header
+scrolls away under it, so the bar (Publish, Page settings and the rest) is never
+covered by the menu; on a live page the slim editor bar scrolls away instead and
+the header sticks as visitors see it. The
 starting pages can be edited and hidden from the menu, but not deleted.
 
 Without scripting, every part of it still works: typing in place is the one

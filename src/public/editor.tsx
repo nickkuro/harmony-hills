@@ -182,6 +182,10 @@ export const EditorBar: FC<{ page: SitePageRow; csrf: string; editedBy: string |
             </label>
           </div>
         )}
+        <p class="ed-note">
+          These go live as soon as they're saved, without publishing.
+          {page.published ? "" : " The page joins the menu once it's published."}
+        </p>
         <button class="ed-btn primary" type="submit">
           Save settings
         </button>

@@ -334,7 +334,9 @@ function makeKit(deps: SiteDeps, organisation: () => string): SiteKit {
         organisation: organisation(),
         description: home?.summary ?? "",
         path: f.path,
-        nav: site.getSitePages(guildId),
+        // Only what visitors can open: a page ticked for the menu joins it once
+        // it's published, rather than sitting there leading to "not found".
+        nav: site.getSitePages(guildId).filter((page) => page.published !== null),
         cssVersion: SITE_CSS_VERSION,
         theme: deps.themeFrom(c),
         user,

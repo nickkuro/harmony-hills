@@ -6,7 +6,16 @@
  * classes. Same template-literal rules: no backticks, no dollar-brace.
  */
 export const EDITOR_STYLESHEET = `
-.ed-bar { position: sticky; top: 0; z-index: 20; background: #2f3324; color: #fcf0dc; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+.ed-bar { position: sticky; top: 0; z-index: 50; background: #2f3324; color: #fcf0dc; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+/* The editor's bars and the site's own header both want the top of the window.
+   The bar is above the header (and above its More menu), so the Publish card
+   and Page settings that drop out of it are never drawn underneath it. While
+   editing or previewing, the bar is what sticks and the header scrolls away;
+   on a live page the slim bar scrolls away and the header sticks as visitors
+   see it. Either way, only one thing holds the top at a time. */
+.ed-bar.editing ~ .site-head, .ed-bar.preview ~ .site-head { position: relative; top: auto; }
+.ed-note { margin: 4px 0 10px; font-size: 12.5px; opacity: .8; }
+.ed-bar:not(.editing):not(.preview) { position: relative; }
 .ed-bar.preview { background: #5a3d0c; }
 .ed-fab { position: fixed; right: 16px; bottom: 16px; z-index: 20; margin: 0; }
 .ed-fab button { position: relative; width: 40px; height: 40px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: #2f3324; color: #fcf0dc; font-size: 18px; line-height: 1; cursor: pointer; opacity: .55; box-shadow: 0 4px 14px rgba(0,0,0,.25); transition: opacity 120ms ease; }
