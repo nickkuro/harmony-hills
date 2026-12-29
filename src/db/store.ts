@@ -2254,6 +2254,15 @@ export function getShift(id: number): ShiftRow | null {
   return row ? toShift(row) : null;
 }
 
+/** Every shift, meeting and event starting in a window, cancelled ones included. */
+export function listShiftsBetween(guildId: string, fromMs: number, untilMs: number): ShiftRow[] {
+  return (
+    getDatabase()
+      .prepare("SELECT * FROM shifts WHERE guild_id = ? AND starts_at >= ? AND starts_at < ? ORDER BY starts_at")
+      .all(guildId, fromMs, untilMs) as ShiftDbRow[]
+  ).map(toShift);
+}
+
 export function getShiftByMessage(messageId: string): ShiftRow | null {
   const row = getDatabase()
     .prepare("SELECT * FROM shifts WHERE message_id = ?")

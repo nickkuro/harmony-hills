@@ -1817,10 +1817,29 @@ function migrate(database: DB): void {
       sources            TEXT    NOT NULL DEFAULT '["donation","paylink-sale","shop","order"]',
       split              INTEGER NOT NULL DEFAULT 1,
       auto               TEXT    NOT NULL DEFAULT 'off',
-      auto_delay_hours   INTEGER NOT NULL DEFAULT 12,
+      auto_delay_hours   INTEGER NOT NULL DEFAULT 24,
       auto_last_period   TEXT,
       updated_by         TEXT,
       updated_at         INTEGER
+    );
+
+    -- An opening's takings: the bank balance when it started and when it
+    -- ended, read by the bot, and the figure staff counted from the till,
+    -- with a screenshot of it. The sales bonus is paid on the counted figure.
+    CREATE TABLE IF NOT EXISTS opening_takings (
+      shift_id       INTEGER PRIMARY KEY REFERENCES shifts (id) ON DELETE CASCADE,
+      guild_id       TEXT    NOT NULL,
+      start_balance  INTEGER,
+      start_at       INTEGER,
+      end_balance    INTEGER,
+      end_at         INTEGER,
+      counted        INTEGER,
+      counted_by     TEXT,
+      counted_at     INTEGER,
+      note           TEXT,
+      till_mime      TEXT,
+      till_bytes     BLOB,
+      ended_posted   INTEGER NOT NULL DEFAULT 0
     );
 
     -- Somebody asking to hold their event at the market's venue. Staff

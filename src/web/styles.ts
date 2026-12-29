@@ -2940,4 +2940,7 @@ td.act .act-form { display: inline; margin-left: 6px; }
 .reg-judging-actions { display: grid; gap: 12px; margin-top: 10px; }
 .reg-judging-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .reg-judging-actions form.stacked { display: block; }
+/* An opening's till screenshot. */
+.till-shot { margin: 18px 0; }
+.till-shot img { display: block; max-width: 100%; max-height: 520px; border-radius: var(--radius-sm, 8px); border: 1px solid var(--line); }
 `.trim() + "\n" + MARKET_THEME + "\n" + FRAME_RULES;

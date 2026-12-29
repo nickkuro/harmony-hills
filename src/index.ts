@@ -1,7 +1,7 @@
 import { sweepRecordsDesk } from "./recordsDesk.js";
 import { sweepMail } from "./mail.js";
 import { sweepClosures } from "./closures.js";
-import { sweepAutoPayroll } from "./ops/salesBonus.js";
+import { sweepAutoPayroll, sweepOpeningBalances } from "./ops/salesBonus.js";
 import { sweepRegistrationAnnouncements } from "./ops/registrationAnnounce.js";
 import { sweepChangelog } from "./changelog.js";
 import { Client, Events, GatewayIntentBits, MessageType, Partials } from "discord.js";
@@ -131,6 +131,7 @@ client.once(Events.ClientReady, (ready) => {
   const sweepShut = guarded("closures", () => sweepClosures(ready));
   const sweepContests = guarded("contests", () => sweepRegistrationAnnouncements(ready));
   const sweepPayroll = guarded("payroll", () => sweepAutoPayroll(ready));
+  const sweepTakings = guarded("takings", () => sweepOpeningBalances(ready));
 
   sweepInterviews();
   sweepNotes();
@@ -157,6 +158,8 @@ client.once(Events.ClientReady, (ready) => {
     sweepShut();
     sweepContests();
     sweepPayroll();
+    // At most one more Fleeca call, and only in a minute an opening starts or ends.
+    sweepTakings();
     if (env.web) {
       store.pruneWebSessions(IDLE_MS);
       pruneMemberCache();

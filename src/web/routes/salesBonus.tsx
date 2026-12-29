@@ -1,8 +1,8 @@
 import type { FC } from "hono/jsx";
 import { Empty, Tag, When } from "../layout.js";
 import { formatMoney } from "../../treasury.js";
-import { formatPercent, type BonusPeriod } from "../../salesBonus.js";
-import { SALE_SOURCES, SALE_SOURCE_LABEL, type SalesBonusSettings } from "../../db/salesBonusStore.js";
+import { formatPercent, type BonusOpening, type BonusPeriod } from "../../salesBonus.js";
+import type { SalesBonusSettings } from "../../db/salesBonusStore.js";
 import type { PeriodBounds } from "../../periods.js";
 
 /**
@@ -31,10 +31,22 @@ export const SalesBonusPage: FC<{
     <>
       <h1>Sales bonus</h1>
       <p class="sub">
-        A share of what each opening takes, paid to the people who ran it. Each {what} is an opening; its sales are the
-        payments the bank reported between its start and its end. Paid on the payroll run for the {per} it started in, on
-        its own line, outside every ceiling.
+        A share of what each opening takes, paid to the people who ran it. Each {what} is an opening. The bot reads the bank
+        balance as it starts and ends; afterwards somebody counts the till and enters the figure with a screenshot, and the
+        bonus is paid on that count. It goes on the payroll run for the {per} the opening started in, on its own line,
+        outside every ceiling.
       </p>
+      {bonus.uncounted > 0 ? (
+        <div class="callout warn">
+          <p>
+            <strong>
+              {bonus.uncounted === 1 ? "One opening hasn't" : `${bonus.uncounted} openings haven't`} been counted
+            </strong>
+            , so {bonus.uncounted === 1 ? "it pays" : "they pay"} no bonus yet. Count {bonus.uncounted === 1 ? "it" : "them"} before
+            payroll runs.
+          </p>
+        </div>
+      ) : null}
 
       {shares.length === 0 ? (
         <div class="callout warn">
@@ -71,8 +83,10 @@ export const SalesBonusPage: FC<{
         </div>
         <div class="tile green">
           <div class="n">{formatMoney(bonus.sales)}</div>
-          <div class="l">Taken during them</div>
-          <div class="s">{bonus.openings.reduce((sum, opening) => sum + opening.payments.length, 0)} payments</div>
+          <div class="l">Counted takings</div>
+          <div class="s">
+            {bonus.openings.filter((opening) => opening.counted !== null).length} of {bonus.openings.length} counted
+          </div>
         </div>
         <div class="tile gold">
           <div class="n">{formatMoney(bonus.paid)}</div>
@@ -92,7 +106,7 @@ export const SalesBonusPage: FC<{
                 <th>Who</th>
                 <th>Position</th>
                 <th>Openings</th>
-                <th>Their openings took</th>
+                <th>Their openings' takings</th>
                 <th>Bonus</th>
               </tr>
             </thead>
@@ -126,7 +140,8 @@ export const SalesBonusPage: FC<{
               <tr>
                 <th>Opening</th>
                 <th>When</th>
-                <th>Sales</th>
+                <th>Counted</th>
+                <th>Bank balance</th>
                 <th>Worked it</th>
               </tr>
             </thead>
@@ -141,10 +156,18 @@ export const SalesBonusPage: FC<{
                     <div class="muted small">until <When ms={opening.endsAt} /></div>
                   </td>
                   <td>
-                    {formatMoney(opening.sales)}
-                    <div class="muted small">
-                      {opening.payments.length === 1 ? "1 payment" : `${opening.payments.length} payments`}
-                    </div>
+                    {opening.counted !== null ? (
+                      <a href={`/treasury/bonus/openings/${opening.shiftId}`}>{formatMoney(opening.counted)}</a>
+                    ) : opening.endsAt <= Date.now() ? (
+                      <a class="btn small" href={`/treasury/bonus/openings/${opening.shiftId}`}>
+                        Count it
+                      </a>
+                    ) : (
+                      <span class="muted">Not over yet</span>
+                    )}
+                  </td>
+                  <td>
+                    <BalanceChange opening={opening} />
                   </td>
                   <td>
                     {opening.workers.length === 0 ? (
@@ -175,8 +198,8 @@ export const SalesBonusPage: FC<{
         </div>
       )}
       <p class="muted small">
-        The bank only reports payments made through a payment link, so money wired straight to the account isn't counted.
-        Attendance recorded or corrected later changes these figures until the {per} is paid.
+        The balance change is a check, not the takings: payroll, refunds or anything else sent or received during an opening
+        moves it too. Counts and attendance recorded later change these figures until the {per} is paid.
       </p>
 
       <section class="manage">
@@ -195,10 +218,27 @@ const autoWords = (settings: SalesBonusSettings): string =>
     ? "Payroll is run by hand."
     : `${settings.autoDelayHours} hours after each pay period ends, payroll is ${settings.auto === "pay" ? "drafted and sent through Fleeca" : "drafted for somebody to pay"}.`;
 
+const signed = (amount: number): string => (amount < 0 ? `−${formatMoney(-amount)}` : `+${formatMoney(amount)}`);
+
+const BalanceChange: FC<{ opening: BonusOpening }> = ({ opening }) =>
+  opening.balanceChange !== null ? (
+    <>
+      {signed(opening.balanceChange)}
+      <div class="muted small">
+        {formatMoney(opening.startBalance!)} → {formatMoney(opening.endBalance!)}
+      </div>
+    </>
+  ) : opening.startBalance !== null ? (
+    <span class="muted small">
+      {formatMoney(opening.startBalance)} at the start{opening.endsAt <= Date.now() ? "; not read at the end" : ""}
+    </span>
+  ) : (
+    <span class="muted small">{opening.startsAt <= Date.now() ? "Not read" : "—"}</span>
+  );
+
 const SettingsSummary: FC<{ settings: SalesBonusSettings }> = ({ settings }) => (
   <ul>
     <li>Openings: {settings.kinds.join(" and ")}s.</li>
-    <li>Sales: {settings.sources.map((source) => SALE_SOURCE_LABEL[source].split(" (")[0]).join(", ")}.</li>
     <li>{autoWords(settings)}</li>
   </ul>
 );
@@ -220,16 +260,6 @@ const SettingsForm: FC<{ settings: SalesBonusSettings; canPay: boolean; fleeca: 
       <label class="inline">
         <input type="checkbox" name="kinds" value="event" checked={settings.kinds.includes("event") ? true : undefined} /> Events
       </label>
-    </fieldset>
-    <fieldset>
-      <legend>What counts as a sale</legend>
-      {SALE_SOURCES.map((source) => (
-        <label class="inline">
-          <input type="checkbox" name="sources" value={source} checked={settings.sources.includes(source) ? true : undefined} />{" "}
-          {SALE_SOURCE_LABEL[source]}
-        </label>
-      ))}
-      <span class="muted">Gifts, sponsors and paid votes never count.</span>
     </fieldset>
     <fieldset>
       <legend>More than one of a position on an opening</legend>
@@ -264,11 +294,154 @@ const SettingsForm: FC<{ settings: SalesBonusSettings; canPay: boolean; fleeca: 
       <label>
         Hours to wait after the {per} ends
         <input type="text" name="delay_hours" inputmode="numeric" value={String(settings.autoDelayHours)} />
-        <span class="muted">So the last openings' attendance is in. It's the whole run: wages and sales bonus together.</span>
+        <span class="muted">
+          Time to count the last openings and record their attendance. It's the whole run: wages and sales bonus together. An
+          opening counted after its {per} is paid gets no bonus from the run.
+        </span>
       </label>
     </fieldset>
     <button class="btn" type="submit">
       Save
     </button>
   </form>
+);
+
+/** One opening: its balance either end, the payments the bank saw, and the count. */
+export const OpeningPage: FC<{
+  opening: BonusOpening;
+  countedBy: string | null;
+  canCount: boolean;
+  locked: boolean;
+  csrf: string;
+}> = ({ opening, countedBy, canCount, locked, csrf }) => (
+  <>
+    <p class="crumbs">
+      <a href="/treasury/bonus">Sales bonus</a> ›
+    </p>
+    <h1>
+      {opening.title} {opening.counted !== null ? <Tag tone="ok">Counted</Tag> : <Tag tone="warn">Not counted</Tag>}
+    </h1>
+    <p class="sub">
+      <When ms={opening.startsAt} /> until <When ms={opening.endsAt} /> ·{" "}
+      <a href={`/${opening.kind === "event" ? "events" : "shifts"}/${opening.shiftId}`}>the {opening.kind}</a>
+    </p>
+
+    <dl class="record">
+      <dt>Balance at the start</dt>
+      <dd>{opening.startBalance === null ? <span class="muted">Not read</span> : formatMoney(opening.startBalance)}</dd>
+      <dt>Balance at the end</dt>
+      <dd>{opening.endBalance === null ? <span class="muted">Not read</span> : formatMoney(opening.endBalance)}</dd>
+      <dt>Change</dt>
+      <dd>
+        {opening.balanceChange === null ? "—" : signed(opening.balanceChange)}
+        <span class="muted small"> · anything sent or received in that time moves it, not only sales</span>
+      </dd>
+      <dt>Payment links paid</dt>
+      <dd>
+        {formatMoney(opening.linkTotal)}{" "}
+        <span class="muted small">
+          · {opening.payments.length === 1 ? "1 payment" : `${opening.payments.length} payments`} the bank reported
+        </span>
+      </dd>
+      <dt>Counted</dt>
+      <dd>
+        {opening.counted === null ? (
+          <span class="muted">Not yet</span>
+        ) : (
+          <>
+            <strong>{formatMoney(opening.counted)}</strong>
+            {countedBy ? <span class="muted"> · by {countedBy}</span> : null}
+            {opening.countedAt ? (
+              <span class="muted">
+                {" "}
+                · <When ms={opening.countedAt} />
+              </span>
+            ) : null}
+          </>
+        )}
+      </dd>
+      {opening.note ? (
+        <>
+          <dt>Note</dt>
+          <dd class="prewrap">{opening.note}</dd>
+        </>
+      ) : null}
+    </dl>
+
+    {opening.hasTill ? (
+      <figure class="till-shot">
+        <a href={`/treasury/bonus/openings/${opening.shiftId}/till`}>
+          <img src={`/treasury/bonus/openings/${opening.shiftId}/till`} alt={`The till at the end of ${opening.title}`} />
+        </a>
+        <figcaption class="muted small">The till at the end</figcaption>
+      </figure>
+    ) : null}
+
+    <h2>Who earns what</h2>
+    {opening.workers.length === 0 ? (
+      <Empty>No attendance recorded for it yet.</Empty>
+    ) : (
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Who</th>
+              <th>Share</th>
+              <th>Bonus</th>
+            </tr>
+          </thead>
+          <tbody>
+            {opening.workers.map((worker) => (
+              <tr>
+                <td>
+                  {worker.name}
+                  {worker.position ? <span class="muted"> · {worker.position}</span> : null}
+                </td>
+                <td>
+                  {worker.percent > 0
+                    ? worker.sharedWith > 1
+                      ? `${formatPercent(worker.percent)} ÷ ${worker.sharedWith}`
+                      : formatPercent(worker.percent)
+                    : "—"}
+                </td>
+                <td>{worker.amount > 0 ? formatMoney(worker.amount) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+
+    {canCount ? (
+      locked ? (
+        <p class="muted">Payroll for this period has been paid, so the count can't change now.</p>
+      ) : opening.startsAt > Date.now() ? null : (
+        <section class="manage">
+          <h2>{opening.counted === null ? "Count it" : "Change the count"}</h2>
+          <form method="post" action={`/treasury/bonus/openings/${opening.shiftId}/count`} enctype="multipart/form-data" class="stacked">
+            <input type="hidden" name="_csrf" value={csrf} />
+            <label>
+              What the till took, in dollars
+              <input type="text" name="amount" inputmode="numeric" required value={opening.counted === null ? "" : String(opening.counted)} />
+            </label>
+            <label>
+              Screenshot of the till
+              <input type="file" name="till" accept="image/png,image/jpeg,image/webp" required={opening.hasTill ? undefined : true} />
+              <span class="muted">{opening.hasTill ? "Leave empty to keep the one already here." : "PNG, JPEG or WebP, up to 10 MB."}</span>
+            </label>
+            <label>
+              Note
+              <textarea name="note" rows={2} maxlength={500}>
+                {opening.note ?? ""}
+              </textarea>
+              <span class="muted">Anything that explains a gap between the count and the balance.</span>
+            </label>
+            <button class="btn" type="submit">
+              Save the count
+            </button>
+          </form>
+        </section>
+      )
+    ) : null}
+  </>
 );

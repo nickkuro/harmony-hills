@@ -33,6 +33,18 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-29-sales-bonus",
+    at: "2026-12-29T18:00:00Z",
+    title: "A sales bonus for whoever runs an opening",
+    body: [
+      "A position can now earn a share of each opening's takings: set it on the pay scale (General Manager, 30%, say).",
+      "- The bot reads the bank balance when an opening starts and ends, and asks for the till to be counted when it's over.",
+      "- Whoever closes up enters what the till took with a screenshot of it, on the opening's page under **Treasury → Sales bonus**.",
+      "- Whoever of that position worked the opening gets their share of the count, split if two worked it, on that week's payroll as its own line.",
+      "- Payroll can now run itself each week too: drafted for somebody to pay, or sent straight through Fleeca.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-29-venue-requests",
     at: "2026-12-29T12:00:00Z",
     title: "Book the venue",

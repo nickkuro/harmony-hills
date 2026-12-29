@@ -284,7 +284,8 @@ import { currentPeriod, periodKeyFor, previousPeriod, resolvePeriod } from "../p
 import { salesBonusFor } from "../salesBonus.js";
 import { getSalesBonusSettings } from "../db/salesBonusStore.js";
 import * as salesBonusOps from "../ops/salesBonus.js";
-import { SalesBonusPage } from "./routes/salesBonus.js";
+import { OpeningPage, SalesBonusPage } from "./routes/salesBonus.js";
+import { getTill } from "../db/salesBonusStore.js";
 import {
   AuditLog,
   BoardOnly,
@@ -742,8 +743,10 @@ export function createWebServer(
     // The other: a finished background check, against its application.
     if (/^\/applications\/\d+\/check-files$/.test(path)) return limitCheckUpload(c, next);
 
-    // An entry to a registration, which may carry pictures for its image questions.
+    // An entry to a registration, which may carry pictures for its image questions;
+    // and an opening's count, with its screenshot of the till.
     if (/^\/register\/[a-z0-9-]+(?:\/entries\/\d+\/edit)?$/.test(path)) return limitEntryUpload(c, next);
+    if (/^\/treasury\/bonus\/openings\/\d+\/count$/.test(path)) return limitEntryUpload(c, next);
 
     // And a post to Facebrowser, with its photos.
     if (path === "/social/posts") return limitSocialUpload(c, next);
@@ -6482,6 +6485,87 @@ export function createWebServer(
           });
     setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
     return c.redirect("/treasury/bonus");
+  });
+
+  /*
+   * One opening and its count. Whoever records attendance at shifts is the
+   * one at the till when it closes, so counting is theirs as well as
+   * payroll's; reading it is for either.
+   */
+  const canCount = (viewer: Viewer): boolean => viewer.can("treasury.manage") || viewer.can("shifts.attendance");
+  const countGate = async (c: Context, next: Next) => {
+    const viewer = c.get("viewer") as Viewer | undefined;
+    if (!viewer || !(viewer.can("treasury") || canCount(viewer))) {
+      c.status(403);
+      return shell(c, "Not for you", Forbidden({ feature: "treasury" }));
+    }
+    return next();
+  };
+
+  const findOpening = (shiftId: number) => {
+    const shift = store.getShift(shiftId);
+    if (!shift || shift.guildId !== web.guildId) return null;
+    return salesBonusFor(web.guildId, shift.startsAt, shift.startsAt + 1).openings.find((opening) => opening.shiftId === shiftId) ?? null;
+  };
+
+  app.get("/treasury/bonus/openings/:id{[0-9]+}", countGate, async (c) => {
+    const viewer = c.get("viewer");
+    const opening = findOpening(Number(c.req.param("id")));
+    if (!opening) {
+      c.status(404);
+      return shell(c, "Not found", NotFound({}));
+    }
+    const config = store.getConfig(web.guildId);
+    const periodKey = periodKeyFor(config.treasuryPeriod, opening.startsAt);
+    const names = opening.countedBy ? await memberNames([opening.countedBy]) : new Map<string, string>();
+    return shell(
+      c,
+      opening.title,
+      OpeningPage({
+        opening,
+        countedBy: opening.countedBy ? (names.get(opening.countedBy) ?? null) : null,
+        canCount: canCount(viewer),
+        locked: store.getPayrollRuns(web.guildId, 100).some((run) => run.periodKey === periodKey && run.state === "paid"),
+        csrf: viewer.session.csrfToken,
+      }),
+    );
+  });
+
+  app.get("/treasury/bonus/openings/:id{[0-9]+}/till", countGate, (c) => {
+    const id = Number(c.req.param("id"));
+    const shift = store.getShift(id);
+    const till = shift && shift.guildId === web.guildId ? getTill(id) : null;
+    if (!till) return c.notFound();
+    return c.body(new Uint8Array(till.bytes), 200, {
+      "content-type": till.mime,
+      "cache-control": "private, max-age=300",
+      "x-content-type-options": "nosniff",
+    });
+  });
+
+  app.post("/treasury/bonus/openings/:id{[0-9]+}/count", countGate, async (c) => {
+    const viewer = c.get("viewer");
+    const id = Number(c.req.param("id"));
+    const back = `/treasury/bonus/openings/${id}`;
+    if (!canCount(viewer)) {
+      c.status(403);
+      return shell(c, "Not for you", Forbidden({ feature: "shifts.attendance" }));
+    }
+    const body = await c.req.parseBody();
+    const failure = checkCsrf(c, web, viewer, field(body, "_csrf"));
+    if (failure) {
+      c.status(403);
+      return shell(c, "Not sent", StaleForm({ reason: failure.reason, back }));
+    }
+    const file = body.till;
+    const till = file instanceof File && file.size > 0 ? Buffer.from(await file.arrayBuffer()) : null;
+    const result = salesBonusOps.countTakings(client, viewer.member.id, web.guildId, id, {
+      amount: field(body, "amount"),
+      note: typeof body.note === "string" ? body.note : "",
+      till,
+    });
+    setFlash(c, web, { tone: result.ok ? "ok" : "bad", lines: result.ok ? result.notes : [result.reason] });
+    return c.redirect(back);
   });
 
   app.get("/treasury/report", gate("treasury"), (c) => {

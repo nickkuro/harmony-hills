@@ -2187,7 +2187,7 @@ Everything here is editable, per position, from
 | `/treasury sales [flagged:] [days:]` | Money that has come in |
 | `/treasury payment-link amount: [description:] [sandbox:]` | Create a link to give a customer. Live unless you ask for sandbox |
 | `/treasury balance` | Merchant account balance (needs an API key) |
-| `/treasury salary position: [per-shift:] [per-event:] [per-meeting:] [per-application:] [cap:] [meeting-cap:] [application-cap:] [clear:]` | Set a position's rates. Only what you pass changes |
+| `/treasury salary position: [per-shift:] [per-event:] [per-meeting:] [per-application:] [cap:] [meeting-cap:] [application-cap:] [sales-share:] [clear:]` | Set a position's rates. Only what you pass changes. `sales-share:` is a percent, see [the sales bonus](#the-sales-bonus) |
 | `/treasury override user: amount:` | A personal figure that **replaces** the calculation |
 | `/treasury rates` | The whole scale as configured |
 | `/treasury settings` | Pay period, attendance floor, CSV comment |
@@ -2526,6 +2526,47 @@ can only be paid once.
 
 Nobody handles their own request, except the server owner. They're told by DM
 when it's approved, denied and paid, and every step is in the audit log.
+
+### The sales bonus
+
+A position can earn a **share of what each opening takes**: General Manager at
+30%, say. Set it on the pay scale (**Share of each opening's sales**) or with
+`/treasury salary position:General Manager sales-share:30`.
+
+1. **The bot reads the bank balance** when each opening starts and again when it
+   ends (within ten minutes of each, and only with a Fleeca API key). A reading
+   the bot was down for stays unread rather than being taken late.
+2. When it ends, the bot posts **Count the till** in the sales channel (or
+   payroll's), with the balance at either end and a link.
+3. **Somebody counts what the till took** and enters it on the opening's page,
+   with a **screenshot of the till**: anybody who can record shift attendance or
+   manage payroll. The screenshot is needed the first time. A count well off the
+   balance change gets a word to look again, and the note says why.
+4. The bonus is the share of **the counted figure**, for whoever of that position
+   is recorded as having worked the opening. Two managers on one opening split
+   the share (15% each), unless it's set so each takes the full share.
+5. It goes on the **payroll run for the week the opening started in**, as its own
+   line (*Sales bonus: 30% of the counted takings of 2 openings*), outside every
+   ceiling and on top of an agreed personal rate.
+
+The balance change and the payment-link payments the bank reported are shown
+beside each count as a check, not used as the takings: the bank's payment list
+misses money wired straight to the account, and the balance moves for payroll,
+refunds and anything else sent or received in that time.
+
+**Treasury → Sales bonus** has a week at a time: each opening, its count, its
+balance change and who earns what; each person's total; and the settings. An
+opening not counted yet pays nothing and is flagged. Once a week's payroll is
+paid, its counts can't change.
+
+**Payroll on a timer**, from the same page: off, **draft it each week** for
+somebody to check and pay, or **draft it and send it through Fleeca** (needs the
+key, and the power to send money to choose it). It happens a set number of
+hours after the week ends, 24 to start with, to leave time to count the last
+openings. It's the whole run, wages and bonus together, and posts in the payroll
+channel, including any opening that wasn't counted. Turning it on never reaches
+back to a week already over, a week with a draft open is left alone, and each
+week is done once.
 
 ## Sales
 
