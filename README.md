@@ -975,10 +975,16 @@ the right. Nothing in it is real email; it never leaves the site.
   Config open them all. Replies go out as the team, and the audit log keeps who
   actually sent them. A team mailbox can post a short notice of new mail in a
   channel.
-- **Writing:** To and Cc take names or addresses, separated by `;`, with the
-  address book offered as you type. A name two people share asks which. Reply,
-  Reply all and Forward quote the message under its From/Sent/To/Subject
-  header, and replies keep the conversation together. Messages can be marked
+- **Writing:** a letter can go to several people at once, up to 20 (5 from
+  somebody outside the market). To and Cc each turn whoever you choose into a
+  tag: type a name or an address and the address book suggests as you go
+  (Enter, a click, or `;` adds them; the × or Backspace takes one off), as many
+  as you like, and somebody already on it isn't offered again. A name two people
+  share asks which. With scripting off, the same boxes take names or addresses
+  separated by `;`. Reply goes to the sender; **Reply all** goes to the sender
+  and everybody else on it, Cc kept as Cc and you left off. Reply, Reply all and
+  Forward quote the message under its From/Sent/To/Subject header, and replies
+  keep the conversation together. Messages can be marked
   **High importance**, and take Discord's markdown.
 - **Filing:** Inbox, Drafts, Sent Items, Archive and Deleted Items, plus your
   own folders. Flag, mark unread, move, search a folder, or show only unread or

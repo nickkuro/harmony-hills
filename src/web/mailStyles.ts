@@ -81,6 +81,20 @@ export const MAIL_STYLES = `
 .mail-compose h2 { margin: 0 0 4px; }
 .mail-compose textarea { min-height: 260px; }
 .mail-compose-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Who it goes to: a tag per person, and the address book under the box. */
+.mail-picker { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 42px; padding: 5px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: text; font-weight: 400; }
+.mail-picker:focus-within { border-color: var(--accent); }
+.mail-tags { display: contents; }
+.mail-tag { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--heading); font-size: 13.5px; }
+.mail-tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-tag.typed { border-style: dashed; }
+.mail-tag-x { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.mail-tag-x:hover { background: var(--bg-tint); color: var(--heading); }
+.mail-picker input.mail-entry[type="text"], .mail-picker input.mail-entry[type="text"]:hover, .mail-picker input.mail-entry[type="text"]:focus { flex: 1 1 140px; width: auto; height: auto; min-width: 120px; margin: 0; padding: 4px 2px; border: 0; background: transparent; box-shadow: none; outline: none; font: inherit; color: var(--text); }
+.mail-suggest { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; margin: 0; padding: 4px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow); max-height: 280px; overflow-y: auto; }
+.mail-suggest li { display: flex; flex-direction: column; padding: 7px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.mail-suggest li span { color: var(--muted); font-size: 12px; }
+.mail-suggest li[aria-selected="true"], .mail-suggest li:hover { background: var(--bg-tint); }
 .mail-from-line { margin-top: 0; }
 .mail-error { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--danger, var(--bad-text)); border-radius: var(--radius-sm); color: var(--danger, var(--bad-text)); }
 .mail-none { max-width: 720px; }

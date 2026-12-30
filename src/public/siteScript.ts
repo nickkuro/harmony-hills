@@ -1,3 +1,4 @@
+import { MAIL_SCRIPT } from "../web/mailScript.js";
 import { TIME_SCRIPT } from "../web/timeScript.js";
 
 /**
@@ -15,6 +16,9 @@ export const SITE_SCRIPT = `
 
   ${TIME_SCRIPT}
 
+  ${MAIL_SCRIPT}
+
   localiseTimes();
+  mailRecipients();
 })();
 `.trim();

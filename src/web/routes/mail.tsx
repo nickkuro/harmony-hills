@@ -493,11 +493,11 @@ export const ComposePane: FC<{
       <input type="hidden" name="back" value={placeHref(place, { m: null })} />
       <label>
         To
-        <input type="text" name="to" value={start.to} list="mail-book" autocomplete="off" placeholder="A name or an address; separate several with ;" />
+        <input type="text" name="to" value={start.to} list="mail-book" autocomplete="off" data-recipients placeholder="A name or an address; separate several with ;" />
       </label>
       <label>
         Cc
-        <input type="text" name="cc" value={start.cc} list="mail-book" autocomplete="off" />
+        <input type="text" name="cc" value={start.cc} list="mail-book" autocomplete="off" data-recipients placeholder="Anybody else to keep in the loop" />
       </label>
       <datalist id="mail-book">
         {book.map((box) => (

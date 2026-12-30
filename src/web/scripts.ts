@@ -1,3 +1,4 @@
+import { MAIL_SCRIPT } from "./mailScript.js";
 import { TIME_SCRIPT } from "./timeScript.js";
 
 /**
@@ -21,6 +22,8 @@ export const SCRIPT = `
   "use strict";
 
   ${TIME_SCRIPT}
+
+  ${MAIL_SCRIPT}
 
   /**
    * The clock face, cut out of "Sat, 22 Aug 2026 03:22:52 GMT".
@@ -548,6 +551,7 @@ export const SCRIPT = `
   }
 
   localiseTimes();
+  mailRecipients();
   startClocks();
   converter();
   checkAll();

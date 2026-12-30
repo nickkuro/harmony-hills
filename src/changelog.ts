@@ -33,6 +33,17 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-30-mail-several",
+    at: "2026-12-30T12:00:00Z",
+    title: "Mail to several people at once",
+    body: [
+      "Choosing who a letter goes to is easier now, however many there are.",
+      "- To and Cc turn each person into a tag. Type a name and pick from the suggestions, as many as you need, and take anybody off with the ×.",
+      "- **Reply all** keeps everybody in the conversation, with Cc still on Cc.",
+      "- Works the same on the dashboard and in your mail on the website.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-29-were-open",
     at: "2026-12-29T23:00:00Z",
     title: "Buttons to say we're open",
