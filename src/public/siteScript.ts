@@ -1,3 +1,4 @@
+import { MARKDOWN_SCRIPT } from "../web/markdownScript.js";
 import { MAIL_SCRIPT } from "../web/mailScript.js";
 import { TIME_SCRIPT } from "../web/timeScript.js";
 
@@ -18,7 +19,10 @@ export const SITE_SCRIPT = `
 
   ${MAIL_SCRIPT}
 
+  ${MARKDOWN_SCRIPT}
+
   localiseTimes();
   mailRecipients();
+  markdownToolbars();
 })();
 `.trim();

@@ -433,7 +433,7 @@ const Input: FC<{ field: Field; value: string; choices: Choice[]; postings: stri
 
     case "longtext":
       return (
-        <textarea name={field.key} rows={4} autocomplete="off">
+        <textarea data-markdown name={field.key} rows={4} autocomplete="off">
           {value}
         </textarea>
       );

@@ -909,6 +909,20 @@ export function createWebServer(
     return c.body(new Uint8Array(LOGO_PNG));
   });
 
+  /*
+   * The markdown toolbar's preview: text in, the same HTML the page will show
+   * out. Open to the website as well as the dashboard (mail is on both), and
+   * changes nothing, so it needs no session; only a request from our own
+   * pages is answered, and the renderer escapes everything it's given.
+   */
+  app.post("/assets/markdown-preview", async (c) => {
+    if (c.req.header("origin") !== new URL(web.publicUrl).origin) return c.json({ html: "" }, 403);
+    const body = await c.req.parseBody();
+    const text = typeof body.text === "string" ? body.text.slice(0, 20_000) : "";
+    c.header("Cache-Control", "no-store");
+    return c.json({ html: renderDiscordMarkdown(text) });
+  });
+
   // The old drawn mark's address, for anything that still links to it.
   app.get("/assets/logo.svg", (c) => c.redirect(`/assets/logo.png?v=${CSS_VERSION}`, 301));
 

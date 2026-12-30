@@ -215,7 +215,7 @@ export const ArticleForm: FC<{
           </label>
           <label>
             The article
-            <textarea name="body" rows={16} maxlength={20000} required placeholder="Write it here.">
+            <textarea data-markdown name="body" rows={16} maxlength={20000} required placeholder="Write it here.">
               {value("body", article?.body ?? "")}
             </textarea>
             <span class="muted">

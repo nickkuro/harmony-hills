@@ -510,7 +510,7 @@ export const ComposePane: FC<{
       </label>
       <label>
         Message <span class="muted">(Discord's markdown works: **bold**, *italic*, lists, &gt; quotes)</span>
-        <textarea name="body" rows={14} maxlength={10000}>
+        <textarea data-markdown name="body" rows={14} maxlength={10000}>
           {start.body}
         </textarea>
       </label>
@@ -594,7 +594,7 @@ export const MailboxOptions: FC<{ place: MailPlace; csrf: string; alertsPossible
       <input type="hidden" name="_csrf" value={csrf} />
       <label>
         Signature <span class="muted">(added to the bottom of every new message)</span>
-        <textarea name="signature" rows={5} maxlength={500}>
+        <textarea data-markdown name="signature" rows={5} maxlength={500}>
           {place.box.signature ?? ""}
         </textarea>
       </label>

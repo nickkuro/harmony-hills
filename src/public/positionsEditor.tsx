@@ -40,20 +40,20 @@ export const PositionsEditor: FC<{
           </label>
           <label>
             What the role is
-            <textarea name="about" rows={3} maxlength={PROFILE_LIMITS.about}>
+            <textarea data-markdown name="about" rows={3} maxlength={PROFILE_LIMITS.about}>
               {profile?.about ?? ""}
             </textarea>
           </label>
           <div class="ed-row">
             <label>
               What you'll do (Markdown)
-              <textarea name="duties" rows={5} maxlength={PROFILE_LIMITS.duties}>
+              <textarea data-markdown name="duties" rows={5} maxlength={PROFILE_LIMITS.duties}>
                 {profile?.duties ?? ""}
               </textarea>
             </label>
             <label>
               Requirements (Markdown)
-              <textarea name="requirements" rows={5} maxlength={PROFILE_LIMITS.requirements}>
+              <textarea data-markdown name="requirements" rows={5} maxlength={PROFILE_LIMITS.requirements}>
                 {profile?.requirements ?? ""}
               </textarea>
             </label>

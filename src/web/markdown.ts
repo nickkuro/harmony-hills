@@ -193,14 +193,18 @@ function lineOf(line: string): string {
 function blocks(lines: string[]): string {
   const out: string[] = [];
   let listItems: string[] = [];
+  // A bulleted list, or a numbered one and the number it starts from, as Discord shows "1. " lines.
+  let listKind: "ul" | number = "ul";
   let quoteLines: string[] = [];
   let subtextLines: string[] = [];
   let paragraph: string[] = [];
 
   const flushList = (): void => {
     if (listItems.length === 0) return;
-    out.push(`<ul>${listItems.map((item) => `<li>${inline(item)}</li>`).join("")}</ul>`);
+    const items = listItems.map((item) => `<li>${inline(item)}</li>`).join("");
+    out.push(listKind === "ul" ? `<ul>${items}</ul>` : `<ol${listKind === 1 ? "" : ` start="${listKind}"`}>${items}</ol>`);
     listItems = [];
+    listKind = "ul";
   };
 
   const flushQuote = (): void => {
@@ -233,6 +237,7 @@ function blocks(lines: string[]): string {
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     const subtext = SUBTEXT.exec(line);
     const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
+    const numbered = /^\s*(\d{1,9})\.\s+(.*)$/.exec(line);
     const quote = /^&gt;\s?(.*)$/.exec(line);
 
     if (heading) {
@@ -252,11 +257,15 @@ function blocks(lines: string[]): string {
       continue;
     }
 
-    if (bullet) {
+    if (bullet || numbered) {
       flushQuote();
       flushSubtext();
       flushParagraph();
-      listItems.push(bullet[1]!);
+      // A bulleted list running into a numbered one, or back, is two lists.
+      const kind: "ul" | number = bullet ? "ul" : Number(numbered![1]);
+      if (listItems.length > 0 && (listKind === "ul") !== (kind === "ul")) flushList();
+      if (listItems.length === 0) listKind = kind;
+      listItems.push(bullet ? bullet[1]! : numbered![2]!);
       continue;
     }
 

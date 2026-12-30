@@ -345,7 +345,7 @@ export const ShopCataloguePage: FC<{ items: ShopItem[]; categories: ProductCateg
           </label>
           <label>
             A few words at the top of the shop
-            <textarea name="intro" rows={3} maxlength={1000}>
+            <textarea data-markdown name="intro" rows={3} maxlength={1000}>
               {settings.intro ?? ""}
             </textarea>
             <span class="muted">Discord markdown. Blank for the standard words.</span>

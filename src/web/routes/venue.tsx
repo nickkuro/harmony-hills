@@ -110,7 +110,7 @@ export const VenueRequestsPage: FC<{
           </label>
           <label>
             A few words about it
-            <textarea name="intro" rows={4} maxlength={1500}>
+            <textarea data-markdown name="intro" rows={4} maxlength={1500}>
               {settings.intro ?? ""}
             </textarea>
             <span class="muted">Discord markdown, shown at the top of the venue page. Blank for the standard words.</span>

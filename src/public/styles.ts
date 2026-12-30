@@ -1,4 +1,5 @@
 import { MAIL_STYLES } from "../web/mailStyles.js";
+import { MARKDOWN_STYLES } from "../web/markdownStyles.js";
 import { FRAME_RULES } from "../photoFrame.js";
 
 /**
@@ -719,7 +720,7 @@ main label.shop-way:has(input:checked) { border-color: var(--accent); box-shadow
   .code-box { font-size: 16px; }
   .stat b { font-size: 32px; }
 }
-` + MAIL_STYLES + `
+` + MAIL_STYLES + MARKDOWN_STYLES + `
 /* Mail on the website: the dashboard's panes, in the site's own buttons and fields. */
 .mail-wrap { max-width: 1440px; margin: 0 auto; padding: 32px 18px 48px; }
 .mail-wrap .mail { min-height: 70vh; border: 2px solid var(--ink-line); box-shadow: 6px 6px 0 var(--ink-shadow); }

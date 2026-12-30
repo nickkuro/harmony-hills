@@ -1,4 +1,5 @@
 import { MAIL_STYLES } from "./mailStyles.js";
+import { MARKDOWN_STYLES } from "./markdownStyles.js";
 import { FRAME_RULES } from "../photoFrame.js";
 import { MARKET_THEME } from "./marketTheme.js";
 
@@ -2717,6 +2718,7 @@ fieldset.readonly button, fieldset.readonly input[type="submit"] { display: none
 }
 
 ${MAIL_STYLES}
+${MARKDOWN_STYLES}
 /* Partner agencies: a card each, its numbers set large. */
 .agency-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin: 4px 0 26px; }
 .agency-card { padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }

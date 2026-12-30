@@ -41,7 +41,7 @@ export const ChangelogPage: FC<{
             </label>
             <label>
               What changed
-              <textarea name="body" rows={6} maxlength={3500} required>
+              <textarea data-markdown name="body" rows={6} maxlength={3500} required>
                 {write.body}
               </textarea>
               <span class="muted">

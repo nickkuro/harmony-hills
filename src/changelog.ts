@@ -33,6 +33,18 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-30-formatting-toolbar",
+    at: "2026-12-30T14:00:00Z",
+    title: "A formatting toolbar",
+    body: [
+      "Text boxes that take formatting now have buttons for it: bold, italic, underline, strikethrough, headings, lists, quotes, links, code and small print.",
+      "- Select some words and press a button; press it again to take it off. Ctrl+B, I, U and K work too.",
+      "- **Preview** shows exactly how it will look before you save or send.",
+      "- It's on mail, application replies, shift and event descriptions, policies, news, the website editor and more.",
+      "- Numbered lists now show as numbered lists on the website and dashboard, as they do in Discord.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-30-mail-several",
     at: "2026-12-30T12:00:00Z",
     title: "Mail to several people at once",

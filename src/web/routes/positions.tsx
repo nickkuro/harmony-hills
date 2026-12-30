@@ -40,19 +40,19 @@ const WebsiteWords: FC<{
     </label>
     <label>
       What the role is <span class="muted">(top of its page; the line above is used if this is empty)</span>
-      <textarea name="about" rows={3} maxlength={PROFILE_LIMITS.about}>
+      <textarea data-markdown name="about" rows={3} maxlength={PROFILE_LIMITS.about}>
         {profile?.about ?? ""}
       </textarea>
     </label>
     <label>
       What you'll do <span class="muted">(Markdown: **bold**, - lists)</span>
-      <textarea name="duties" rows={5} maxlength={PROFILE_LIMITS.duties}>
+      <textarea data-markdown name="duties" rows={5} maxlength={PROFILE_LIMITS.duties}>
         {profile?.duties ?? ""}
       </textarea>
     </label>
     <label>
       Requirements <span class="muted">(Markdown)</span>
-      <textarea name="requirements" rows={4} maxlength={PROFILE_LIMITS.requirements}>
+      <textarea data-markdown name="requirements" rows={4} maxlength={PROFILE_LIMITS.requirements}>
         {profile?.requirements ?? ""}
       </textarea>
     </label>

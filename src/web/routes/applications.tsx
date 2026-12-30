@@ -715,7 +715,7 @@ const ReplyComposer: FC<{ props: ManageProps }> = ({ props }) => {
       <summary class="btn">✎ Write reply</summary>
       <form method="post" action={at("reply")}>
         <input type="hidden" name="_csrf" value={props.csrf} />
-        <textarea
+        <textarea data-markdown
           name="body"
           rows={8}
           maxlength={1800}

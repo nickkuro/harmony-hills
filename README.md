@@ -3766,6 +3766,30 @@ form can be pointed at anybody else's record: they act on the viewer's own and
 never on an id from the request, which is the whole of the permission model on
 that page.
 
+### Formatting text
+
+Every box whose words are shown as markdown, on the dashboard or in Discord,
+has a toolbar over it: mail and signatures, application replies, shift and
+event descriptions, policies, news, changelog notes, position write-ups, the
+website editor's sections, the shop and venue intros, the "we're open"
+messages and the panel wording in Settings. The website's mail has it too.
+
+- **B**, *I*, U and S wrap the selected words in `**`, `*`, `__` or `~~`, and
+  take them off again if they're already there. **H**, **• List**, **1. List**,
+  **❝** (quote) and **Small** (Discord's `-#` small print) mark each line the
+  selection touches; pressing again takes it off, and the two kinds of list swap
+  rather than stack. **Link** wraps the words as `[words](https://)` with the
+  address selected to type over; **</>** marks code.
+- Ctrl (⌘ on a Mac) + B, I, U and K do the same from the keyboard, and Ctrl+Z
+  undoes any of it.
+- **Preview** shows the text drawn by the same renderer the pages use, in place
+  of the box, until **Edit**.
+
+It only ever writes markdown into the box, the same characters somebody could
+type, so nothing about what's saved or posted changes, and with scripting off the
+box is a plain box. Numbered lists (`1. `) now show as numbered lists on the
+dashboard and website, as they always did in Discord.
+
 ### Search everything
 
 The box in the top bar (a magnifying glass on a narrow screen) searches

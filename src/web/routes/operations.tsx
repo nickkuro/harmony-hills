@@ -557,14 +557,14 @@ export const ManageSchedule: FC<{
         </label>
         <label>
           {kind === "event" ? "Description for staff" : "Description"}
-          <textarea name="description" rows={3} maxlength={1000} autocomplete="off">
+          <textarea data-markdown name="description" rows={3} maxlength={1000} autocomplete="off">
             {was("description")}
           </textarea>
         </label>
         {kind === "event" ? (
           <label>
             Public description
-            <textarea
+            <textarea data-markdown
               name="publicDescription"
               rows={3}
               maxlength={1000}
@@ -740,14 +740,14 @@ export const ManageOccasion: FC<{
             </label>
             <label>
               {shift.kind === "event" ? "Description for staff" : "Description"}
-              <textarea name="description" rows={4} maxlength={1000} autocomplete="off">
+              <textarea data-markdown name="description" rows={4} maxlength={1000} autocomplete="off">
                 {held("edit", "description") ?? shift.description ?? ""}
               </textarea>
             </label>
             {shift.kind === "event" ? (
               <label>
                 Public description
-                <textarea
+                <textarea data-markdown
                   name="publicDescription"
                   rows={4}
                   maxlength={1000}

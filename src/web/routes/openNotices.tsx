@@ -130,7 +130,7 @@ export const OpenPage: FC<{
               </label>
               <label>
                 What it says
-                <textarea name="staff_message" rows={2} maxlength={1500} placeholder="Harmony Hills Farmers Market is open! Head in and clock on.">
+                <textarea data-markdown name="staff_message" rows={2} maxlength={1500} placeholder="Harmony Hills Farmers Market is open! Head in and clock on.">
                   {settings.staffMessage ?? ""}
                 </textarea>
               </label>
@@ -148,7 +148,7 @@ export const OpenPage: FC<{
               </label>
               <label>
                 What it says
-                <textarea name="public_message" rows={3} maxlength={1500} placeholder="We're open now. Come and see us!">
+                <textarea data-markdown name="public_message" rows={3} maxlength={1500} placeholder="We're open now. Come and see us!">
                   {settings.publicMessage ?? ""}
                 </textarea>
                 <span class="muted">Discord markdown. Under a heading saying the market is open.</span>

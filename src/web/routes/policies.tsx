@@ -265,7 +265,7 @@ export const PolicyEditor: FC<{
 
         <label>
           The policy
-          <textarea name="body" rows={22} maxlength={20000} required autocomplete="off">
+          <textarea data-markdown name="body" rows={22} maxlength={20000} required autocomplete="off">
             {was("body", policy?.body ?? "")}
           </textarea>
         </label>

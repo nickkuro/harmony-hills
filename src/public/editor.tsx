@@ -271,7 +271,7 @@ const Field: FC<{ spec: FieldSpec; name: string; value: unknown; assets: SiteAss
           {spec.label}
           {spec.hint ? <span class="ed-hint">{spec.hint}</span> : null}
           {spec.kind === "markdown" ? <span class="ed-hint">**bold**, *italic*, - lists, -# small print, and [links](https://…) all work.</span> : null}
-          <textarea name={name} rows={spec.kind === "markdown" ? (spec.max > 2000 ? 12 : 6) : 3} maxlength={spec.max}>
+          <textarea name={name} rows={spec.kind === "markdown" ? (spec.max > 2000 ? 12 : 6) : 3} maxlength={spec.max} data-markdown={spec.kind === "markdown" ? true : undefined}>
             {typeof value === "string" ? value : ""}
           </textarea>
         </label>
