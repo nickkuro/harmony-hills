@@ -962,8 +962,11 @@ deleted, or when it's leave or an ordinary appointment, as above.
 
 ### Mail
 
-**Market Ops → Mail** is in-character email. Nothing in it is real email; it
-never leaves the site.
+**Mail**, along the top menu beside Overview, is in-character email. Nothing in
+it is real email; it never leaves the site. It's never far away: the envelope in
+the top bar carries how much is unread on every page, and the Overview opens
+with **Your mail**, the newest unread from your own mailbox and your teams', with
+**Open mail** and **New message**.
 
 - **Across the top:** search (in the folder you're in), the mailbox's settings,
   and **New message**, with how much is unread.
@@ -3488,11 +3491,11 @@ shown, light or dark, your account, and the way back to the public site. Sign
 out sits beside it rather than inside it, a few pixels apart, because it ends
 your session.
 
-Under that is **the menu**: **Overview**, then a section each:
+Under that is **the menu**: **Overview**, **Mail** (with its unread count, for anybody with a mailbox), then a section each:
 
 | Section | Holds |
 |---------|-------|
-| **Market Ops** | Your employment (anybody with a file), Records Desk, Mail |
+| **Market Ops** | Your employment (anybody with a file), Records Desk |
 | **Personnel** | Applications, Records, Roster, Activity, Discipline, Incidents, Blacklist |
 | **Scheduling** | Shifts, Meetings, Events, Registrations |
 | **Treasury** | Payroll, Budget, Sales, Reimbursements, Payment links |

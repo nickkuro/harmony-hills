@@ -56,6 +56,61 @@ export interface QuickAction {
  * these pages was previously reached by opening a group in the rail and
  * reading it, which is three actions to do the thing you do every day.
  */
+/** A line of unread mail on the Overview. */
+export interface OverviewMailRow {
+  href: string;
+  from: string;
+  subject: string;
+  preview: string;
+  at: number;
+  /** The team mailbox it came to, when it isn't the reader's own. */
+  team: string | null;
+  high: boolean;
+}
+
+export interface OverviewMail {
+  unread: number;
+  rows: OverviewMailRow[];
+}
+
+/** The newest unread mail, with the way to the rest. */
+const MailCard: FC<{ mail: OverviewMail }> = ({ mail }) => (
+  <section class="ov-mail" aria-label="Your mail">
+    <div class="ov-mail-head">
+      <h2>Your mail</h2>
+      <span class={mail.unread > 0 ? "ov-mail-n" : "ov-mail-n none"}>{mail.unread > 0 ? `${mail.unread} unread` : "All read"}</span>
+      <a class="btn small" href="/mail">
+        Open mail
+      </a>
+      <a class="btn small ghost" href="/mail?compose=new">
+        New message
+      </a>
+    </div>
+    {mail.rows.length === 0 ? (
+      <Empty>Nothing new in your mail.</Empty>
+    ) : (
+      <ul class="ov-mail-rows">
+        {mail.rows.map((row) => (
+          <li>
+            <a href={row.href}>
+              <span class="ov-mail-from">
+                {row.high ? <span class="ov-mail-high" title="High importance">!</span> : null}
+                {row.from}
+                {row.team ? <span class="ov-mail-team">to {row.team}</span> : null}
+              </span>
+              <span class="ov-mail-subject">{row.subject || "(no subject)"}</span>
+              <span class="ov-mail-preview">{row.preview}</span>
+              <span class="ov-mail-when">
+                <When ms={row.at} />
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+);
+
 export const Overview: FC<{
   organisation: string;
   displayName: string;
@@ -68,6 +123,8 @@ export const Overview: FC<{
   members: MemberNames;
   /** The "we're open" button, for those who may press it and once there's somewhere to ping. */
   openButton?: { csrf: string } | null;
+  /** What's unread in the reader's mailboxes, newest first, for those with one. */
+  mail?: OverviewMail | null;
 }> = ({
   organisation,
   displayName,
@@ -78,6 +135,7 @@ export const Overview: FC<{
   standing,
   members,
   openButton,
+  mail,
 }) => (
   <>
     <h1>Good to see you, {displayName}</h1>
@@ -110,6 +168,7 @@ export const Overview: FC<{
 
     <div class="split">
       <div class="col">
+        {mail ? <MailCard mail={mail} /> : null}
         <h2>Needs you</h2>
         {queue.length === 0 ? (
           <Empty>Nothing waiting. Genuinely — the queue is empty.</Empty>

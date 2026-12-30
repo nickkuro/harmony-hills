@@ -247,7 +247,7 @@ import type { Closure } from "../db/closureStore.js";
 import { ClosuresPage } from "./routes/closures.js";
 import * as mailOps from "../mail.js";
 import * as mailStore from "../db/mailStore.js";
-import { MailPage, MailSetup, MailboxOptions, NoMailbox, type MailPlace, type MailSide, pageOf, viewOf } from "./routes/mail.js";
+import { MailPage, MailSetup, MailboxOptions, NoMailbox, type MailPlace, type MailSide, pageOf, viewOf, preview as mailPreview } from "./routes/mail.js";
 import * as agencyMembers from "../db/agencyMemberStore.js";
 import * as agencyOps from "../ops/agencyMembers.js";
 import { findSection, parseValue, type Section } from "./configFields.js";
@@ -2560,6 +2560,25 @@ export function createWebServer(
           viewer.can("shifts.open") && openOps.staffChannelOf(openStore.getOpenSettings(web.guildId))
             ? { csrf: viewer.session.csrfToken }
             : null,
+        mail: (() => {
+          // The newest unread across their own mailbox and their teams', for those with any.
+          const boxes = mailOps.mailboxesFor(web.guildId, mailReader(viewer));
+          if (boxes.length === 0) return null;
+          const rows = boxes
+            .flatMap((box) => mailStore.listItems(box.id, "inbox", { filter: "unread", limit: 5 }).map((item) => ({ box, item })))
+            .sort((a, b) => (b.item.message.sentAt ?? b.item.message.createdAt) - (a.item.message.sentAt ?? a.item.message.createdAt))
+            .slice(0, 5)
+            .map(({ box, item }) => ({
+              href: `/mail/${box.id}/inbox?m=${item.id}`,
+              from: item.message.fromName,
+              subject: item.message.subject,
+              preview: mailPreview(item.message.body),
+              at: item.message.sentAt ?? item.message.createdAt,
+              team: box.kind === "shared" ? box.displayName : null,
+              high: item.message.importance === "high",
+            }));
+          return { unread: mailStore.unreadInboxes(boxes.map((box) => box.id)), rows };
+        })(),
       }),
       // Two columns, so it takes the window rather than leaving the side
       // column stranded in the middle with a gutter beside it.
@@ -4241,7 +4260,8 @@ export function createWebServer(
     if (boxes.length === 0) {
       return shell(c, "Mail", NoMailbox({ setupHref: viewer.can("config") ? "/mail/setup" : null }));
     }
-    return c.redirect(`/mail/${boxes[0]!.id}/inbox`);
+    // "New message" from elsewhere opens straight to writing one.
+    return c.redirect(`/mail/${boxes[0]!.id}/inbox${c.req.query("compose") === "new" ? "?compose=new" : ""}`);
   });
 
   app.get("/mail/setup", gate("config"), (c) => {

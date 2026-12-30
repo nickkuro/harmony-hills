@@ -141,7 +141,7 @@ const RowTime: FC<{ ms: number; now: number }> = ({ ms, now }) =>
 const FullTime: FC<{ ms: number }> = ({ ms }) => <time datetime={new Date(ms).toISOString()}>{formatMoment(ms)} UTC</time>;
 
 /** The first line or so of a message, without its markdown. */
-function preview(body: string): string {
+export function preview(body: string): string {
   const text = body
     .split("\n")
     .filter((line) => !line.startsWith(">") && line.trim() !== "———")

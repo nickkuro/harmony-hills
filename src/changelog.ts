@@ -33,6 +33,17 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-30-mail-visible",
+    at: "2026-12-30T20:00:00Z",
+    title: "Mail, front and centre",
+    body: [
+      "Mail is easier to get to on the dashboard.",
+      "- It has its own place on the top menu, beside Overview, with your unread count.",
+      "- An envelope in the top bar shows what's unread from any page.",
+      "- The Overview now opens with **Your mail**: the newest unread messages, from your own mailbox and your teams', with buttons to open your mail or write a new message.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-30-mail-groups",
     at: "2026-12-30T18:00:00Z",
     title: "Distribution groups in Mail",

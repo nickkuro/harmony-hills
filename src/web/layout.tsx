@@ -89,15 +89,6 @@ const NAV: NavGroup[] = [
       // The official record of personnel actions, a notice each. No feature:
       // everybody can read it. Hidden entries and adding are gated on the page.
       { href: "/records-desk", label: "Records Desk", icon: "policies" },
-      // In-character mail: their own mailbox and their teams'. Config sets it
-      // up, so opens it too, mailbox or not.
-      {
-        href: "/mail",
-        label: "Mail",
-        icon: "mail",
-        count: "mail",
-        allow: (viewer) => Boolean(viewer.record()) || viewer.can("config"),
-      },
     ],
   },
   {
@@ -306,7 +297,15 @@ const NavDrop: FC<{ group: NavGroup; path: string; viewer: Viewer; counts: NavCo
   );
 };
 
-/** The menu bar under the top bar: home, then each section, Market Ops first. */
+/**
+ * In-character mail: their own mailbox and their teams'. Config sets it up, so
+ * opens it too, mailbox or not. Its own place along the menu and in the top
+ * bar rather than a page inside a section, since it's somewhere people go
+ * every day.
+ */
+const mayMail = (viewer: Viewer): boolean => Boolean(viewer.record()) || viewer.can("config");
+
+/** The menu bar under the top bar: home, mail, then each section, Market Ops first. */
 const MainNav: FC<{ viewer: Viewer; path: string; counts: NavCounts }> = ({ viewer, path, counts }) => (
   <nav class="mainnav" aria-label="Dashboard">
     <div class="row">
@@ -314,6 +313,13 @@ const MainNav: FC<{ viewer: Viewer; path: string; counts: NavCounts }> = ({ view
         <Ico name="overview" />
         <span class="lbl">Overview</span>
       </a>
+      {mayMail(viewer) ? (
+        <a class="top" href="/mail" aria-current={isCurrent("/mail", path) ? "page" : undefined}>
+          <Ico name="mail" />
+          <span class="lbl">Mail</span>
+          <Count waiting={counts.mail} />
+        </a>
+      ) : null}
       {NAV.map((group) => (
         <NavDrop group={group} path={path} viewer={viewer} counts={counts} />
       ))}
@@ -454,7 +460,9 @@ const TopBar: FC<{
   path: string;
   characters?: CharacterMenu | null;
   times: TimeMenu;
-}> = ({ organisation, cssVersion, theme, viewer, path, characters, times }) => {
+  /** Unread mail, for the envelope beside the documents. */
+  mail: number;
+}> = ({ organisation, cssVersion, theme, viewer, path, characters, times, mail }) => {
   const record = viewer.record();
 
   /*
@@ -521,6 +529,19 @@ const TopBar: FC<{
           scrolling. Beside the avatar it sits where the other "about you and
           this thing" controls already are.
         */}
+        {/* Mail, from any page, with what's unread on it. */}
+        {mayMail(viewer) ? (
+          <a
+            class="guides tb-mail"
+            href="/mail"
+            title={mail > 0 ? `Mail: ${mail} unread` : "Mail"}
+            aria-label={mail > 0 ? `Mail, ${mail} unread` : "Mail"}
+            aria-current={isCurrent("/mail", path) ? "page" : undefined}
+          >
+            <span class="ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon("mail") }} />
+            {mail > 0 ? <span class="tb-badge">{mail > 99 ? "99+" : mail}</span> : null}
+          </a>
+        ) : null}
         <a
           class="guides"
           href="/docs"
@@ -783,6 +804,7 @@ export const Layout: FC<
             path={path}
             characters={characters}
             times={times}
+            mail={(counts ?? NO_COUNTS).mail}
           />
           {/* On a phone the menu folds away behind this bar. A label for the
               checkbox at the top of the page, so it works with scripting off. */}

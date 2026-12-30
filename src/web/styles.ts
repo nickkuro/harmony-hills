@@ -915,6 +915,27 @@ table.access-table td:nth-child(2) { width: 30%; }
 }
 .topbar .who .guides[aria-current="page"] { background: var(--accent-tint); color: var(--heading); }
 .topbar .who .guides .ico { display: flex; }
+/* Your mail, on the Overview: the newest unread, and the way to the rest. */
+.ov-mail { margin: 0 0 26px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ov-mail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.ov-mail-head h2 { margin: 0; }
+.ov-mail-n { padding: 2px 10px; border-radius: 999px; background: var(--accent); color: #fffaf2; font-size: 12.5px; font-weight: 700; }
+.ov-mail-n.none { background: var(--bg-tint); color: var(--muted); }
+.ov-mail-head .btn:first-of-type { margin-left: auto; }
+.ov-mail-rows { list-style: none; margin: 0; padding: 0; }
+.ov-mail-rows li + li { border-top: 1px solid var(--line-soft); }
+.ov-mail-rows a { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "from when" "subject subject" "preview preview"; gap: 1px 12px; padding: 9px 8px; border-radius: var(--radius-sm); color: var(--text); }
+.ov-mail-rows a:hover { background: var(--bg-tint); text-decoration: none; }
+.ov-mail-from { grid-area: from; display: flex; align-items: baseline; gap: 6px; min-width: 0; color: var(--heading); font-weight: 700; }
+.ov-mail-team { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.ov-mail-high { color: var(--danger, var(--bad-text)); font-weight: 800; }
+.ov-mail-when { grid-area: when; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ov-mail-subject { grid-area: subject; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--heading); }
+.ov-mail-preview { grid-area: preview; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12.5px; }
+
+/* The envelope: unread mail as a badge on its corner. */
+.topbar .who .tb-mail { position: relative; }
+.topbar .who .tb-badge { position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #fffaf2; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--topbar-bg, #3f4233); }
 .topbar .who .guides svg { width: 17px; height: 17px; }
 
 /* Changing several records at once. The tick column is as narrow as a tick,
