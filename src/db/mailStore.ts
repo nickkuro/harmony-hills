@@ -215,6 +215,24 @@ export function setPositions(mailboxId: number, positions: string[]): void {
   })();
 }
 
+/**
+ * Moves everything in one mailbox into another, folders and all, then removes
+ * the first: for a staff member who'd been writing from a visitor's mailbox on
+ * the website before the site knew who they were. What they sent from it
+ * reads as theirs, from the mailbox it's now in.
+ */
+export function mergeMailbox(fromId: number, toId: number): number {
+  const db = getDatabase();
+  let moved = 0;
+  db.transaction(() => {
+    db.prepare("UPDATE mail_folders SET mailbox_id = ? WHERE mailbox_id = ?").run(toId, fromId);
+    moved = db.prepare("UPDATE mail_items SET mailbox_id = ? WHERE mailbox_id = ?").run(toId, fromId).changes;
+    db.prepare("UPDATE mail_messages SET from_mailbox_id = ? WHERE from_mailbox_id = ?").run(toId, fromId);
+    db.prepare("DELETE FROM mailboxes WHERE id = ?").run(fromId);
+  })();
+  return moved;
+}
+
 // --- Distribution groups -------------------------------------------------------
 
 /** Every position's holders, in a group's rules: everybody on the books. */

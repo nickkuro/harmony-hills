@@ -1036,7 +1036,17 @@ character, **Mail** in the account menu opens the same three panes at
   not each other. Five people a message and twenty messages a day at most. A
   blacklisted character, or somebody OOC-banned, can't send to us at all.
 - A character who's on our books is sent to their staff mailbox on the
-  dashboard instead.
+  dashboard instead. The website knows a character is staff once their file is
+  matched to it, which happens when they link their GTA:World account to their
+  Discord one (`/link-discord`); a linked account whose file wasn't matched yet
+  is matched the moment they open mail. Until then, somebody signed in as a
+  character with the same name as somebody on the books isn't given a second
+  mailbox here: they're told their mail is their staff mailbox, with buttons to
+  open it and to link their accounts (and, for somebody who only shares the
+  name, to use website mail anyway, which is remembered).
+- Mail a staff member sent or was sent in a visitor's mailbox before all that
+  moves into their staff mailbox, folders and all, as soon as their file is
+  matched to the character; mail to the old address still finds them by name.
 - With their Discord linked, they get the same short DM about new mail,
   pointing at the website.
 

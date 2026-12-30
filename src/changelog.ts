@@ -33,6 +33,17 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-30-mail-website-staff",
+    at: "2026-12-30T22:00:00Z",
+    title: "Mail sent from the website now finds its way",
+    body: [
+      "If you're on staff and wrote mail from the website, it may have gone from a separate website mailbox rather than your staff one, so replies seemed to vanish.",
+      "- Link your GTA:World account to your Discord one (on the website: your name, then **Discord account**). The website then sends you straight to your staff mail.",
+      "- Anything you sent or received in that website mailbox moves into your staff mailbox automatically once you've linked.",
+      "- Until you link, the website tells you where your mail is rather than opening a second mailbox.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-30-mail-visible",
     at: "2026-12-30T20:00:00Z",
     title: "Mail, front and centre",

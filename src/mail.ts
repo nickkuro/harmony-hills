@@ -119,6 +119,25 @@ const isFormer = (record: ApplicationRow) => EMPLOYMENT_STATUS_META[record.emplo
  * yet, which has nothing to put before the @, or one that has left.
  */
 export function ensureStaffMailbox(record: ApplicationRow): Mailbox | null {
+  const box = staffMailboxFor(record);
+  if (box && record.gtawCharacterId !== null) adoptVisitorMailbox(box, record.gtawCharacterId);
+  return box;
+}
+
+/**
+ * A staff member who wrote from the website before it knew they were staff
+ * did it from a visitor's mailbox, so what they sent, and the replies, sat
+ * where they never look. Once their file knows their character, that mailbox's
+ * mail moves into their staff one. A reply to the old address still finds them
+ * by name.
+ */
+function adoptVisitorMailbox(box: Mailbox, characterId: number): void {
+  const visitor = mail.mailboxForCharacter(box.guildId, characterId);
+  if (!visitor || visitor.id === box.id || visitor.agencyMemberId !== null) return;
+  mail.mergeMailbox(visitor.id, box.id);
+}
+
+function staffMailboxFor(record: ApplicationRow): Mailbox | null {
   const existing = mail.mailboxForApplication(record.id);
   const name = recordName(record);
   if (record.status !== "accepted" || isFormer(record)) {

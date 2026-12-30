@@ -1,3 +1,4 @@
+import { getCookie, setCookie } from "hono/cookie";
 import type { Context, Hono } from "hono";
 import * as store from "../db/store.js";
 import * as mailStore from "../db/mailStore.js";
@@ -7,6 +8,7 @@ import { MailPage, MailboxOptions, pageOf, viewOf, type MailPlace, type MailSide
 import { checkPublicCsrf, type Visitor } from "./session.js";
 import { needCharacter } from "./account.js";
 import { EMPLOYMENT_STATUS_META, type GtawCharacterRef } from "../types.js";
+import { backfillCharacters, normaliseName, recordName } from "../characters.js";
 import type { SiteDeps, SiteKit } from "./site.js";
 
 /**
@@ -19,6 +21,9 @@ import type { SiteDeps, SiteKit } from "./site.js";
  */
 
 export const MAIL_BASE = "/site/mail";
+
+/** Set when somebody who shares a staff member's name chooses mail on the website anyway. */
+const MAIL_HERE_COOKIE = "sh_mail_here";
 
 type Signed = Visitor & { character: GtawCharacterRef };
 
@@ -36,13 +41,64 @@ export function registerMail(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void
   const guildId = web.guildId;
 
   /** The visitor's own mailbox, or where they should be instead. */
-  function mine(c: Context, next: string): { visitor: Signed; box: mailStore.Mailbox } | Response {
+  async function mine(c: Context, next: string): Promise<{ visitor: Signed; box: mailStore.Mailbox } | Response> {
     const visitor = needCharacter(c, deps, next);
     if (visitor instanceof Response) return visitor;
-    const record = store.getPersonnelRecordByCharacter(guildId, visitor.character.id);
+    let record = store.getPersonnelRecordByCharacter(guildId, visitor.character.id);
+    // Linked to Discord, but their file was never matched to this character
+    // (they linked before it had a name, say): match it now.
+    if (!record && visitor.link) {
+      backfillCharacters(guildId, visitor.link.userId, visitor.session.characters);
+      record = store.getPersonnelRecordByCharacter(guildId, visitor.character.id);
+    }
     if (record && !EMPLOYMENT_STATUS_META[record.employmentStatus].former) return c.redirect("/mail");
+    // On the books by this name, but the site can't tell it's them: their mail
+    // is their staff mailbox, so say so rather than open a second one here.
+    // "Use mail on the website" is remembered, for somebody who only shares a name.
+    if (c.req.query("anyway") === "1") {
+      setCookie(c, MAIL_HERE_COOKIE, "1", { path: MAIL_BASE, httpOnly: true, sameSite: "Lax", secure: web.publicUrl.startsWith("https://"), maxAge: 365 * 86_400 });
+    } else if (!visitor.link && getCookie(c, MAIL_HERE_COOKIE) !== "1") {
+      const name = normaliseName(`${visitor.character.firstname} ${visitor.character.lastname}`);
+      const staff = store
+        .getRoster(guildId)
+        .find((one) => one.gtawCharacterId === null && !EMPLOYMENT_STATUS_META[one.employmentStatus].former && normaliseName(recordName(one) ?? "") === name);
+      if (staff) return staffElsewhere(c, `${visitor.character.firstname} ${visitor.character.lastname}`.trim());
+    }
     const box = mailOps.ensureVisitorMailbox(guildId, visitor.character, visitor.link?.userId ?? null);
     return { visitor, box };
+  }
+
+  /** Somebody on the books, signed in on the website before it knows it's them. */
+  function staffElsewhere(c: Context, name: string): Promise<Response> {
+    return kit.frame(
+      c,
+      { title: "Your mail", path: MAIL_BASE, noindex: true },
+      <section class="wrap page-head narrow">
+        <p class="eyebrow">Mail</p>
+        <h1>Your mail is your staff mailbox</h1>
+        <div class="card">
+          <p>
+            You're on our books as <strong>{name}</strong>, so your mail is in your staff mailbox, on the staff dashboard,
+            where your team writes to you and where groups like all-staff reach you.
+          </p>
+          <p>
+            The website can't tell it's you yet, because your GTA:World account isn't linked to your Discord one. Link them
+            once and the website takes you straight to your staff mail from then on.
+          </p>
+          <div class="actions">
+            <a class="btn primary" href="/mail">
+              Open my staff mail
+            </a>
+            <a class="btn ghost" href={`/link-discord?next=${encodeURIComponent(MAIL_BASE)}`}>
+              Link my Discord account
+            </a>
+          </div>
+          <p class="muted small">
+            Not {name} from our team? <a href={`${MAIL_BASE}?anyway=1`}>Use mail on the website</a>.
+          </p>
+        </div>
+      </section>,
+    );
   }
 
   /** Only ever their own: any other mailbox's number takes them to theirs. */
@@ -115,14 +171,14 @@ export function registerMail(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void
     );
   }
 
-  app.get(MAIL_BASE, (c) => {
-    const found = mine(c, MAIL_BASE);
+  app.get(MAIL_BASE, async (c) => {
+    const found = await mine(c, MAIL_BASE);
     if (found instanceof Response) return found;
     return c.redirect(`${MAIL_BASE}/${found.box.id}/inbox`);
   });
 
   app.get(`${MAIL_BASE}/:box/options`, async (c) => {
-    const found = mine(c, MAIL_BASE);
+    const found = await mine(c, MAIL_BASE);
     if (found instanceof Response) return found;
     if (!theirs(c, found.box)) return c.redirect(`${MAIL_BASE}/${found.box.id}/inbox`);
     const csrf = found.visitor.session.csrfToken;
@@ -132,7 +188,7 @@ export function registerMail(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void
   });
 
   app.get(`${MAIL_BASE}/:box/:folder`, async (c) => {
-    const found = mine(c, MAIL_BASE);
+    const found = await mine(c, MAIL_BASE);
     if (found instanceof Response) return found;
     const folder = theirs(c, found.box) ? mailOps.folderKey(c.req.param("folder"), found.box.id) : null;
     if (!folder) return c.redirect(`${MAIL_BASE}/${found.box.id}/inbox`);
@@ -149,7 +205,7 @@ export function registerMail(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void
     run: (c: Context, found: { visitor: Signed; box: mailStore.Mailbox }, body: FormBody) => Promise<Response> | Response,
   ) {
     app.post(`${MAIL_BASE}/:box${path}`, async (c) => {
-      const found = mine(c, MAIL_BASE);
+      const found = await mine(c, MAIL_BASE);
       if (found instanceof Response) return found;
       if (!theirs(c, found.box)) return c.redirect(`${MAIL_BASE}/${found.box.id}/inbox`);
       const body = await c.req.parseBody({ all: true });
