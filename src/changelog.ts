@@ -33,6 +33,17 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-30-mail-groups",
+    at: "2026-12-30T18:00:00Z",
+    title: "Distribution groups in Mail",
+    body: [
+      "Mail can now go to a whole group at once, like **allstaff@** or **managers@**.",
+      "- A message to a group lands in the Inbox of everybody in the positions it's set up for.",
+      "- Only the positions chosen can send to it (the board always can), so announcements stay announcements.",
+      "- Config sets them up under **Mail → Setup → Distribution groups**.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-30-mail-redesign",
     at: "2026-12-30T16:00:00Z",
     title: "A fresh look for Mail",

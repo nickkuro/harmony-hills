@@ -990,6 +990,16 @@ never leaves the site.
   Config open them all. Replies go out as the team, and the audit log keeps who
   actually sent them. A team mailbox can post a short notice of new mail in a
   channel.
+- **Distribution groups**, like `allstaff@` or `managers@`, are made under
+  **Setup** too. Mail sent to one lands in the Inbox of everybody holding the
+  positions ticked under **Goes to** (a second job counts; "everybody on the
+  books" is one tick), each once, with the group on the To line. Nobody opens a
+  group or reads mail as it. Only the positions ticked under **Who can send to
+  it** may write to it, and the board always may; anybody else is told who can,
+  and the group isn't in their address book. Nobody writing from the website can
+  use one. Reply all goes back through the group, so the same rule applies;
+  Reply, to the sender, always works. Removing a group leaves what was sent
+  through it where it landed.
 - **Writing:** a letter can go to several people at once, up to 20 (5 from
   somebody outside the market). To and Cc each turn whoever you choose into a
   tag: type a name or an address and the address book suggests as you go

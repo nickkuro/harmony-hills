@@ -4199,7 +4199,7 @@ export function createWebServer(
         mode: item ? asked : start.draftItemId ? "draft" : "new",
         start,
         token: issueActionToken(viewer, `mail:${box.id}`),
-        book: mailOps.addressBook(web.guildId, { outsider: false }),
+        book: mailOps.addressBook(web.guildId, { outsider: false }, viewer.member.id),
       };
     } else if (!side && c.req.query("m")) {
       selected = mailOps.openItem(box, Number(c.req.query("m")));
@@ -4258,6 +4258,9 @@ export function createWebServer(
         teams: mailStore
           .listMailboxes(web.guildId, { kind: "shared" })
           .map((box) => ({ box, positions: mailStore.positionsFor(box.id) })),
+        groups: mailStore
+          .listMailboxes(web.guildId, { kind: "group" })
+          .map((box) => ({ box, ...mailStore.groupRules(box.id), reach: mailOps.groupMembers(box).length })),
         positions: positionNames(config),
         channels: choicesFor(guild, "text"),
         csrf: viewer.session.csrfToken,
@@ -4305,6 +4308,25 @@ export function createWebServer(
     if (!box || box.guildId !== web.guildId) return { ok: false as const, reason: "That mailbox isn't here." };
     if (field(body, "confirm") !== "1") return { ok: false as const, reason: "Tick the box to confirm it." };
     return mailOps.deleteTeamMailbox(client, c.get("viewer").member.id, box);
+  });
+
+  const groupInput = (body: FormBody): mailOps.GroupInput => ({
+    local: field(body, "local"),
+    displayName: field(body, "display_name"),
+    members: fields(body, "members").filter(Boolean),
+    senders: fields(body, "senders").filter(Boolean),
+  });
+  mailSetupAction("/mail/setup/groups", (c, body) => mailOps.createGroup(client, c.get("viewer").member.id, web.guildId, groupInput(body)));
+  mailSetupAction("/mail/setup/groups/:id", (c, body) => {
+    const box = mailStore.getMailbox(Number(c.req.param("id")));
+    if (!box || box.guildId !== web.guildId) return { ok: false as const, reason: "That group isn't here." };
+    return mailOps.updateGroup(client, c.get("viewer").member.id, box, groupInput(body));
+  });
+  mailSetupAction("/mail/setup/groups/:id/delete", (c, body) => {
+    const box = mailStore.getMailbox(Number(c.req.param("id")));
+    if (!box || box.guildId !== web.guildId) return { ok: false as const, reason: "That group isn't here." };
+    if (field(body, "confirm") !== "1") return { ok: false as const, reason: "Tick the box to confirm it." };
+    return mailOps.deleteGroup(client, c.get("viewer").member.id, box);
   });
 
   app.get("/mail/:box", (c) => c.redirect(`/mail/${c.req.param("box")}/inbox`));

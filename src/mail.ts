@@ -13,7 +13,7 @@ import { logAction } from "./audit.js";
 import { normaliseName, recordName } from "./characters.js";
 import { env } from "./config.js";
 import { formatMoment } from "./dates.js";
-import { isPositionName } from "./positions.js";
+import { isBoardPosition, isPositionName } from "./positions.js";
 import { fail, ok, type OpResult } from "./ops/types.js";
 import { blockFor } from "./ops/hiringBlocks.js";
 import * as partners from "./db/partnerStore.js";
@@ -165,7 +165,7 @@ export function realignAddresses(guildId: string): number {
   let moved = 0;
   for (const box of mail.listMailboxes(guildId)) {
     const [local, domain] = box.address.split("@") as [string, string];
-    const wanted = box.kind === "shared" || box.applicationId !== null ? ours : theirs;
+    const wanted = box.kind !== "person" || box.applicationId !== null ? ours : theirs;
     if (domain === wanted) continue;
     mail.updateMailbox(box.id, { address: freeAddress(guildId, local, wanted) });
     moved += 1;
@@ -256,6 +256,8 @@ export interface MailReader {
 
 export function canOpen(reader: MailReader, box: Mailbox): boolean {
   if (box.kind === "person") return reader.record !== null && box.applicationId === reader.record.id;
+  // A distribution group has no inbox of its own: what's sent to it is in its members'.
+  if (box.kind === "group") return false;
   if (reader.admin) return true;
   const position = reader.record && !isFormer(reader.record) ? reader.record.currentPosition : null;
   return position !== null && mail.positionsFor(box.id).includes(position);
@@ -266,6 +268,58 @@ export function mailboxesFor(guildId: string, reader: MailReader): Mailbox[] {
   const own = reader.record ? ensureStaffMailbox(reader.record) : null;
   const teams = mail.listMailboxes(guildId, { kind: "shared" }).filter((box) => canOpen(reader, box));
   return [...(own ? [own] : []), ...teams];
+}
+
+// --- Distribution groups -----------------------------------------------------
+
+/** The positions somebody on the books holds now: their main one, and a second job. */
+function heldPositions(record: ApplicationRow): string[] {
+  if (isFormer(record) || record.status !== "accepted") return [];
+  return [record.currentPosition, record.alsoPosition].filter((one): one is string => Boolean(one));
+}
+
+/**
+ * Whose mailboxes a group delivers to now: everybody on the books in its
+ * positions (or everybody, for EVERYONE), each once, opening a mailbox for
+ * anybody who hasn't one yet.
+ */
+export function groupMembers(group: Mailbox): Mailbox[] {
+  const { members } = mail.groupRules(group.id);
+  if (members.length === 0) return [];
+  const everyone = members.includes(mail.EVERYONE);
+  const boxes = new Map<number, Mailbox>();
+  for (const record of store.getRoster(group.guildId)) {
+    const held = heldPositions(record);
+    if (held.length === 0 || !(everyone || held.some((position) => members.includes(position)))) continue;
+    const box = ensureStaffMailbox(record);
+    if (box && !box.closedAt) boxes.set(box.id, box);
+  }
+  return [...boxes.values()];
+}
+
+/**
+ * Whether the person writing may send to a group: a position in its senders
+ * (or anybody on the books, for EVERYONE), or the board, who always may.
+ * Nobody writing from outside, on the website, ever may.
+ */
+export function maySendToGroup(group: Mailbox, userId: string | null, rules: SenderRules): boolean {
+  if (rules.outsider || !userId) return false;
+  const { senders } = mail.groupRules(group.id);
+  const config = store.getConfig(group.guildId);
+  const held = store
+    .getRoster(group.guildId)
+    .filter((record) => record.userId === userId)
+    .flatMap(heldPositions);
+  if (held.some((position) => isBoardPosition(config, position))) return true;
+  if (senders.includes(mail.EVERYONE)) return held.length > 0;
+  return held.some((position) => senders.includes(position));
+}
+
+/** "the board" or "General Manager, Human Resources and the board", for saying who may write. */
+export function groupSendersText(group: Mailbox): string {
+  const { senders } = mail.groupRules(group.id);
+  if (senders.includes(mail.EVERYONE)) return "anybody on the books";
+  return senders.length === 0 ? "the board" : `${senders.join(", ")} and the board`;
 }
 
 // --- Recipients --------------------------------------------------------------
@@ -327,9 +381,11 @@ function resolveOne(guildId: string, token: string, directory: Mailbox[]): Resol
   };
 }
 
-/** Everybody a sender can find in the address book. */
-export function addressBook(guildId: string, rules: SenderRules): Mailbox[] {
-  return mail.listMailboxes(guildId, { open: true }).filter((box) => !rules.outsider || isOurs(box));
+/** Everybody a sender can find in the address book: groups only for those who may write to them. */
+export function addressBook(guildId: string, rules: SenderRules, userId: string | null = null): Mailbox[] {
+  return mail
+    .listMailboxes(guildId, { open: true })
+    .filter((box) => (box.kind === "group" ? maySendToGroup(box, userId, rules) : !rules.outsider || isOurs(box)));
 }
 
 /**
@@ -340,6 +396,7 @@ export function resolveRecipients(
   guildId: string,
   lines: { to: string; cc: string },
   rules: SenderRules,
+  userId: string | null = null,
 ): OpResult<Recipient[]> {
   const directory = mail.listMailboxes(guildId);
   const recipients: Recipient[] = [];
@@ -352,6 +409,14 @@ export function resolveRecipients(
       const found = resolveOne(guildId, token, directory);
       if (!found.ok) {
         problems.push(found.reason);
+        continue;
+      }
+      if (found.box.kind === "group" && !maySendToGroup(found.box, userId, rules)) {
+        problems.push(
+          rules.outsider
+            ? `You can only write to our staff and teams, not ${found.box.displayName}.`
+            : `Only ${groupSendersText(found.box)} can write to ${found.box.displayName} (${found.box.address}). Take it off to send to the rest.`,
+        );
         continue;
       }
       if (rules.outsider && !isOurs(found.box)) {
@@ -489,7 +554,7 @@ export function send(client: Client | null, box: Mailbox, input: Composed, write
       return fail(`That's ${OUTSIDER_SENDS_PER_DAY} messages today, the most in a day. Try again tomorrow.`);
     }
   }
-  const resolved = resolveRecipients(box.guildId, { to: input.to, cc: input.cc }, writer.rules);
+  const resolved = resolveRecipients(box.guildId, { to: input.to, cc: input.cc }, writer.rules, writer.userId);
   if (!resolved.ok) return resolved;
   const recipients = resolved.value;
 
@@ -527,13 +592,28 @@ export function send(client: Client | null, box: Mailbox, input: Composed, write
   }
 
   const failed: Recipient[] = [];
+  // Each mailbox gets the message once, however many ways it was addressed:
+  // directly, and through a group or two. The sender's own box keeps its Sent copy.
+  const delivered = new Set<number>([box.id]);
+  const deliver = (target: Mailbox) => {
+    if (delivered.has(target.id)) return;
+    delivered.add(target.id);
+    mail.addItem(target.id, message.id, "inbox");
+  };
+  const reached: string[] = [];
   for (const recipient of recipients) {
     const target = mail.getMailbox(recipient.mailboxId);
     if (!target || target.closedAt) {
       failed.push(recipient);
       continue;
     }
-    mail.addItem(target.id, message.id, "inbox");
+    if (target.kind === "group") {
+      const members = groupMembers(target);
+      members.forEach(deliver);
+      reached.push(`${target.displayName} (${members.length === 1 ? "1 person" : `${members.length} people`})`);
+      continue;
+    }
+    deliver(target);
   }
   if (failed.length > 0) bounce(box, message, failed);
 
@@ -551,6 +631,7 @@ export function send(client: Client | null, box: Mailbox, input: Composed, write
   const sentTo = recipients.length - failed.length;
   return ok(message, [
     sentTo > 0 ? `✉️ Sent to ${sentTo === 1 ? recipients.find((r) => !failed.includes(r))!.name : `${sentTo} people`}.` : "Not delivered.",
+    ...(reached.length > 0 ? [`Delivered through ${reached.join(" and ")}.`] : []),
     ...(failed.length > 0 ? [`${failed.map((r) => r.name).join(", ")} couldn't be reached: see your Inbox.`] : []),
   ]);
 }
@@ -899,11 +980,80 @@ export function deleteTeamMailbox(client: Client | null, actorId: string, box: M
   return ok(null, [`**${box.displayName}** deleted, with its mail.`]);
 }
 
+// --- Distribution groups, set up ---------------------------------------------
+
+export interface GroupInput {
+  local: string;
+  displayName: string;
+  /** Positions it goes to, or EVERYONE. */
+  members: string[];
+  /** Positions that may write to it, or EVERYONE. The board always may. */
+  senders: string[];
+}
+
+function checkGroup(guildId: string, input: GroupInput): OpResult<GroupInput> {
+  const local = input.local.trim().toLowerCase();
+  if (!LOCAL_PART.test(local)) return fail("The address before the @ takes letters, numbers, dots, dashes and underscores.");
+  const displayName = input.displayName.replace(/\s+/g, " ").trim();
+  if (!displayName || displayName.length > 60) return fail("Give the group a name, up to 60 characters.");
+  const config = store.getConfig(guildId);
+  const tidy = (list: string[]) => {
+    const unique = [...new Set(list.map((one) => one.trim()).filter(Boolean))];
+    return unique.includes(mail.EVERYONE) ? [mail.EVERYONE] : unique;
+  };
+  const members = tidy(input.members);
+  const senders = tidy(input.senders);
+  const unknown = [...members, ...senders].filter((position) => position !== mail.EVERYONE && !isPositionName(config, position));
+  if (unknown.length) return fail(`${[...new Set(unknown)].join(", ")} isn't a position.`);
+  if (members.length === 0) return fail("Pick who it goes to: one position or more, or everybody on the books.");
+  return ok({ local, displayName, members, senders });
+}
+
+export function createGroup(client: Client | null, actorId: string, guildId: string, input: GroupInput): OpResult<Mailbox> {
+  const checked = checkGroup(guildId, input);
+  if (!checked.ok) return checked;
+  const address = `${checked.value.local}@${staffDomain(store.getConfig(guildId))}`;
+  if (mail.addressTaken(guildId, address)) return fail(`${address} is already somebody's.`);
+  const box = mail.createMailbox({ guildId, kind: "group", address, displayName: checked.value.displayName });
+  mail.setGroupRules(box.id, { members: checked.value.members, senders: checked.value.senders });
+  if (client) {
+    logAction(client, { guildId, actorId, action: "mail.group.create", summary: `Made the distribution group ${address}`, level: "important", target: address });
+  }
+  const reach = groupMembers(box).length;
+  return ok(box, [`📣 **${box.displayName}** made at ${address}: it reaches ${reach === 1 ? "1 person" : `${reach} people`} now.`]);
+}
+
+export function updateGroup(client: Client | null, actorId: string, box: Mailbox, input: GroupInput): OpResult<null> {
+  if (box.kind !== "group") return fail("That isn't a distribution group.");
+  const checked = checkGroup(box.guildId, input);
+  if (!checked.ok) return checked;
+  const address = `${checked.value.local}@${box.address.split("@")[1]!}`;
+  if (address !== box.address && mail.addressTaken(box.guildId, address)) return fail(`${address} is already somebody's.`);
+  mail.updateMailbox(box.id, { address, displayName: checked.value.displayName });
+  mail.setGroupRules(box.id, { members: checked.value.members, senders: checked.value.senders });
+  if (client) {
+    logAction(client, { guildId: box.guildId, actorId, action: "mail.group.update", summary: `Changed the distribution group ${address}`, level: "minor", target: address });
+  }
+  return ok(null, [`**${checked.value.displayName}** saved.`]);
+}
+
+/** Removes a group. What was sent through it stays where it was delivered. */
+export function deleteGroup(client: Client | null, actorId: string, box: Mailbox): OpResult<null> {
+  if (box.kind !== "group") return fail("That isn't a distribution group.");
+  mail.deleteMailbox(box.id);
+  if (client) {
+    logAction(client, { guildId: box.guildId, actorId, action: "mail.group.delete", summary: `Removed the distribution group ${box.address}`, level: "important", target: box.address });
+  }
+  return ok(null, [`**${box.displayName}** removed. Mail already sent through it stays in people's inboxes.`]);
+}
+
 // --- The minute sweep --------------------------------------------------------
 
 /** Where somebody opens a mailbox: the dashboard for staff and teams, the website for everybody else. */
 export function mailboxUrl(box: Mailbox): string | null {
   if (!env.web) return null;
+  // A group is read by nobody as itself, so there's nowhere to open it.
+  if (box.kind === "group") return null;
   return box.kind === "shared" || box.applicationId !== null
     ? `${env.web.publicUrl}/mail/${box.id}/inbox`
     : `${env.web.publicUrl}/site/mail`;

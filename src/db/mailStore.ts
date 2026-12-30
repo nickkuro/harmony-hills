@@ -5,7 +5,12 @@ import { getDatabase } from "./schema.js";
  * `mail_items` in the schema; the rules live in `src/mail.ts`.
  */
 
-export type MailboxKind = "person" | "shared";
+/**
+ * A person's own mailbox, a team's shared one, or a distribution group: an
+ * address that delivers to everybody in some positions, read by nobody as
+ * itself, and written to only by the positions allowed.
+ */
+export type MailboxKind = "person" | "shared" | "group";
 
 export interface Mailbox {
   id: number;
@@ -52,7 +57,7 @@ function toMailbox(row: MailboxDbRow): Mailbox {
   return {
     id: row.id,
     guildId: row.guild_id,
-    kind: row.kind === "shared" ? "shared" : "person",
+    kind: row.kind === "shared" || row.kind === "group" ? row.kind : "person",
     address: row.address,
     displayName: row.display_name,
     applicationId: row.application_id,
@@ -207,6 +212,38 @@ export function setPositions(mailboxId: number, positions: string[]): void {
     db.prepare("DELETE FROM mailbox_positions WHERE mailbox_id = ?").run(mailboxId);
     const add = db.prepare("INSERT OR IGNORE INTO mailbox_positions (mailbox_id, position) VALUES (?, ?)");
     for (const position of positions) add.run(mailboxId, position);
+  })();
+}
+
+// --- Distribution groups -------------------------------------------------------
+
+/** Every position's holders, in a group's rules: everybody on the books. */
+export const EVERYONE = "*";
+
+export interface GroupRules {
+  /** Whose mailboxes it delivers to, by position; EVERYONE for all. */
+  members: string[];
+  /** Who may write to it, by position; EVERYONE for all. The board always may. */
+  senders: string[];
+}
+
+export function groupRules(mailboxId: number): GroupRules {
+  const rows = getDatabase()
+    .prepare("SELECT role, position FROM mail_group_rules WHERE mailbox_id = ? ORDER BY position")
+    .all(mailboxId) as { role: string; position: string }[];
+  return {
+    members: rows.filter((row) => row.role === "member").map((row) => row.position),
+    senders: rows.filter((row) => row.role === "sender").map((row) => row.position),
+  };
+}
+
+export function setGroupRules(mailboxId: number, rules: GroupRules): void {
+  const db = getDatabase();
+  db.transaction(() => {
+    db.prepare("DELETE FROM mail_group_rules WHERE mailbox_id = ?").run(mailboxId);
+    const add = db.prepare("INSERT OR IGNORE INTO mail_group_rules (mailbox_id, role, position) VALUES (?, ?, ?)");
+    for (const position of rules.members) add.run(mailboxId, "member", position);
+    for (const position of rules.senders) add.run(mailboxId, "sender", position);
   })();
 }
 

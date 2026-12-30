@@ -2322,6 +2322,15 @@ function migrate(database: DB): void {
       PRIMARY KEY (mailbox_id, position)
     );
 
+    -- A distribution group's rules: whose mailboxes it delivers to ("member")
+    -- and who may write to it ("sender"), by position; "*" for everybody.
+    CREATE TABLE IF NOT EXISTS mail_group_rules (
+      mailbox_id INTEGER NOT NULL REFERENCES mailboxes (id) ON DELETE CASCADE,
+      role       TEXT    NOT NULL CHECK (role IN ('member', 'sender')),
+      position   TEXT    NOT NULL,
+      PRIMARY KEY (mailbox_id, role, position)
+    );
+
     -- A mailbox's own folders, beside the standard ones.
     CREATE TABLE IF NOT EXISTS mail_folders (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,

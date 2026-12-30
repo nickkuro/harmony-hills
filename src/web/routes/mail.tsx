@@ -935,15 +935,67 @@ const PositionPicks: FC<{ positions: string[]; ticked: string[] }> = ({ position
   </div>
 );
 
+/** Positions to tick for a group, with everybody on the books as one more. */
+const GroupPicks: FC<{ name: string; positions: string[]; ticked: string[]; everyone: string }> = ({ name, positions, ticked, everyone }) => (
+  <div class="picks">
+    <input type="hidden" name={name} value="" />
+    <label class="chip">
+      <input type="checkbox" name={name} value="*" checked={ticked.includes("*") ? true : undefined} />
+      <span class="mark" aria-hidden="true" />
+      <span>{everyone}</span>
+    </label>
+    {positions.map((position) => (
+      <label class="chip">
+        <input type="checkbox" name={name} value={position} checked={ticked.includes(position) ? true : undefined} />
+        <span class="mark" aria-hidden="true" />
+        <span>{position}</span>
+      </label>
+    ))}
+  </div>
+);
+
+const GroupForm: FC<{ group: { box: Mailbox; members: string[]; senders: string[] } | null; positions: string[]; staffDomain: string; csrf: string }> = ({
+  group,
+  positions,
+  staffDomain,
+  csrf,
+}) => (
+  <form method="post" action={group ? `/mail/setup/groups/${group.box.id}` : "/mail/setup/groups"} class="stacked">
+    <input type="hidden" name="_csrf" value={csrf} />
+    <label>
+      Address, before the @{group ? group.box.address.split("@")[1] : staffDomain}
+      <input type="text" name="local" value={group ? group.box.address.split("@")[0] : ""} required maxlength={40} placeholder="allstaff" autocomplete="off" />
+    </label>
+    <label>
+      Name
+      <input type="text" name="display_name" value={group?.box.displayName ?? ""} required maxlength={60} placeholder="All staff" autocomplete="off" />
+    </label>
+    <label>
+      Goes to
+      <GroupPicks name="members" positions={positions} ticked={group?.members ?? []} everyone="Everybody on the books" />
+      <span class="muted">Whoever holds these now, a second job included. People who join or leave are in or out from the next message.</span>
+    </label>
+    <label>
+      Who can send to it
+      <GroupPicks name="senders" positions={positions} ticked={group?.senders ?? []} everyone="Anybody on the books" />
+      <span class="muted">The board always can. Nobody writing from the website can.</span>
+    </label>
+    <button class="btn" type="submit">
+      {group ? "Save" : "Make it"}
+    </button>
+  </form>
+);
+
 export const MailSetup: FC<{
   staffDomain: string;
   domainSetting: string;
   guestDomain: string;
   teams: { box: Mailbox; positions: string[] }[];
+  groups: { box: Mailbox; members: string[]; senders: string[]; reach: number }[];
   positions: string[];
   channels: Choice[];
   csrf: string;
-}> = ({ staffDomain, domainSetting, guestDomain, teams, positions, channels, csrf }) => (
+}> = ({ staffDomain, domainSetting, guestDomain, teams, groups, positions, channels, csrf }) => (
   <div class="mail-setup">
     <h1>Mail</h1>
     <MailTabs on="setup" />
@@ -1046,6 +1098,42 @@ export const MailSetup: FC<{
           Open it
         </button>
       </form>
+    </section>
+
+    <h2>Distribution groups</h2>
+    <p class="muted">
+      An address that sends to everybody in some positions at once, like allstaff@ or managers@. Nobody reads mail as the
+      group: what's sent to it lands in each member's own Inbox, with the group on the To line. Only the positions you pick
+      can send to it; the board always can. A reply to everyone goes back through the group, so the same rule applies.
+    </p>
+    {groups.map((group) => {
+      const goes = group.members.includes("*") ? "everybody on the books" : group.members.join(", ");
+      const sends = group.senders.includes("*") ? "anybody on the books" : group.senders.length ? `${group.senders.join(", ")} and the board` : "the board";
+      return (
+        <details class="manage mail-team">
+          <summary>
+            <b>{group.box.displayName}</b> <span class="muted">{group.box.address}</span>
+            <span class="muted small">
+              {" "}
+              · to {goes} ({group.reach === 1 ? "1 person" : `${group.reach} people`}) · from {sends}
+            </span>
+          </summary>
+          <GroupForm group={group} positions={positions} staffDomain={staffDomain} csrf={csrf} />
+          <form method="post" action={`/mail/setup/groups/${group.box.id}/delete`} class="inline-form">
+            <input type="hidden" name="_csrf" value={csrf} />
+            <label class="inline">
+              <input type="checkbox" name="confirm" value="1" required /> Remove the group (mail already sent through it stays)
+            </label>
+            <button class="btn small ghost danger" type="submit">
+              Remove
+            </button>
+          </form>
+        </details>
+      );
+    })}
+    <section class="manage">
+      <h2>Make a distribution group</h2>
+      <GroupForm group={null} positions={positions} staffDomain={staffDomain} csrf={csrf} />
     </section>
   </div>
 );
