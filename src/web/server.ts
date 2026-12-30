@@ -247,7 +247,7 @@ import type { Closure } from "../db/closureStore.js";
 import { ClosuresPage } from "./routes/closures.js";
 import * as mailOps from "../mail.js";
 import * as mailStore from "../db/mailStore.js";
-import { MailPage, MailSetup, MailboxOptions, NoMailbox, type MailPlace, type MailSide } from "./routes/mail.js";
+import { MailPage, MailSetup, MailboxOptions, NoMailbox, type MailPlace, type MailSide, pageOf, viewOf } from "./routes/mail.js";
 import * as agencyMembers from "../db/agencyMemberStore.js";
 import * as agencyOps from "../ops/agencyMembers.js";
 import { findSection, parseValue, type Section } from "./configFields.js";
@@ -4168,6 +4168,8 @@ export function createWebServer(
       folder,
       filter: mailFilter(c.req.query("f")),
       query: (c.req.query("q") ?? "").slice(0, 80),
+      view: viewOf(c.req.query("v")),
+      page: pageOf(c.req.query("p")),
     };
 
     let compose: Parameters<typeof MailPage>[0]["compose"] = null;
@@ -4209,12 +4211,14 @@ export function createWebServer(
       }
     }
 
+    const mailBoxes = mailOps.mailboxesFor(web.guildId, mailReader(viewer));
     return shell(
       c,
       selected ? selected.message.subject || "Mail" : `${mailOps.folderLabel(folder)} · ${box.address}`,
       MailPage({
         place,
-        boxes: mailOps.mailboxesFor(web.guildId, mailReader(viewer)),
+        boxes: mailBoxes,
+        inboxUnread: new Map(mailBoxes.map((one) => [one.id, mailStore.unreadInboxes([one.id])])),
         folders: mailStore.listFolders(box.id),
         unread: mailStore.unreadByFolder(box.id),
         counts: mailStore.countByFolder(box.id),
@@ -4383,7 +4387,8 @@ export function createWebServer(
   });
 
   mailAction("/mail/:box/act", (_c, box, body) => {
-    const ids = fields(body, "ids").map(Number).filter((id) => id > 0);
+    // A conversation's box carries every message in it, as "12,13,14".
+    const ids = fields(body, "ids").flatMap((one) => one.split(",")).map(Number).filter((id) => Number.isInteger(id) && id > 0);
     const verb = field(body, "do") as mailOps.ItemAction;
     const known: mailOps.ItemAction[] = ["read", "unread", "flag", "unflag", "archive", "delete", "restore", "move"];
     const result = known.includes(verb) ? mailOps.actOn(box, ids, verb, field(body, "to")) : ({ ok: false, reason: "Pick what to do." } as const);

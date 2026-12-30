@@ -962,9 +962,24 @@ deleted, or when it's leave or an ordinary appointment, as above.
 
 ### Mail
 
-**Market Ops → Mail** is in-character email, laid out like Outlook: folders
-down the left, the folder's messages in the middle, and the open message on
-the right. Nothing in it is real email; it never leaves the site.
+**Market Ops → Mail** is in-character email. Nothing in it is real email; it
+never leaves the site.
+
+- **Across the top:** search (in the folder you're in), the mailbox's settings,
+  and **New message**, with how much is unread.
+- **Down the left:** who you're reading as, with **Settings**; your mailbox's
+  folders, with your own folders nested under the Inbox and **+ New folder**;
+  and under **Team inboxes**, each team mailbox you open with its folders and
+  its unread count.
+- **In the middle:** the folder, how many it holds and which you're seeing.
+  **Conversations** (the default) shows a thread once, by its newest message,
+  with how many messages it holds; **Messages** shows each on its own. All,
+  Unread or Flagged; rows under **Today**, **Yesterday**, **This week**, **Last
+  week**, **This month**, then by month, each group folding away; 20 to a page.
+  Tick rows (or everything on the page) to mark them read or unread, archive,
+  delete or move them; a ticked conversation takes every message in it along.
+- **On the right:** the open message, with who it went to as names (the address
+  on hover), or a new one; with nothing open, a prompt to pick one or write.
 
 - **Everybody on the books gets an address**, `first.last@` the organisation's
   domain, as soon as their file has a name. A second person with the same name

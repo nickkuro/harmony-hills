@@ -33,6 +33,18 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-30-mail-redesign",
+    at: "2026-12-30T16:00:00Z",
+    title: "A fresh look for Mail",
+    body: [
+      "Mail has been tidied up and is easier to find your way around.",
+      "- Search and **New message** sit across the top.",
+      "- Your folders and every team inbox you can open are down the side, each with its unread count.",
+      "- **Conversations** keeps a back-and-forth together as one row, with how many messages it holds. **Messages** shows them one by one.",
+      "- Mail is grouped by Today, Yesterday, This week and so on, 20 to a page, with quick buttons to mark read or unread, archive or delete what you tick.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-30-formatting-toolbar",
     at: "2026-12-30T14:00:00Z",
     title: "A formatting toolbar",

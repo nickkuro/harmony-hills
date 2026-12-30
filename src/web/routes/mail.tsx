@@ -8,7 +8,6 @@ import {
   folderLabel,
   folderSlug,
   nameAndAddress,
-  recipientLine,
   type ComposeMode,
   type Composed,
 } from "../../mail.js";
@@ -25,6 +24,9 @@ import {
 /** Something drawn in the right pane instead of a message. */
 export type MailSide = ReturnType<FC>;
 
+/** Threads together, one row each, or every message on its own. */
+export type MailView = "conversations" | "messages";
+
 /** Where a page of mail is: the mailbox, the folder, and what's picked in it. */
 export interface MailPlace {
   base: string;
@@ -32,17 +34,42 @@ export interface MailPlace {
   folder: string;
   filter: ListFilter;
   query: string;
+  /** Conversations unless asked otherwise. */
+  view?: MailView;
+  /** Which page of the list, from 1. */
+  page?: number;
 }
 
-/** A folder's address, keeping the search and filter unless told otherwise. */
-export function placeHref(place: MailPlace, change: Partial<{ folder: string; m: number | null; filter: ListFilter; query: string; compose: string; of: number }> = {}): string {
+/** Rows on one page of the list. */
+export const MAIL_PAGE_SIZE = 20;
+
+/** The view and page asked for in an address, for the two places that draw mail. */
+export function viewOf(raw: string | undefined): MailView {
+  return raw === "messages" ? "messages" : "conversations";
+}
+export function pageOf(raw: string | undefined): number {
+  const page = Number(raw);
+  return Number.isInteger(page) && page > 1 ? Math.min(page, 1000) : 1;
+}
+
+/** A folder's address, keeping the search, filter and view unless told otherwise. */
+export function placeHref(
+  place: MailPlace,
+  change: Partial<{ folder: string; m: number | null; filter: ListFilter; query: string; compose: string; of: number; view: MailView; page: number }> = {},
+): string {
   const folder = change.folder ?? place.folder;
   const params = new URLSearchParams();
   const sameFolder = folder === place.folder;
   const filter = change.filter ?? (sameFolder ? place.filter : "all");
   const query = change.query ?? (sameFolder ? place.query : "");
+  const view = change.view ?? place.view ?? "conversations";
+  // The page holds while reading; anything that changes the list starts it again.
+  const listChanged = !sameFolder || change.filter !== undefined || change.query !== undefined || change.view !== undefined;
+  const page = change.page ?? (listChanged ? 1 : (place.page ?? 1));
   if (filter !== "all") params.set("f", filter);
   if (query) params.set("q", query);
+  if (view === "messages") params.set("v", "messages");
+  if (page > 1) params.set("p", String(page));
   if (change.m) params.set("m", String(change.m));
   if (change.compose) params.set("compose", change.compose);
   if (change.of) params.set("of", String(change.of));
@@ -52,17 +79,52 @@ export function placeHref(place: MailPlace, change: Partial<{ folder: string; m:
 
 const DAY = 86_400_000;
 
-/** Today, Yesterday, Earlier this week, or Older, in UTC like every time here. */
-function bucketOf(ms: number, now: number): string {
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Today, Yesterday, This week, Last week, This month, then by month: in UTC like every time here. */
+export function bucketOf(ms: number, now: number): string {
   const today = Math.floor(now / DAY);
   const day = Math.floor(ms / DAY);
   if (day >= today) return "Today";
   if (day === today - 1) return "Yesterday";
   // The week starts on Monday.
-  const weekday = (new Date(now).getUTCDay() + 6) % 7;
-  if (day >= today - weekday) return "Earlier this week";
-  return "Older";
+  const weekStart = today - ((new Date(now).getUTCDay() + 6) % 7);
+  if (day >= weekStart) return "This week";
+  if (day >= weekStart - 7) return "Last week";
+  const date = new Date(ms);
+  const current = new Date(now);
+  if (date.getUTCFullYear() === current.getUTCFullYear() && date.getUTCMonth() === current.getUTCMonth()) return "This month";
+  return date.getUTCFullYear() === current.getUTCFullYear()
+    ? MONTHS[date.getUTCMonth()]!
+    : `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
+
+/** The little line drawings down the side and on the buttons, drawn inline so nothing is fetched. */
+const ICONS: Record<string, string> = {
+  mail: "M3 6.5h18v11H3z M3 7l9 6.5L21 7",
+  inbox: "M3 13h5l1.5 2.5h5L16 13h5 M5 5h14l2 8v5H3v-5z",
+  sent: "M3 11.5 21 4l-7.5 17-2.5-7.5z M11 13.5 21 4",
+  drafts: "M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4",
+  archive: "M3 5h18v4H3z M5 9v10h14V9 M10 13h4",
+  deleted: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13",
+  folder: "M3 6h6l2 2h10v11H3z",
+  gear: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L5.8 7.3 4 7l-1 3 2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z",
+  refresh: "M20 12a8 8 0 1 1-2.3-5.6 M20 4v5h-5",
+  read: "M3 9l9-5 9 5v10H3z M3 9l9 6 9-6",
+  unread: "M3 6.5h18v11H3z M3 7l9 6.5L21 7 M18 3.5a2 2 0 1 0 .01 0",
+  plus: "M12 5v14 M5 12h14",
+  search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M15.5 15.5 20 20",
+  team: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M2.5 19c.5-3 3-4.5 5.5-4.5s5 1.5 5.5 4.5 M16.5 11a2.5 2.5 0 1 0 0-5 M16 14.5c2.5 0 4.5 1.3 5 4.5",
+  chevron: "M8 10l4 4 4-4",
+};
+
+export const Ico: FC<{ name: string; label?: string }> = ({ name, label }) => (
+  <svg class="mail-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden={label ? undefined : "true"} role={label ? "img" : undefined} aria-label={label}>
+    <path d={ICONS[name] ?? ICONS.folder} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+);
+
+const FOLDER_ICON: Record<string, string> = { inbox: "inbox", drafts: "drafts", sent: "sent", archive: "archive", deleted: "deleted" };
 
 /** A time on a list row: the time today, the date before. */
 const RowTime: FC<{ ms: number; now: number }> = ({ ms, now }) =>
@@ -101,82 +163,163 @@ function rowName(place: MailPlace, message: MailMessage): string {
 
 // --- The left pane ------------------------------------------------------------
 
+/** A mailbox's folders: in full for the one open, its main ones for the rest. */
+const BoxFolders: FC<{
+  place: MailPlace;
+  box: Mailbox;
+  folders: MailFolder[];
+  unread: Map<string, number>;
+  counts: Map<string, number>;
+  inboxUnread: number;
+  csrf: string;
+}> = ({ place, box, folders, unread, counts, inboxUnread, csrf }) => {
+  const current = box.id === place.box.id;
+  const here = current ? place : { ...place, box, folder: "inbox", filter: "all" as ListFilter, query: "", page: 1 };
+  const shown = current ? STANDARD_FOLDERS : STANDARD_FOLDERS.filter((folder) => folder.key === "inbox" || folder.key === "sent" || folder.key === "deleted");
+  const countOf = (key: string): number =>
+    !current ? (key === "inbox" ? inboxUnread : 0) : key === "drafts" ? (counts.get("drafts") ?? 0) : (unread.get(key) ?? 0);
+  const link = (key: string, label: string, icon: string, nested = false) => {
+    const n = countOf(key);
+    return (
+      <li class={nested ? "nested" : undefined}>
+        <a href={placeHref(here, { folder: key, m: null })} aria-current={current && place.folder === key ? "page" : undefined}>
+          <Ico name={icon} />
+          <span class="mail-folder-name">{label}</span>
+          {n > 0 ? <b class="mail-count">{n}</b> : null}
+        </a>
+      </li>
+    );
+  };
+  return (
+    <ul class="mail-folder-list">
+      {shown.map((folder) => (
+        <>
+          {link(folder.key, folder.label, FOLDER_ICON[folder.key] ?? "folder")}
+          {/* A mailbox's own folders sit under its Inbox. */}
+          {current && folder.key === "inbox" ? (
+            <>
+              {folders.map((own) => link(`f:${own.id}`, own.name, "folder", true))}
+              <li class="nested">
+                <details class="mail-newfolder">
+                  <summary>
+                    <Ico name="plus" /> New folder
+                  </summary>
+                  <form method="post" action={`${place.base}/${box.id}/folders`}>
+                    <input type="hidden" name="_csrf" value={csrf} />
+                    <input type="text" name="name" maxlength={40} required placeholder="Folder name" autocomplete="off" />
+                    <button class="btn small" type="submit">
+                      Make it
+                    </button>
+                  </form>
+                </details>
+              </li>
+            </>
+          ) : null}
+        </>
+      ))}
+    </ul>
+  );
+};
+
 const FolderPane: FC<{
   place: MailPlace;
   boxes: Mailbox[];
   folders: MailFolder[];
   unread: Map<string, number>;
   counts: Map<string, number>;
+  inboxUnread: Map<number, number>;
   csrf: string;
   setupHref: string | null;
-}> = ({ place, boxes, folders, unread, counts, csrf, setupHref }) => (
-  <nav class="mail-folders" aria-label="Folders">
-    {boxes.length > 1 ? (
-      <div class="mail-boxes">
-        {boxes.map((box) => (
-          <a
-            href={`${place.base}/${box.id}/inbox`}
-            aria-current={box.id === place.box.id ? "page" : undefined}
-            title={box.address}
-          >
-            <span class="mail-box-name">{box.displayName}</span>
-            <span class="mail-box-address">{box.address}</span>
-          </a>
-        ))}
+}> = ({ place, boxes, folders, unread, counts, inboxUnread, csrf, setupHref }) => {
+  const all = boxes.some((box) => box.id === place.box.id) ? boxes : [place.box, ...boxes];
+  const own = all.filter((box) => box.kind !== "shared");
+  const teams = all.filter((box) => box.kind === "shared");
+  const me = own.find((box) => box.id === place.box.id) ?? own[0] ?? place.box;
+  const section = (box: Mailbox) => (
+    <BoxFolders place={place} box={box} folders={folders} unread={unread} counts={counts} inboxUnread={inboxUnread.get(box.id) ?? 0} csrf={csrf} />
+  );
+  return (
+    <nav class="mail-folders" aria-label="Mailboxes and folders">
+      <div class="mail-me">
+        <b>{me.displayName}</b>
+        <span>{me.address}</span>
+        <a class="mail-settings" href={`${place.base}/${place.box.id}/options`}>
+          <Ico name="gear" /> Settings
+        </a>
       </div>
-    ) : (
-      <p class="mail-me">
-        <b>{place.box.displayName}</b>
-        <span>{place.box.address}</span>
-      </p>
-    )}
-    <a class="btn mail-new" href={placeHref(place, { compose: "new", m: null })}>
-      ✉ New mail
-    </a>
-    <ul class="mail-folder-list">
-      {STANDARD_FOLDERS.map((folder) => {
-        // Drafts count what's there; everything else counts what's unread.
-        const n = folder.key === "drafts" ? (counts.get("drafts") ?? 0) : (unread.get(folder.key) ?? 0);
-        return (
-          <li>
-            <a href={placeHref(place, { folder: folder.key, m: null })} aria-current={place.folder === folder.key ? "page" : undefined}>
-              <span>{folder.label}</span>
-              {n > 0 ? <b class="mail-count">{n}</b> : null}
-            </a>
-          </li>
-        );
-      })}
-      {folders.map((folder) => {
-        const key = `f:${folder.id}`;
-        const n = unread.get(key) ?? 0;
-        return (
-          <li>
-            <a href={placeHref(place, { folder: key, m: null })} aria-current={place.folder === key ? "page" : undefined}>
-              <span>{folder.name}</span>
-              {n > 0 ? <b class="mail-count">{n}</b> : null}
-            </a>
-          </li>
-        );
-      })}
-    </ul>
-    <details class="mail-newfolder">
-      <summary>+ New folder</summary>
-      <form method="post" action={`${place.base}/${place.box.id}/folders`}>
-        <input type="hidden" name="_csrf" value={csrf} />
-        <input type="text" name="name" maxlength={40} required placeholder="Folder name" autocomplete="off" />
-        <button class="btn small" type="submit">
-          Make it
-        </button>
-      </form>
-    </details>
-    <p class="mail-foot">
-      <a href={`${place.base}/${place.box.id}/options`}>⚙ Mailbox settings</a>
-      {setupHref ? <a href={setupHref}>Set up mail</a> : null}
-    </p>
-  </nav>
-);
+      <p class="mail-section">{own.length > 1 ? "Your mailboxes" : "Mailbox"}</p>
+      {own.map((box) => (
+        <div class={box.id === place.box.id ? "mail-box current" : "mail-box"}>
+          {own.length > 1 ? <p class="mail-box-name">{box.displayName}</p> : null}
+          {section(box)}
+        </div>
+      ))}
+      {teams.length > 0 ? (
+        <>
+          <p class="mail-section">Team inboxes</p>
+          {teams.map((box) => (
+            <div class={box.id === place.box.id ? "mail-box team current" : "mail-box team"}>
+              <p class="mail-box-name" title={box.address}>
+                <span class="mail-dot" aria-hidden="true" />
+                {box.displayName}
+              </p>
+              {section(box)}
+            </div>
+          ))}
+        </>
+      ) : null}
+      {setupHref ? (
+        <p class="mail-foot">
+          <a href={setupHref}>Set up mail</a>
+        </p>
+      ) : null}
+    </nav>
+  );
+};
 
 // --- The middle pane ----------------------------------------------------------
+
+/** One row of the list: a message, or a conversation shown by its newest. */
+interface Row {
+  item: ItemWithMessage;
+  ids: number[];
+  count: number;
+  unread: boolean;
+  flagged: boolean;
+}
+
+/** The rows a folder shows: a conversation each, or a message each. */
+export function rowsOf(items: ItemWithMessage[], view: MailView): Row[] {
+  if (view === "messages") {
+    return items.map((item) => ({ item, ids: [item.id], count: 1, unread: !item.readAt, flagged: item.flagged }));
+  }
+  const rows = new Map<string, Row>();
+  for (const item of items) {
+    const found = rows.get(item.message.threadKey);
+    if (found) {
+      found.ids.push(item.id);
+      found.count += 1;
+      found.unread ||= !item.readAt;
+      found.flagged ||= item.flagged;
+    } else {
+      // Items come newest first, so the first of a thread is the one shown.
+      rows.set(item.message.threadKey, { item, ids: [item.id], count: 1, unread: !item.readAt, flagged: item.flagged });
+    }
+  }
+  return [...rows.values()];
+}
+
+/** Page links: the first, the last, and a few either side of where you are. */
+function pageNumbers(page: number, pages: number): (number | null)[] {
+  const wanted = new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages));
+  const sorted = [...wanted].sort((a, b) => a - b);
+  const out: (number | null)[] = [];
+  sorted.forEach((n, index) => {
+    if (index > 0 && n - sorted[index - 1]! > 1) out.push(null);
+    out.push(n);
+  });
+  return out;
+}
 
 const ListPane: FC<{
   place: MailPlace;
@@ -187,33 +330,63 @@ const ListPane: FC<{
   now: number;
 }> = ({ place, items, selected, folders, csrf, now }) => {
   const own = place.folder.startsWith("f:") ? folders.find((folder) => `f:${folder.id}` === place.folder) ?? null : null;
-  const buckets: { label: string; rows: ItemWithMessage[] }[] = [];
-  for (const item of items) {
-    const label = bucketOf(item.message.sentAt ?? item.message.createdAt, now);
+  // Drafts are each their own; everywhere else can show conversations.
+  const view: MailView = place.folder === "drafts" ? "messages" : (place.view ?? "conversations");
+  const rows = rowsOf(items, view);
+  const pages = Math.max(1, Math.ceil(rows.length / MAIL_PAGE_SIZE));
+  const page = Math.min(place.page ?? 1, pages);
+  const from = (page - 1) * MAIL_PAGE_SIZE;
+  const shown = rows.slice(from, from + MAIL_PAGE_SIZE);
+  const buckets: { label: string; rows: Row[] }[] = [];
+  for (const row of shown) {
+    const label = bucketOf(row.item.message.sentAt ?? row.item.message.createdAt, now);
     const last = buckets.at(-1);
-    if (last && last.label === label) last.rows.push(item);
-    else buckets.push({ label, rows: [item] });
+    if (last && last.label === label) last.rows.push(row);
+    else buckets.push({ label, rows: [row] });
   }
   const moveTargets = [
     ...STANDARD_FOLDERS.filter((folder) => folder.key !== "drafts" && folder.key !== place.folder),
     ...folders.filter((folder) => `f:${folder.id}` !== place.folder).map((folder) => ({ key: `f:${folder.id}`, label: folder.name })),
   ];
   const listId = "mail-list-form";
+  const noun = view === "conversations" ? (rows.length === 1 ? "conversation" : "conversations") : rows.length === 1 ? "message" : "messages";
+  const at = { ...place, page };
 
   return (
     <section class="mail-list" aria-label={folderLabel(place.folder)}>
       <div class="mail-list-head">
-        <h2>{folderLabel(place.folder)}</h2>
-        <form class="mail-search" method="get" action={placeHref({ ...place, filter: "all", query: "" })}>
-          {place.filter !== "all" ? <input type="hidden" name="f" value={place.filter} /> : null}
-          <input type="search" name="q" value={place.query} placeholder="Search this folder" maxlength={80} autocomplete="off" />
-        </form>
-        <div class="mail-filter">
-          {(["all", "unread", "flagged"] as const).map((filter) => (
-            <a href={placeHref(place, { filter, m: null })} aria-current={place.filter === filter ? "page" : undefined}>
-              {filter === "all" ? "All" : filter === "unread" ? "Unread" : "Flagged"}
-            </a>
-          ))}
+        <div class="mail-list-title">
+          <div>
+            <h2>{folderLabel(place.folder)}</h2>
+            <p class="mail-list-count">
+              {rows.length} {noun}
+              {rows.length > MAIL_PAGE_SIZE ? ` · showing ${from + 1}–${from + shown.length}` : ""}
+              {place.query ? ` matching “${place.query}”` : ""}
+            </p>
+          </div>
+          <a class="mail-icon-btn" href={placeHref(at, { m: selected })} title="Check for new mail" aria-label="Check for new mail">
+            <Ico name="refresh" />
+          </a>
+        </div>
+        <div class="mail-tabs">
+          {place.folder !== "drafts" ? (
+            <span class="mail-views" role="group" aria-label="Show">
+              {(["conversations", "messages"] as const).map((one) => (
+                <a href={placeHref(place, { view: one, m: null })} aria-current={view === one ? "page" : undefined}>
+                  {one === "conversations" ? "Conversations" : "Messages"}
+                </a>
+              ))}
+            </span>
+          ) : (
+            <span />
+          )}
+          <span class="mail-filter" role="group" aria-label="Which">
+            {(["all", "unread", "flagged"] as const).map((filter) => (
+              <a href={placeHref(place, { filter, m: null })} aria-current={place.filter === filter ? "page" : undefined}>
+                {filter === "all" ? "All" : filter === "unread" ? "Unread" : "Flagged"}
+              </a>
+            ))}
+          </span>
         </div>
       </div>
 
@@ -248,78 +421,127 @@ const ListPane: FC<{
       ) : null}
 
       {items.length === 0 ? (
-        <p class="mail-nothing">
-          {place.query ? "Nothing here matches that." : place.filter !== "all" ? `Nothing ${place.filter} here.` : "Nothing here."}
-        </p>
+        <div class="mail-nothing">
+          <span class="mail-nothing-ico" aria-hidden="true">
+            <Ico name={FOLDER_ICON[place.folder] ?? "folder"} />
+          </span>
+          <p>{place.query ? "Nothing here matches that." : place.filter !== "all" ? `Nothing ${place.filter} here.` : "Nothing here."}</p>
+        </div>
       ) : (
-        <form id={listId} method="post" action={`${place.base}/${place.box.id}/act`}>
+        <form id={listId} class="mail-list-form" method="post" action={`${place.base}/${place.box.id}/act`}>
           <input type="hidden" name="_csrf" value={csrf} />
-          <input type="hidden" name="back" value={placeHref(place, { m: selected })} />
+          <input type="hidden" name="back" value={placeHref(at, { m: selected })} />
           <div class="mail-bulk">
-            <button class="btn small ghost" type="submit" name="do" value="read">
-              Mark read
-            </button>
-            {place.folder === "deleted" ? (
-              <button class="btn small ghost" type="submit" name="do" value="restore">
-                Restore
+            <label class="mail-select-all">
+              <input type="checkbox" data-select-all aria-label="Select everything on this page" />
+              <span data-selected-count>Select</span>
+            </label>
+            <span class="mail-bulk-actions">
+              <button class="mail-icon-btn" type="submit" name="do" value="read" title="Mark read" aria-label="Mark read">
+                <Ico name="read" />
               </button>
-            ) : place.folder !== "archive" && place.folder !== "drafts" ? (
-              <button class="btn small ghost" type="submit" name="do" value="archive">
-                Archive
+              <button class="mail-icon-btn" type="submit" name="do" value="unread" title="Mark unread" aria-label="Mark unread">
+                <Ico name="unread" />
               </button>
-            ) : null}
-            <button class="btn small ghost" type="submit" name="do" value="delete">
-              Delete
-            </button>
-            {place.folder !== "drafts" && moveTargets.length > 0 ? (
-              <span class="mail-move">
-                <select name="to" aria-label="Move to">
-                  {moveTargets.map((folder) => (
-                    <option value={folderSlug(folder.key)}>{folder.label}</option>
-                  ))}
-                </select>
-                <button class="btn small ghost" type="submit" name="do" value="move">
-                  Move
+              {place.folder === "deleted" ? (
+                <button class="mail-icon-btn" type="submit" name="do" value="restore" title="Restore" aria-label="Restore">
+                  <Ico name="inbox" />
                 </button>
-              </span>
-            ) : null}
+              ) : place.folder !== "archive" && place.folder !== "drafts" ? (
+                <button class="mail-icon-btn" type="submit" name="do" value="archive" title="Archive" aria-label="Archive">
+                  <Ico name="archive" />
+                </button>
+              ) : null}
+              <button class="mail-icon-btn danger" type="submit" name="do" value="delete" title={place.folder === "deleted" ? "Delete for good" : "Delete"} aria-label="Delete">
+                <Ico name="deleted" />
+              </button>
+              {place.folder !== "drafts" && moveTargets.length > 0 ? (
+                <span class="mail-move">
+                  <select name="to" aria-label="Move to">
+                    {moveTargets.map((folder) => (
+                      <option value={folderSlug(folder.key)}>{folder.label}</option>
+                    ))}
+                  </select>
+                  <button class="btn small ghost" type="submit" name="do" value="move">
+                    Move
+                  </button>
+                </span>
+              ) : null}
+            </span>
           </div>
-          {buckets.map((bucket) => (
-            <>
-              <p class="mail-bucket">{bucket.label}</p>
-              <ul class="mail-rows">
-                {bucket.rows.map((item) => {
-                  const message = item.message;
-                  const classes = ["mail-row", item.readAt ? "" : "unread", item.id === selected ? "selected" : ""]
-                    .filter(Boolean)
-                    .join(" ");
-                  const href =
-                    place.folder === "drafts"
-                      ? placeHref(place, { compose: "draft", of: item.id })
-                      : placeHref(place, { m: item.id });
-                  return (
-                    <li class={classes}>
-                      <input type="checkbox" name="ids" value={String(item.id)} aria-label={`Select ${message.subject}`} />
-                      <a href={href} aria-current={item.id === selected ? "true" : undefined}>
-                        <span class="mail-row-top">
-                          <span class="mail-from">{rowName(place, message)}</span>
-                          <span class="mail-when">
-                            <RowTime ms={message.sentAt ?? message.createdAt} now={now} />
+          <div class="mail-scroll">
+            {buckets.map((bucket) => (
+              <details class="mail-bucket" open>
+                <summary>
+                  <Ico name="chevron" />
+                  <span>{bucket.label}</span>
+                  <span class="mail-bucket-n">{bucket.rows.length}</span>
+                </summary>
+                <ul class="mail-rows">
+                  {bucket.rows.map((row) => {
+                    const { item } = row;
+                    const message = item.message;
+                    const open = row.ids.includes(selected ?? -1);
+                    const classes = ["mail-row", row.unread ? "unread" : "", open ? "selected" : ""].filter(Boolean).join(" ");
+                    const href =
+                      place.folder === "drafts" ? placeHref(at, { compose: "draft", of: item.id }) : placeHref(at, { m: item.id });
+                    return (
+                      <li class={classes}>
+                        <input type="checkbox" name="ids" value={row.ids.join(",")} aria-label={`Select ${message.subject || "(no subject)"}`} />
+                        <a href={href} aria-current={open ? "true" : undefined}>
+                          <span class="mail-row-top">
+                            <span class="mail-from">{rowName(place, message)}</span>
+                            <span class="mail-when">
+                              <RowTime ms={message.sentAt ?? message.createdAt} now={now} />
+                            </span>
                           </span>
-                        </span>
-                        <span class="mail-row-subject">
-                          {message.importance === "high" ? <span class="mail-high" title="High importance">!</span> : null}
-                          {item.flagged ? <span class="mail-flag" title="Flagged">⚑</span> : null}
-                          <span>{message.subject || "(no subject)"}</span>
-                        </span>
-                        <span class="mail-row-preview">{preview(message.body)}</span>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          ))}
+                          <span class="mail-row-subject">
+                            {message.importance === "high" ? <span class="mail-high" title="High importance">!</span> : null}
+                            {row.flagged ? <span class="mail-flag" title="Flagged">⚑</span> : null}
+                            <span class="mail-subject-text">{message.subject || "(no subject)"}</span>
+                            {row.count > 1 ? <span class="mail-thread-n">{row.count} messages</span> : null}
+                          </span>
+                          <span class="mail-row-preview">{preview(message.body)}</span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
+            ))}
+          </div>
+          {pages > 1 ? (
+            <nav class="mail-pages" aria-label="Pages">
+              <span class="muted small">
+                {from + 1}–{from + shown.length} of {rows.length}
+              </span>
+              <span class="mail-page-links">
+                {page > 1 ? (
+                  <a href={placeHref(place, { page: page - 1, m: null })} aria-label="Newer">
+                    ‹
+                  </a>
+                ) : (
+                  <span class="off">‹</span>
+                )}
+                {pageNumbers(page, pages).map((n) =>
+                  n === null ? (
+                    <span class="gap">…</span>
+                  ) : (
+                    <a href={placeHref(place, { page: n, m: null })} aria-current={n === page ? "page" : undefined}>
+                      {n}
+                    </a>
+                  ),
+                )}
+                {page < pages ? (
+                  <a href={placeHref(place, { page: page + 1, m: null })} aria-label="Older">
+                    ›
+                  </a>
+                ) : (
+                  <span class="off">›</span>
+                )}
+              </span>
+            </nav>
+          ) : null}
         </form>
       )}
     </section>
@@ -328,11 +550,17 @@ const ListPane: FC<{
 
 // --- The right pane -----------------------------------------------------------
 
+/** Who it went to, a name each, with the address on hover. */
 const People: FC<{ label: string; message: MailMessage; cc: boolean }> = ({ label, message, cc }) => {
-  const line = recipientLine(message.recipients, cc);
-  return line ? (
+  const people = message.recipients.filter((recipient) => recipient.cc === cc);
+  return people.length > 0 ? (
     <p class="mail-people">
-      <span class="muted">{label}</span> {line}
+      <span class="muted">{label}</span>
+      {people.map((person) => (
+        <span class="mail-person" title={person.address ? nameAndAddress(person.name, person.address) : person.name}>
+          {person.name}
+        </span>
+      ))}
     </p>
   ) : null;
 };
@@ -548,12 +776,42 @@ export const MailPage: FC<{
   setupHref: string | null;
   /** Something for the right pane instead of a message, like the mailbox's settings. */
   side?: MailSide;
+  /** Unread in each mailbox's Inbox, for the ones listed that aren't open. */
+  inboxUnread?: Map<number, number>;
   now: number;
-}> = ({ place, boxes, folders, unread, counts, items, selected, earlier, compose, csrf, setupHref, side, now }) => {
+}> = ({ place, boxes, folders, unread, counts, items, selected, earlier, compose, csrf, setupHref, side, inboxUnread, now }) => {
   const open = Boolean(selected || compose || side);
+  const newHref = placeHref(place, { compose: "new", m: null });
+  const inboxNew = unread.get("inbox") ?? 0;
   return (
+    <div class="mail-shell">
+      <header class="mail-top">
+        <span class="mail-brand">
+          <Ico name="mail" /> Mail
+        </span>
+        <form class="mail-search" method="get" action={placeHref({ ...place, filter: "all", query: "" }, { page: 1 })} role="search">
+          {place.filter !== "all" ? <input type="hidden" name="f" value={place.filter} /> : null}
+          {place.view === "messages" ? <input type="hidden" name="v" value="messages" /> : null}
+          <Ico name="search" />
+          <input type="search" name="q" value={place.query} placeholder={`Search ${folderLabel(place.folder)}`} maxlength={80} autocomplete="off" aria-label={`Search ${folderLabel(place.folder)}`} />
+        </form>
+        <span class="mail-top-end">
+          <a class="mail-icon-btn" href={`${place.base}/${place.box.id}/options`} title="Mailbox settings" aria-label="Mailbox settings">
+            <Ico name="gear" />
+          </a>
+          <span class="mail-avatar small" title={nameAndAddress(place.box.displayName, place.box.address)} aria-hidden="true">
+            {initials(place.box.displayName)}
+          </span>
+        </span>
+      </header>
+      <div class="mail-actions">
+        <a class="btn mail-new" href={newHref}>
+          <Ico name="drafts" /> New message
+        </a>
+        <span class="mail-total">{inboxNew > 0 ? `${inboxNew} unread in ${place.box.displayName}'s Inbox` : `${place.box.displayName}: nothing unread`}</span>
+      </div>
     <div class={open ? "mail is-open" : "mail"}>
-      <FolderPane place={place} boxes={boxes} folders={folders} unread={unread} counts={counts} csrf={csrf} setupHref={setupHref} />
+      <FolderPane place={place} boxes={boxes} folders={folders} unread={unread} counts={counts} inboxUnread={inboxUnread ?? new Map()} csrf={csrf} setupHref={setupHref} />
       <ListPane place={place} items={items} selected={selected?.id ?? null} folders={folders} csrf={csrf} now={now} />
       <div class="mail-pane">
         {compose ? (
@@ -573,11 +831,16 @@ export const MailPage: FC<{
           side
         ) : (
           <div class="mail-idle">
-            <span aria-hidden="true">✉</span>
-            <p>Pick a message to read it.</p>
+            <span class="mail-idle-ico" aria-hidden="true">
+              <Ico name="read" />
+            </span>
+            <h3>Select a message to read</h3>
+            <p>Choose a conversation, or start a new message.</p>
+            <a href={newHref}>New message →</a>
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 };

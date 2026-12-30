@@ -723,7 +723,8 @@ main label.shop-way:has(input:checked) { border-color: var(--accent); box-shadow
 ` + MAIL_STYLES + MARKDOWN_STYLES + `
 /* Mail on the website: the dashboard's panes, in the site's own buttons and fields. */
 .mail-wrap { max-width: 1440px; margin: 0 auto; padding: 32px 18px 48px; }
-.mail-wrap .mail { min-height: 70vh; border: 2px solid var(--ink-line); box-shadow: 6px 6px 0 var(--ink-shadow); }
+.mail-wrap .mail-shell { border: 2px solid var(--ink-line); box-shadow: 6px 6px 0 var(--ink-shadow); }
+.mail-wrap .mail { min-height: 64vh; }
 .mail .btn.small { padding: 5px 12px; font-size: 13px; }
 .mail .btn:not(.ghost):not(.danger) { background: var(--brand-barn); color: #fffaf2; }
 .mail .btn.ghost.danger { color: var(--bad-text); }

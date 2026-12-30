@@ -3,7 +3,7 @@ import * as store from "../db/store.js";
 import * as mailStore from "../db/mailStore.js";
 import * as mailOps from "../mail.js";
 import { field, fields, setFlash, type FormBody } from "../web/forms.js";
-import { MailPage, MailboxOptions, type MailPlace, type MailSide } from "../web/routes/mail.js";
+import { MailPage, MailboxOptions, pageOf, viewOf, type MailPlace, type MailSide } from "../web/routes/mail.js";
 import { checkPublicCsrf, type Visitor } from "./session.js";
 import { needCharacter } from "./account.js";
 import { EMPLOYMENT_STATUS_META, type GtawCharacterRef } from "../types.js";
@@ -66,6 +66,8 @@ export function registerMail(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void
       folder,
       filter: filterOf(c.req.query("f")),
       query: (c.req.query("q") ?? "").slice(0, 80),
+      view: viewOf(c.req.query("v")),
+      page: pageOf(c.req.query("p")),
     };
     const book = mailOps.addressBook(guildId, OUTSIDER);
     const note = "You can write to our staff and our teams, by name or address.";
@@ -192,7 +194,8 @@ export function registerMail(app: Hono<any>, deps: SiteDeps, kit: SiteKit): void
   });
 
   action("/act", (c, { box }, body) => {
-    const ids = fields(body, "ids").map(Number).filter((id) => id > 0);
+    // A conversation's box carries every message in it, as "12,13,14".
+    const ids = fields(body, "ids").flatMap((one) => one.split(",")).map(Number).filter((id) => Number.isInteger(id) && id > 0);
     const verb = field(body, "do") as mailOps.ItemAction;
     const known: mailOps.ItemAction[] = ["read", "unread", "flag", "unflag", "archive", "delete", "restore", "move"];
     const result = known.includes(verb) ? mailOps.actOn(box, ids, verb, field(body, "to")) : { ok: false as const, reason: "Pick what to do." };

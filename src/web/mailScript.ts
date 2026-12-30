@@ -27,6 +27,33 @@ export const MAIL_SCRIPT = `
   function mailRecipients() {
     var fields = document.querySelectorAll("input[data-recipients]");
     for (var i = 0; i < fields.length; i++) mailPicker(fields[i]);
+    mailSelection();
+  }
+
+  /** The list's select-all box, and how many are ticked beside it. */
+  function mailSelection() {
+    var all = document.querySelector("input[data-select-all]");
+    if (!all || all.getAttribute("data-wired") === "on") return;
+    all.setAttribute("data-wired", "on");
+    var form = all.form;
+    var label = form.querySelector("[data-selected-count]");
+    var boxes = function () { return form.querySelectorAll('.mail-row input[name="ids"]'); };
+    function count() {
+      var list = boxes(), ticked = 0;
+      for (var i = 0; i < list.length; i++) if (list[i].checked) ticked++;
+      all.checked = ticked > 0 && ticked === list.length;
+      all.indeterminate = ticked > 0 && ticked < list.length;
+      if (label) label.textContent = ticked ? ticked + " selected" : "Select";
+    }
+    all.addEventListener("change", function () {
+      var list = boxes();
+      for (var i = 0; i < list.length; i++) list[i].checked = all.checked;
+      count();
+    });
+    form.addEventListener("change", function (event) {
+      if (event.target !== all && event.target.name === "ids") count();
+    });
+    count();
   }
 
   function mailPicker(field) {
