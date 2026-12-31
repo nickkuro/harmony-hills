@@ -2884,6 +2884,21 @@ of apples are both fruit.
   say) by ticking them under **Categories** on its form in either catalogue, or
   none. Both catalogue pages list each item once, under the first of its
   categories, with all of them shown beside it.
+- **In season:** a shop item's form also has **In season** (Spring, Summer,
+  Autumn, Winter; none ticked means all year round) and **Show it on the Our
+  produce page** (on by default). The website's **In season** section (on Our
+  produce from the start) is a set of boxes, each tied to a shop category by
+  name, showing a few of that category's items picked at random from what's in
+  season now plus those all year, so it changes with the season and from one
+  visit to the next. Each box sets its title, icon, category (blank for any) and
+  how many to show; the section can show prices and an **Order from the
+  market** button to the shop, and carries a badge naming the season. Seasons
+  run by month, in UTC: March to May spring, June to August summer, September
+  to November autumn, December to February winter. Hidden items and items out
+  of season never show. A produce page still holding the first placeholder
+  cards under *On the stalls* has them swapped for this section once; cards
+  anybody wrote in are left alone, and it can be added to any page in the
+  editor.
 - **On the website**, the shop shows each category's items under its heading,
   with a row of links at the top to jump to each, and the wholesale portal's
   order table has a heading row per category. An item in two categories is

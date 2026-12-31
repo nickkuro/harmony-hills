@@ -328,6 +328,18 @@ time .own-time { color: var(--muted); font-size: .92em; white-space: nowrap; }
 .cards-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .head-row { display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+/* In season: boxes of what's growing now, filled from the shop. */
+.season-badge { align-self: center; padding: 5px 14px; border-radius: 999px; background: var(--accent); color: #fffaf2; font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.season-badge.spring { background: #6f8f3c; }
+.season-badge.summer { background: #d39a2a; }
+.season-badge.winter { background: #4f6a7c; }
+.season-items { list-style: none; margin: 4px 0 0; padding: 0; }
+.season-items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 8px 0; border-top: 1px dashed var(--line); }
+.season-items li:first-child { border-top: 0; }
+.season-name { font-weight: 700; color: var(--heading); }
+.season-price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.season-desc { grid-column: 1 / -1; }
+.in-season .actions { margin-top: 22px; }
 
 /* Cards: crate labels, outlined in ink with a printed shadow. */
 .card { background: var(--panel); border: 2px solid var(--ink-line); border-radius: var(--radius); padding: 26px; box-shadow: 6px 6px 0 var(--ink-shadow); }
@@ -706,6 +718,7 @@ main label.shop-way:has(input:checked) { border-color: var(--accent); box-shadow
   .split.flip > :first-child { order: 0; }
   .photo, .split.flip .photo { transform: none; }
   .head-row { flex-direction: column; align-items: start; }
+  .head-row .season-badge { align-self: start; }
   .event { grid-template-columns: 70px 1fr; gap: 16px; }
   .date b { font-size: 28px; }
   .cta { flex-direction: column; align-items: start; padding: 30px 26px; border-width: 9px; }

@@ -1,5 +1,6 @@
 import { getDatabase } from "./schema.js";
 import { categoriesOf, setItemCategories } from "./categoryStore.js";
+import { readSeasons, type Season } from "../seasons.js";
 
 /**
  * The shop: the market's own catalogue for anybody signed in on the website,
@@ -98,6 +99,10 @@ export interface ShopItem {
   sortOrder: number;
   /** The categories it's in (categoryStore.ts), in the categories' order. */
   categoryIds: number[];
+  /** The seasons it's in, for the website's In season section; none for all year. */
+  seasons: Season[];
+  /** Whether the In season section may show it. */
+  showcase: boolean;
 }
 
 interface ItemRow {
@@ -110,6 +115,8 @@ interface ItemRow {
   max_qty: number;
   active: number;
   sort_order: number;
+  seasons: string;
+  showcase: number;
 }
 
 const toItem = (row: ItemRow): ShopItem => ({
@@ -123,6 +130,8 @@ const toItem = (row: ItemRow): ShopItem => ({
   active: row.active === 1,
   sortOrder: row.sort_order,
   categoryIds: [],
+  seasons: readSeasons(row.seasons),
+  showcase: row.showcase !== 0,
 });
 
 /** Items with their categories filled in. */
@@ -151,10 +160,10 @@ export function getShopItem(id: number): ShopItem | null {
 export function createShopItem(input: Omit<ShopItem, "id" | "active">): ShopItem {
   const result = getDatabase()
     .prepare(
-      `INSERT INTO shop_items (guild_id, name, description, unit, price, max_qty, sort_order, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO shop_items (guild_id, name, description, unit, price, max_qty, sort_order, seasons, showcase, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(input.guildId, input.name, input.description, input.unit, input.price, input.maxQty, input.sortOrder, Date.now());
+    .run(input.guildId, input.name, input.description, input.unit, input.price, input.maxQty, input.sortOrder, JSON.stringify(input.seasons), input.showcase ? 1 : 0, Date.now());
   const id = Number(result.lastInsertRowid);
   setItemCategories("shop", id, input.categoryIds);
   return getShopItem(id)!;
@@ -163,9 +172,9 @@ export function createShopItem(input: Omit<ShopItem, "id" | "active">): ShopItem
 export function updateShopItem(id: number, patch: Omit<ShopItem, "id" | "guildId">): void {
   getDatabase()
     .prepare(
-      "UPDATE shop_items SET name = ?, description = ?, unit = ?, price = ?, max_qty = ?, active = ?, sort_order = ? WHERE id = ?",
+      "UPDATE shop_items SET name = ?, description = ?, unit = ?, price = ?, max_qty = ?, active = ?, sort_order = ?, seasons = ?, showcase = ? WHERE id = ?",
     )
-    .run(patch.name, patch.description, patch.unit, patch.price, patch.maxQty, patch.active ? 1 : 0, patch.sortOrder, id);
+    .run(patch.name, patch.description, patch.unit, patch.price, patch.maxQty, patch.active ? 1 : 0, patch.sortOrder, JSON.stringify(patch.seasons), patch.showcase ? 1 : 0, id);
   setItemCategories("shop", id, patch.categoryIds);
 }
 

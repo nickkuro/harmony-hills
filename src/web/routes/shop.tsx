@@ -1,3 +1,4 @@
+import { SEASONS, SEASON_LABEL } from "../../seasons.js";
 import { CategoryPicker, CategoryTags, firstCategoryGroups } from "./categories.js";
 import { CategoryLine } from "./orders.js";
 import type { ProductCategory } from "../../db/categoryStore.js";
@@ -287,6 +288,26 @@ const ItemForm: FC<{ item: ShopItem | null; categories: ProductCategory[]; csrf:
       </label>
     </div>
     <CategoryPicker categories={categories} selected={item?.categoryIds ?? []} />
+    <fieldset class="category-picker">
+      <legend>In season</legend>
+      <input type="hidden" name="seasons_sent" value="1" />
+      <div class="chips">
+        {SEASONS.map((season) => (
+          <label class="chip">
+            <input type="checkbox" name="seasons" value={season} checked={item?.seasons.includes(season) ? true : undefined} />
+            <span class="mark" aria-hidden="true" />
+            <span>{SEASON_LABEL[season]}</span>
+          </label>
+        ))}
+      </div>
+      <div class="muted small">For the website's In season section. None ticked: all year round.</div>
+      <input type="hidden" name="showcase" value="0" />
+      <div>
+        <label class="inline">
+          <input type="checkbox" name="showcase" value="1" checked={item ? (item.showcase ? true : undefined) : true} /> Show it on the Our produce page
+        </label>
+      </div>
+    </fieldset>
     <label>
       A line about it
       <input type="text" name="description" maxlength={300} value={item?.description ?? ""} autocomplete="off" />

@@ -33,6 +33,18 @@ export interface Release {
 /** Newest first. Add to the top with every update worth telling staff about. */
 export const RELEASES: Release[] = [
   {
+    key: "2026-12-31-in-season",
+    at: "2026-12-31T12:00:00Z",
+    title: "What's in season, filled from the shop",
+    body: [
+      "The Our produce page now fills itself from the shop.",
+      "- On the dashboard, each shop item can be marked with the seasons it's in (none for all year), and kept off the page if you like.",
+      "- The website's new **In season** section shows boxes, each tied to a shop category, with a few of its items picked at random from what's in season right now.",
+      "- Set each box's title, icon, category and how many it shows in the page editor; prices and an Order button to the shop are optional.",
+      "- The placeholder cards on Our produce have been swapped for it.",
+    ].join("\n"),
+  },
+  {
     key: "2026-12-30-mail-website-staff",
     at: "2026-12-30T22:00:00Z",
     title: "Mail sent from the website now finds its way",

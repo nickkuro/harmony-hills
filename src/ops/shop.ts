@@ -19,6 +19,7 @@ import { bankBusy, noteBankCall } from "../bankBudget.js";
 import { newlyPaid } from "./fleecaLinks.js";
 import { env } from "../config.js";
 import { readCategories } from "./categories.js";
+import { readSeasons } from "../seasons.js";
 import { fail, ok, type OpResult } from "./types.js";
 
 /**
@@ -96,6 +97,10 @@ export function saveItem(
     active?: boolean;
     /** Category ids, as many as ticked; left out, an edit keeps the item's. */
     categories?: string[];
+    /** Seasons it's in, none for all year; left out, an edit keeps the item's. */
+    seasons?: string[];
+    /** Shown in the website's In season section; left out, an edit keeps it (a new one is). */
+    showcase?: boolean;
   },
 ): OpResult<ShopItem> {
   const name = input.name.trim().replace(/\s+/g, " ");
@@ -113,7 +118,7 @@ export function saveItem(
   if (picked !== undefined && !Array.isArray(picked)) return fail(picked.error);
 
   if (input.id === undefined) {
-    const item = shop.createShopItem({ guildId, name, description, unit, price, maxQty, sortOrder, categoryIds: picked ?? [] });
+    const item = shop.createShopItem({ guildId, name, description, unit, price, maxQty, sortOrder, categoryIds: picked ?? [], seasons: readSeasons(input.seasons ?? []), showcase: input.showcase ?? true });
     logAction(client, { guildId, actorId, action: "shop.catalogue", summary: `Added ${name} to the shop`, level: "minor" });
     return ok(item, [`Added **${name}** to the shop.`]);
   }
@@ -128,6 +133,8 @@ export function saveItem(
     sortOrder,
     active: input.active ?? existing.active,
     categoryIds: picked ?? existing.categoryIds,
+    seasons: input.seasons === undefined ? existing.seasons : readSeasons(input.seasons),
+    showcase: input.showcase ?? existing.showcase,
   });
   logAction(client, { guildId, actorId, action: "shop.catalogue", summary: `Changed ${name} in the shop`, level: "minor" });
   return ok(shop.getShopItem(existing.id)!, [`Saved **${name}**.`]);

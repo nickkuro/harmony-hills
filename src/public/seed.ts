@@ -96,13 +96,15 @@ const PRODUCE: Seed[] = [
     body: `${PLACEHOLDER}a line on what's on the stalls right now.`,
   },
   {
-    type: "cards",
+    type: "season",
     heading: "On the stalls",
-    cards: [
-      { icon: "sprout", title: "Vegetables", body: `${PLACEHOLDER}what's in season.` },
-      { icon: "sun", title: "Fruit", body: `${PLACEHOLDER}what's in season.` },
-      { icon: "farm", title: "Farm goods", body: `${PLACEHOLDER}eggs, honey, preserves, flowers.` },
+    boxes: [
+      { icon: "sprout", title: "Vegetables", category: "Vegetables", count: 4 },
+      { icon: "sun", title: "Fruit", category: "Fruit", count: 4 },
+      { icon: "farm", title: "Farm goods", category: "Farm goods", count: 4 },
     ],
+    prices: true,
+    orderLink: true,
   },
   {
     type: "text",
@@ -216,6 +218,8 @@ export function ensureSite(guildId: string): void {
     write(guildId, page.slug, page.title, page.nav, page.seed);
   }
 
+  fillProduceFromShop(guildId);
+
   // A position added to the scale after the site was seeded gets its page too.
   for (const position of publicPositions(guildId)) {
     const slug = `positions/${position.slug}`;
@@ -224,6 +228,31 @@ export function ensureSite(guildId: string): void {
     }
     importPositionWords(guildId, position);
   }
+}
+
+/**
+ * The produce page's "On the stalls" cards, as first seeded, become the In
+ * season section, once: they were only ever placeholders for what's in
+ * season, which the shop now knows. Cards anybody has written in are left as
+ * they are, and so is a page with unpublished changes.
+ */
+function fillProduceFromShop(guildId: string): void {
+  const page = site.getSitePage(guildId, "produce");
+  // Most requests: already done, or written over. Checked before parsing anything.
+  if (!page?.published || page.draft !== null || !page.published.includes(PLACEHOLDER) || page.published.includes('"season"')) return;
+  const blocks = readBlocks(JSON.parse(page.published));
+  const at = blocks.findIndex(
+    (block) =>
+      block.type === "cards" &&
+      Array.isArray(block.cards) &&
+      block.cards.length > 0 &&
+      (block.cards as { body?: unknown }[]).every((card) => typeof card.body === "string" && card.body.startsWith(PLACEHOLDER)),
+  );
+  if (at < 0 || blocks.some((block) => block.type === "season")) return;
+  const old = blocks[at]!;
+  const swapped = readBlocks([{ ...PRODUCE.find((seed) => seed.type === "season")!, id: old.id, heading: old.heading, eyebrow: old.eyebrow, tint: old.tint, hidden: old.hidden }])[0]!;
+  blocks[at] = swapped;
+  site.updateSitePage(page.id, page.version, { published: JSON.stringify(blocks) });
 }
 
 /** Text with the seed's placeholder lines taken out: what's left is somebody's own words. */

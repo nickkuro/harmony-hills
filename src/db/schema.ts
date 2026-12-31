@@ -421,6 +421,10 @@ interface ColumnAddition {
 }
 
 const COLUMN_ADDITIONS: ColumnAddition[] = [
+  // The seasons a shop item is in, for the website's In season section ("[]"
+  // for all year), and whether it's shown there at all.
+  { table: "shop_items", column: "seasons", definition: "TEXT NOT NULL DEFAULT '[]'" },
+  { table: "shop_items", column: "showcase", definition: "INTEGER NOT NULL DEFAULT 1" },
   // A second job somebody keeps doing alongside their position: an HR hire
   // who still works the tills. Null for nearly everybody.
   { table: "applications", column: "also_position", definition: "TEXT" },

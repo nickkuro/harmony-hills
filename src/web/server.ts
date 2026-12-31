@@ -8307,6 +8307,8 @@ export function createWebServer(
     maxQty: field(body, "max_qty"),
     sortOrder: field(body, "sort_order"),
     categories: field(body, "categories_sent") ? fields(body, "categories") : undefined,
+    seasons: field(body, "seasons_sent") ? fields(body, "seasons") : undefined,
+    showcase: body.showcase === undefined ? undefined : field(body, "showcase") === "1",
   });
 
   shopPost("/shop-orders/catalogue/new", "orders.setup", () => "/shop-orders/catalogue", (_c, viewer, body) =>

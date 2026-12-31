@@ -9,6 +9,10 @@ import { formatDuration } from "../shiftTime.js";
 import { publicStart, shiftEnd } from "../types.js";
 import { getEventInterest } from "../db/store.js";
 import { readFrame, type Block, type LinkButton } from "./blocks.js";
+import { listShopItems } from "../db/shopStore.js";
+import { listCategories } from "../db/categoryStore.js";
+import { SEASON_LABEL, inSeason, seasonAt } from "../seasons.js";
+import { formatMoney } from "../treasury.js";
 import {
   leaders,
   liveFigure,
@@ -718,6 +722,86 @@ const PositionFacts: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block })
   );
 };
 
+/**
+ * What's in season, in boxes: each a shop category, filled at random from its
+ * items in season now (and those marked all year), so the page changes as the
+ * seasons do and from one visit to the next, without anybody editing it.
+ */
+const InSeason: FC<{ ctx: RenderContext; block: Block }> = ({ ctx, block }) => {
+  const season = seasonAt(Date.now());
+  const boxes = list<{ icon: string; title: string; category: string; count: number }>(block.boxes);
+  const prices = block.prices === true;
+  const items = listShopItems(ctx.guildId, true).filter((item) => item.showcase && inSeason(item.seasons, season));
+  const categories = listCategories(ctx.guildId);
+  const filled = boxes.map((box) => {
+    const wanted = box.category.trim().toLowerCase();
+    const category = wanted ? categories.find((one) => one.name.trim().toLowerCase() === wanted) : null;
+    const pool = wanted ? (category ? items.filter((item) => item.categoryIds.includes(category.id)) : []) : items;
+    return { box, category, picks: pickAtRandom(pool, Math.max(1, box.count || 4)) };
+  });
+
+  return (
+    <Band block={block} class="in-season">
+      <div class="head-row">
+        <div>
+          <Heading ctx={ctx} block={block} />
+          <Markdown text={str(block.intro)} class="prose muted" />
+        </div>
+        <span class={`season-badge ${season}`}>{SEASON_LABEL[season]}</span>
+      </div>
+      <div class={`grid cards-${Math.min(3, Math.max(2, boxes.length))}`}>
+        {filled.map(({ box, category, picks }, i) => (
+          <div class="card season-box">
+            <div class="ico">
+              <Icon name={box.icon} />
+            </div>
+            <h3 {...mark(ctx, block, `boxes.${i}.title`)}>{box.title || category?.name || "In season"}</h3>
+            {picks.length === 0 ? (
+              <p class="muted small">
+                {ctx.editing && box.category.trim() && !category
+                  ? `There's no shop category called "${box.category.trim()}".`
+                  : "Nothing in season here just now. Check back soon."}
+              </p>
+            ) : (
+              <ul class="season-items">
+                {picks.map((item) => (
+                  <li>
+                    <span class="season-name">{item.name}</span>
+                    {prices ? (
+                      <span class="season-price">
+                        {formatMoney(item.price)}
+                        {item.unit ? <span class="muted"> / {item.unit}</span> : null}
+                      </span>
+                    ) : null}
+                    {item.description ? <span class="season-desc muted small">{item.description}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+      {block.orderLink === true ? (
+        <div class="actions">
+          <a class="btn primary" href="/shop">
+            Order from the market →
+          </a>
+        </div>
+      ) : null}
+    </Band>
+  );
+};
+
+/** Up to `count` of them, a different handful each time. */
+function pickAtRandom<T>(pool: readonly T[], count: number): T[] {
+  const copy = [...pool];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j]!, copy[i]!];
+  }
+  return copy.slice(0, count);
+}
+
 /** One block, or nothing if it is hidden and nobody is editing. */
 export const RenderBlock: FC<{ ctx: RenderContext; block: Block; filter?: string | null }> = ({ ctx, block, filter }) => {
   if (block.hidden && !ctx.editing) return null;
@@ -750,5 +834,7 @@ export const RenderBlock: FC<{ ctx: RenderContext; block: Block; filter?: string
       return <Registration ctx={ctx} block={block} />;
     case "news":
       return <News ctx={ctx} block={block} />;
+    case "season":
+      return <InSeason ctx={ctx} block={block} />;
   }
 };

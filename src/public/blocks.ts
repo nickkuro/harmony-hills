@@ -32,6 +32,7 @@ export const BLOCK_TYPES = [
   "position",
   "news",
   "registration",
+  "season",
 ] as const;
 
 export type BlockType = (typeof BLOCK_TYPES)[number];
@@ -324,6 +325,38 @@ export const BLOCK_META: Record<BlockType, BlockTypeMeta> = {
       TINT,
     ],
   },
+  season: {
+    label: "In season",
+    blurb: "Boxes of produce, each filled at random from a shop category with what's in season now.",
+    live: true,
+    fields: [
+      EYEBROW,
+      HEADING,
+      { key: "intro", label: "Introduction", kind: "markdown", max: 1200 },
+      {
+        key: "boxes",
+        label: "Boxes",
+        kind: "list",
+        itemLabel: "Box",
+        max: 8,
+        hint: "Each box shows a few items from one shop category, picked at random from what's in season. Items, their categories and their seasons are set on the dashboard under the shop.",
+        item: [
+          {
+            key: "icon",
+            label: "Icon",
+            kind: "choice",
+            options: CARD_ICONS.map((icon) => ({ value: icon, label: icon[0]!.toUpperCase() + icon.slice(1) })),
+          },
+          { key: "title", label: "Title", kind: "text", max: 60 },
+          { key: "category", label: "Shop category", kind: "text", max: 60, hint: "Its name, as on the dashboard. Blank for any category." },
+          { key: "count", label: "How many to show", kind: "number", min: 1, max: 12 },
+        ],
+      },
+      { key: "prices", label: "Show prices", kind: "toggle" },
+      { key: "orderLink", label: "Link to the shop", kind: "toggle", hint: "An Order button under the boxes, to the shop." },
+      TINT,
+    ],
+  },
   registration: {
     label: "Registration form",
     blurb: "A sign-up or contest, like a market event, a workshop or a best-in-show: its form, then the ballot and the results if it picks winners.",
@@ -516,6 +549,17 @@ export function blankBlock(type: BlockType): Block {
     position: { heading: "Interested?", body: "Sign in with GTA:World and choose which character is applying." },
     news: { eyebrow: "News", heading: "The latest from us", limit: 3 },
     registration: { eyebrow: "Sign up", heading: "Enter now" },
+    season: {
+      eyebrow: "In season",
+      heading: "On the stalls this season",
+      boxes: [
+        { icon: "sprout", title: "Vegetables", category: "Vegetables", count: 4 },
+        { icon: "sun", title: "Fruit", category: "Fruit", count: 4 },
+        { icon: "farm", title: "Farm goods", category: "Farm goods", count: 4 },
+      ],
+      prices: true,
+      orderLink: true,
+    },
   };
   return readBlock({ type, ...(starts[type] ?? {}) })!;
 }
